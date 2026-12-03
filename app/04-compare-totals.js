@@ -258,7 +258,7 @@ function computeAccountBalance(accountId, beforeDate){
     // Do NOT add repayments here again, otherwise the same cash inflow would be double-counted.
     // syncLoanRepaymentEntries() migrates legacy repayments to entries on load.
     // adjustment เป็นการแก้ยอดคงเหลือ: บวก = เพิ่มเงินที่ถูกให้ยืมออก, ลบ = เงินที่ควรได้คืนเข้าบัญชี
-    (l.adjustments || []).forEach(a => { if(a.accountId === accountId) cents -= toCents(a.amount); });
+    (l.adjustments || []).forEach(a => { if(a.accountId === accountId && !(beforeDate && a.date >= beforeDate)) cents -= toCents(a.amount); });
   });
   return cents / 100;
 }

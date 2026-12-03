@@ -5,56 +5,113 @@
 // เรียกจุดเดียวกันได้ ผลลัพธ์และ side-effect เหมือนโค้ดเดิมทุกประการ
 // payload: { type, category, accountId, fromAccountId, toAccountId, amount, date, note, editingId }
 // return: { ok:true, entry } | { ok:false, error }
-function findStudentLoanDebt(){ return debts.find(d => d.type === "student_loan") || debts.find(d => d.name === "กยศ.") || null; }
-function ensureStudentLoanDebt(){
-  let d=findStudentLoanDebt();
-  if(d) return d;
-  d={id:makeId(),name:"กยศ.",type:"student_loan",outstandingBalance:0,gracePeriod:true,note:"",history:[]};
-  debts.push(d); saveDebts(); return d;
+function findStudentLoanDebt(list = debts){
+  return list.find(d => d.type === "student_loan") || list.find(d => d.name === "กยศ.") || null;
 }
-function syncStudentLoanEntry(oldEntry, newEntry){
-  const oldImpact=oldEntry?.debtPrincipalImpact || 0;
-  if(oldEntry?.debtId && oldImpact){
-    const d=debts.find(x=>x.id===oldEntry.debtId);
-    if(d){ d.outstandingBalance=Math.max(0,(toCents(d.outstandingBalance)-toCents(oldImpact))/100); d.history.unshift({id:makeId(),type:"adjustment",amount:-oldImpact,date:todayISO(),note:"ย้อนผลก่อนอัปเดตรายการ กยศ.",entryId:oldEntry.id}); saveDebts(); }
+
+function syncStudentLoanEntry(oldEntry, newEntry, list = debts){
+  const oldImpact = oldEntry?.debtPrincipalImpact || 0;
+  const oldDebt = oldImpact && list.find(d => d.id === oldEntry.debtId);
+  if(oldDebt){
+    oldDebt.outstandingBalance = Math.max(0, (toCents(oldDebt.outstandingBalance) - toCents(oldImpact)) / 100);
+    oldDebt.history.unshift({id:makeId(),type:"adjustment",amount:-oldImpact,date:todayISO(),note:"ย้อนผลก่อนอัปเดตรายการ กยศ.",entryId:oldEntry.id});
   }
-  if(newEntry?.type==="income" && newEntry?.category==="กยศ."){
-    const d=findStudentLoanDebt() || ensureStudentLoanDebt();
-    d.outstandingBalance=Math.max(0,(toCents(d.outstandingBalance)+toCents(newEntry.amount))/100);
-    d.history.unshift({id:makeId(),type:"increase",amount:Number(newEntry.amount),date:newEntry.date||todayISO(),note:"เชื่อมกับรายการ กยศ.",entryId:newEntry.id});
-    newEntry.debtId=d.id; newEntry.debtPrincipalImpact=Number(newEntry.amount);
-    saveDebts();
-  }else{ newEntry.debtId=null; newEntry.debtPrincipalImpact=0; }
+  const studentIncome = newEntry.type === "income" && newEntry.category === "กยศ.";
+  if(studentIncome){
+    let debt = findStudentLoanDebt(list);
+    if(!debt){
+      debt = {id:makeId(),name:"กยศ.",type:"student_loan",outstandingBalance:0,gracePeriod:true,note:"",history:[]};
+      list.push(debt);
+    }
+    debt.outstandingBalance = (toCents(debt.outstandingBalance) + toCents(newEntry.amount)) / 100;
+    debt.history.unshift({id:makeId(),type:"increase",amount:newEntry.amount,date:newEntry.date,note:"เชื่อมกับรายการ กยศ.",entryId:newEntry.id});
+    newEntry.debtId = debt.id;
+    newEntry.debtPrincipalImpact = newEntry.amount;
+  }else{
+    newEntry.debtId = null;
+    newEntry.debtPrincipalImpact = 0;
+  }
+  if(list === debts && (oldDebt || studentIncome)) saveDebts();
 }
 
 function commitEntry(payload){
-  let amount=parseFloat(payload.amount); if(!Number.isFinite(amount)||amount<=0) return {ok:false,error:"invalid_amount"};
-  amount=Math.round(amount*100)/100; const date=payload.date||todayISO(); const note=(payload.note||"").trim(); const editingId=payload.editingId||null; const type=payload.type;
-  if(editingId){
-    const existing=entries.find(e=>e.id===editingId);
-    if(existing?.source === "loan_repayment"){
-      if(type!=="income" || payload.category!==existing.category) return {ok:false,error:"loan_repayment_category_locked"};
-      const loan=loans.find(l=>l.id===existing.loanId), repayment=loan?.repayments?.find(r=>r.id===existing.repaymentId);
-      if(!loan||!repayment) return {ok:false,error:"loan_repayment_link_missing"};
-      const max=getLoanRepaymentGrossCap(loan,repayment.id);
-      if(toCents(amount)>toCents(max)) return {ok:false,error:"invalid_repayment_amount"};
-      repayment.amount=amount; repayment.accountId=payload.accountId||repayment.accountId; repayment.date=date; repayment.note=note||repayment.note||`รับคืนเงินจาก ${loan.person}`; repayment.financialEntryId=existing.id;
-      Object.assign(existing,{type:"income",category:loanRepaymentCategory(),accountId:repayment.accountId,amount,date,note:repayment.note,source:"loan_repayment",loanId:loan.id,repaymentId:repayment.id});
-      saveEntries();saveLoans();return{ok:true,entry:existing};
+  const amount = Math.round(parseFloat(payload.amount) * 100) / 100;
+  if(!Number.isFinite(amount) || amount <= 0) return {ok:false,error:"invalid_amount"};
+  const date = payload.date || todayISO();
+  if(!isValidISODate(date) || new Date(date).toISOString().slice(0,10) !== date) return {ok:false,error:"invalid_date"};
+  const {type, category, editingId} = payload;
+  const note = (payload.note || "").trim();
+  const accountId = payload.accountId || UNASSIGNED_ACCOUNT_ID;
+  const existing = editingId && entries.find(e => e.id === editingId);
+  if(editingId && !existing) return {ok:false,error:"entry_not_found"};
+  const entry = {...existing, id:existing ? existing.id : makeId(), type, amount, date, note};
+  let linkedKey, linkedRows;
+  if(existing?.source === "loan_repayment"){
+    if(type !== "income" || category !== existing.category) return {ok:false,error:"loan_repayment_category_locked"};
+    const loan = loans.find(l => l.id === existing.loanId);
+    const repayment = loan?.repayments?.find(r => r.id === existing.repaymentId);
+    if(!repayment) return {ok:false,error:"loan_repayment_link_missing"};
+    if(toCents(amount) > toCents(getLoanRepaymentGrossCap(loan, repayment.id))) return {ok:false,error:"invalid_repayment_amount"};
+    const updated = {...repayment, amount, accountId:payload.accountId || repayment.accountId, date,
+      note:note || repayment.note || `รับคืนเงินจาก ${loan.person}`, financialEntryId:entry.id};
+    Object.assign(entry, {category:loanRepaymentCategory(), accountId:updated.accountId, note:updated.note});
+    linkedKey = LOANS_KEY;
+    linkedRows = loans.map(l => l === loan ? {...loan, repayments:loan.repayments.map(r => r === repayment ? updated : r)} : l);
+  }else{
+    if(type === "transfer"){
+      const {fromAccountId, toAccountId} = payload;
+      if(!fromAccountId || !toAccountId || fromAccountId === toAccountId) return {ok:false,error:"invalid_transfer_accounts"};
+      Object.assign(entry, {category:undefined, fromAccountId, toAccountId});
+    }else{
+      Object.assign(entry, {accountId, category});
+      if(type === "saving" && payload.goalId) entry.goalId = payload.goalId;
+      else delete entry.goalId;
+    }
+    if(existing?.debtPrincipalImpact || (type === "income" && category === "กยศ.")){
+      linkedKey = DEBTS_KEY;
+      linkedRows = debts.map(d => ({...d, history:[...d.history]}));
+      syncStudentLoanEntry(existing, entry, linkedRows);
+    }else if(existing){
+      entry.debtId = null;
+      entry.debtPrincipalImpact = 0;
     }
   }
-  if(type==="transfer"){
-    const fromAccountId=payload.fromAccountId,toAccountId=payload.toAccountId;
-    if(!fromAccountId||!toAccountId||fromAccountId===toAccountId) return {ok:false,error:"invalid_transfer_accounts"};
-    let entry;
-    if(editingId){ const idx=entries.findIndex(e=>e.id===editingId); if(idx===-1)return{ok:false,error:"entry_not_found"}; entry=entries[idx]; const old={...entry}; Object.assign(entry,{type:"transfer",category:undefined,fromAccountId,toAccountId,amount,date,note}); syncStudentLoanEntry(old,entry); }
-    else { entry={id:makeId(),type:"transfer",fromAccountId,toAccountId,amount,date,note}; entries.unshift(entry); }
-    saveEntries(); return {ok:true,entry};
+  if(type === "saving" && "investment" in payload){
+    const investment = payload.investment;
+    if(investment?.ticker && investment.shares > 0){
+      entry.ticker = investment.ticker;
+      entry.shares = investment.shares;
+    }else{
+      delete entry.ticker;
+      delete entry.shares;
+    }
   }
-  const accountId=payload.accountId||UNASSIGNED_ACCOUNT_ID,category=payload.category; let entry;
-  if(editingId){ const idx=entries.findIndex(e=>e.id===editingId); if(idx===-1)return{ok:false,error:"entry_not_found"}; const old={...entries[idx]}; entry=entries[idx]; Object.assign(entry,{type,category,accountId,amount,date,note}); if(type==="saving"&&payload.goalId) entry.goalId=payload.goalId; else delete entry.goalId; syncStudentLoanEntry(old,entry); }
-  else { entry={id:makeId(),type,category,accountId,amount,date,note}; if(type==="saving"&&payload.goalId) entry.goalId=payload.goalId; entries.unshift(entry); if(type==="income"&&category==="กยศ."){ syncStudentLoanEntry(null,entry); } }
-  lastUsedCat[type]=category; saveLastCat(); lastUsedAccountId=accountId; saveLastAccount(); saveEntries();
+  const next = existing ? entries.map(e => e === existing ? entry : e) : [entry, ...entries];
+  let previousLinked, linkedWritten = false;
+  try{
+    if(linkedKey){
+      previousLinked = localStorage.getItem(linkedKey);
+      localStorage.setItem(linkedKey, JSON.stringify(linkedRows));
+      linkedWritten = true;
+    }
+    localStorage.setItem(ENTRIES_KEY, JSON.stringify(next));
+  }catch(e){
+    if(linkedWritten){
+      if(previousLinked === null) localStorage.removeItem(linkedKey);
+      else localStorage.setItem(linkedKey, previousLinked);
+    }
+    document.getElementById("errorBanner").style.display = "block";
+    return {ok:false,error:"storage_failed"};
+  }
+  entries = next;
+  if(linkedKey === LOANS_KEY) loans = linkedRows;
+  if(linkedKey === DEBTS_KEY) debts = linkedRows;
+  if(type !== "transfer" && existing?.source !== "loan_repayment"){
+    lastUsedCat[type] = category; saveLastCat();
+    lastUsedAccountId = accountId; saveLastAccount();
+  }
+  document.getElementById("errorBanner").style.display = "none";
+  if(typeof refreshProactiveCard === "function") refreshProactiveCard();
   return {ok:true,entry};
 }
 
@@ -82,6 +139,8 @@ document.getElementById("submitBtn").addEventListener("click", () => {
   const result = commitEntry(payload);
   if(!result.ok){
     if(result.error === "invalid_transfer_accounts") showToast("เลือกบัญชีต้นทางกับปลายทางให้ต่างกัน");
+    if(result.error === "storage_failed") showToast("บันทึกไม่ได้ กรุณาลองอีกครั้ง");
+    if(result.error === "invalid_date") showToast("วันที่ไม่ถูกต้อง");
     // invalid_amount: เดิมไม่มี toast (ปุ่มถูก disable อยู่แล้วเมื่อจำนวนเงินไม่ถูกต้อง) — คงพฤติกรรมเดิม
     return;
   }
@@ -125,6 +184,14 @@ document.getElementById("importBtn").addEventListener("click", () => {
 });
 // รวมข้อมูลจาก backup object (data) เข้ากับข้อมูลปัจจุบัน แบบ merge-by-id (ไม่ทับของเดิม แค่เติมของที่ยังไม่มี)
 // ใช้ร่วมกันทั้งกู้คืนจากไฟล์ (importFile) และกู้คืนจาก Google Drive — คืน true ถ้าสำเร็จ, false ถ้าข้อมูลไม่ถูกต้อง
+function missingBackupRows(current, incoming){
+  const ids = new Set(current.map(row => row?.id));
+  return incoming.filter(row => {
+    if(!row || row.id == null || ids.has(row.id)) return false;
+    ids.add(row.id);
+    return true;
+  });
+}
 function applyImportedBackup(data){
   if(!data || typeof data !== 'object') return false;
   // รองรับทั้ง Backup แบบใหม่ (envelope) และ Backup รุ่นเก่าที่มี fields อยู่ top-level
@@ -139,22 +206,24 @@ function applyImportedBackup(data){
         if(!shouldBackupLocalStorageKey(key) || typeof value !== 'string') return;
         // รวม ไม่ทับ: ของที่ยังไม่มีในเครื่อง = ใส่เพิ่ม, รายการที่มี id (เป้าหมาย เทมเพลต ฯลฯ) = รวมตาม id, อย่างอื่นคงของในเครื่องไว้
         const cur = localStorage.getItem(key);
-        if(cur === null){ localStorage.setItem(key,value); return; }
+        if(cur === null){
+          let rows;
+          try{ rows = JSON.parse(value); }catch(e){}
+          const keyed = Array.isArray(rows) && rows.every(row => row && row.id != null);
+          localStorage.setItem(key, keyed ? JSON.stringify(missingBackupRows([], rows)) : value);
+          return;
+        }
         try{
           const a = JSON.parse(cur), b = JSON.parse(value);
           if(Array.isArray(a) && Array.isArray(b) && b.every(x => x && typeof x === 'object' && x.id != null)){
-            const ids = new Set(a.map(x => x && x.id));
-            const add = b.filter(x => !ids.has(x.id));
+            const add = missingBackupRows(a, b);
             if(add.length) localStorage.setItem(key, JSON.stringify([...a, ...add]));
           }
         }catch(e){}
       });
     }catch(e){}
   }
-  const existingIds = new Set(entries.map(en => en.id));
-  const merged = [...entries];
-  source.entries.forEach(en => { if(!existingIds.has(en.id)) merged.push(en); });
-  entries = merged;
+  entries = entries.concat(missingBackupRows(entries, source.entries));
   if(source.categories){
     ["income","expense","saving"].forEach(t => {
       if(Array.isArray(source.categories[t])){
@@ -165,35 +234,35 @@ function applyImportedBackup(data){
     saveCategories();
   }
   if(Array.isArray(source.accounts)){
-    const existingAccIds = new Set(accounts.map(a => a.id));
-    source.accounts.forEach(a => { if(a && a.id && !existingAccIds.has(a.id)) accounts.push(a); });
+    accounts = accounts.concat(missingBackupRows(accounts, source.accounts));
     saveAccounts();
   }
   if(Array.isArray(source.reservedItems)){
-    const existingResIds = new Set(reservedItems.map(r => r.id));
-    source.reservedItems.forEach(r => { if(r && r.id && !existingResIds.has(r.id)) reservedItems.push(r); });
+    reservedItems = reservedItems.concat(missingBackupRows(reservedItems, source.reservedItems));
     saveReserved();
   }
   if(Array.isArray(source.loans)){
-    const existingLoanIds = new Set(loans.map(l => l.id));
-    source.loans.forEach(l => { if(l && l.id && !existingLoanIds.has(l.id)){ if(!Array.isArray(l.repayments)) l.repayments=[]; loans.push(l); } });
+    for(const row of missingBackupRows(loans, source.loans)){
+      if(!Array.isArray(row.repayments)) row.repayments = [];
+      loans.push(row);
+    }
     saveLoans();
   }
   // Backup เก่าที่ไม่มี recurringExpenses เลย ให้ถือเป็น [] (ค่าเริ่มต้น) โดยไม่ทำให้ restore พัง
   if(Array.isArray(source.recurringExpenses)){
-    const existingRecIds = new Set(recurringExpenses.map(r => r.id));
-    source.recurringExpenses.forEach(r => { if(r && r.id && !existingRecIds.has(r.id)) recurringExpenses.push(r); });
+    recurringExpenses = recurringExpenses.concat(missingBackupRows(recurringExpenses, source.recurringExpenses));
     saveRecurring();
   }
   // Backup เก่าที่ไม่มี debts เลย (ก่อน Milestone 5) ให้ถือเป็น [] โดยไม่ทำให้ restore พัง
   if(Array.isArray(source.debts)){
-    const existingDebtIds = new Set(debts.map(d => d.id));
-    source.debts.forEach(d => { if(d && d.id && !existingDebtIds.has(d.id)){ if(!Array.isArray(d.history)) d.history=[]; debts.push(d); } });
+    for(const row of missingBackupRows(debts, source.debts)){
+      if(!Array.isArray(row.history)) row.history = [];
+      debts.push(row);
+    }
     saveDebts();
   }
   if(Array.isArray(source.budgets)){
-    const existingBudgetIds = new Set(budgets.map(b => b.id));
-    source.budgets.map(normalizeBudget).filter(Boolean).forEach(b => { if(!existingBudgetIds.has(b.id)) budgets.push(b); });
+    budgets = budgets.concat(missingBackupRows(budgets, source.budgets.map(normalizeBudget).filter(Boolean)));
     const map=new Map(); budgets.forEach(b=>{ const k=budgetKey(b); const old=map.get(k); if(!old || String(b.updatedAt)>String(old.updatedAt)) map.set(k,b); });
     budgets=Array.from(map.values()); saveBudgets();
   }

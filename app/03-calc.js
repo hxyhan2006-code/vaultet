@@ -3,24 +3,17 @@
 // ===== Phase 4: Recurring Expenses + Upcoming Payments — core logic =====
 // เพิ่มจำนวนเดือนให้กับวันที่ ISO โดย "clamp" วันที่ให้อยู่ในช่วงที่ถูกต้องของเดือนปลายทางเสมอ
 // เช่น 31 ม.ค. +1 เดือน -> 28 หรือ 29 ก.พ. (แล้วแต่ปีอธิกสุรทิน), ไม่มีวันที่ invalid หลุดออกมา
-function addMonthsClamped(iso, months){
-  const [y,m,d] = iso.split("-").map(Number);
-  const targetMonthIndex = (m-1) + months;
+function computeNextDueDate(currentISO, frequency, startDate){
+  if(frequency === "weekly") return addDaysISO(currentISO, 7); // รายสัปดาห์ไม่มีปัญหาวันที่ล้นเดือน ใช้ตรงๆ ได้
+  const monthsToAdd = { monthly:1, bimonthly:2, quarterly:3, yearly:12 }[frequency] || 1;
+  const [y,m] = currentISO.split("-").map(Number);
+  const targetMonthIndex = (m-1) + monthsToAdd;
   const targetYear = y + Math.floor(targetMonthIndex/12);
   const targetMonth0 = ((targetMonthIndex % 12) + 12) % 12;
   const lastDay = new Date(targetYear, targetMonth0+1, 0).getDate();
-  const day = Math.min(d, lastDay);
+  const anchorDay = Number((isValidISODate(startDate) ? startDate : currentISO).slice(-2));
+  const day = Math.min(anchorDay, lastDay); // ใช้วัน anchor เดิม ไม่ใช่วันของรอบก่อนหน้าที่อาจถูก clamp มาแล้ว
   return `${targetYear}-${String(targetMonth0+1).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
-}
-function computeNextDueDate(currentISO, frequency){
-  switch(frequency){
-    case "weekly": return addDaysISO(currentISO, 7);
-    case "monthly": return addMonthsClamped(currentISO, 1);
-    case "bimonthly": return addMonthsClamped(currentISO, 2);
-    case "quarterly": return addMonthsClamped(currentISO, 3);
-    case "yearly": return addMonthsClamped(currentISO, 12);
-    default: return addMonthsClamped(currentISO, 1);
-  }
 }
 function frequencyLabel(f){
   return { weekly:"รายสัปดาห์", monthly:"รายเดือน", bimonthly:"ทุก 2 เดือน", quarterly:"รายไตรมาส", yearly:"รายปี" }[f] || f;
@@ -114,41 +107,11 @@ function computeMonthlyRecurringCost(){
 // ห้ามแก้ accounts / entries / recurringExpenses / reservedItems ใดๆ ทั้งสิ้น — คำนวณจากข้อมูลปัจจุบันแล้ว render อย่างเดียว
 // occurrence ในอนาคตของ recurring ที่ active เท่านั้น ภายใน horizon (รวม overdue ที่ยังไม่ mark paid)
 //
-// หมายเหตุสำคัญเรื่อง day-31 rollover (แก้เฉพาะ Phase 5 เท่านั้น):
-// computeNextDueDate()/addMonthsClamped() ของ Phase 4 เดิม จะ "จำ" วันที่ของรอบก่อนหน้าไว้แล้วบวกเดือนต่อไปเรื่อยๆ
-// ผลคือถ้าวันที่ตั้งต้นคือ 31 แล้วโดน clamp เหลือ 28 ที่ ก.พ. เดือนถัดๆ ไปจะค้างที่ 28 ไม่กลับไป 31 อีก
-// (เช่น 31 ม.ค. → 28 ก.พ. → 28 มี.ค. → ... ) — เป็นพฤติกรรมที่ถูกต้องแล้วสำหรับ Phase 4 เพราะ nextDueDate
-// ต้องอิงจากวันที่ "จ่ายจริงครั้งล่าสุด" ที่บันทึกไว้ ไม่ใช่ค่าที่ Forecast ควรไปยุ่งด้วย จึงห้ามแก้ฟังก์ชันนั้น
-//
-// แต่ผู้ใช้ต้องการให้ Forecast (ซึ่งเป็นการจำลอง ไม่ใช่ของจริง) แสดง pattern แบบ
-// 31 ม.ค. → 28/29 ก.พ. → 31 มี.ค. → 30 เม.ย. → 31 พ.ค. คือ "กลับไปวันเดิมทุกครั้งที่เดือนนั้นมีวันนั้นจริง"
-// จึงเพิ่มฟังก์ชันใหม่ getForecastNextDate() ที่ใช้เฉพาะใน Forecast เท่านั้น โดยอิงจาก "anchor day" —
-// วันที่ตั้งใจไว้ตอนสร้าง recurring (เอาจาก r.startDate ซึ่ง Phase 4 ตั้งไว้ครั้งเดียวตอนสร้างและไม่เคยแก้ทับ)
-// แทนที่จะอิงวันที่ของรอบก่อนหน้าที่อาจถูก clamp ไปแล้ว
-//
-// ผลกระทบ: ไม่มี — ฟังก์ชันนี้เป็นฟังก์ชันใหม่แยกต่างหาก ไม่ได้ไปแก้ไข/เรียกทับ computeNextDueDate() หรือ
-// addMonthsClamped() เดิม, ไม่แตะ r.nextDueDate จริงใน storage, Mark as Paid ของ Phase 4 ยังคำนวณรอบถัดไป
-// ด้วย computeNextDueDate() เดิมเป๊ะๆ เหมือนเดิมทุกประการ — Forecast แค่ "มองไปข้างหน้า" ต่างไปเท่านั้น
-function getForecastNextDate(currentISO, frequency, anchorDay){
-  if(frequency === "weekly") return addDaysISO(currentISO, 7); // รายสัปดาห์ไม่มีปัญหาวันที่ล้นเดือน ใช้ตรงๆ ได้
-  const monthsToAdd = { monthly:1, bimonthly:2, quarterly:3, yearly:12 }[frequency] || 1;
-  const [y,m] = currentISO.split("-").map(Number);
-  const targetMonthIndex = (m-1) + monthsToAdd;
-  const targetYear = y + Math.floor(targetMonthIndex/12);
-  const targetMonth0 = ((targetMonthIndex % 12) + 12) % 12;
-  const lastDay = new Date(targetYear, targetMonth0+1, 0).getDate();
-  const day = Math.min(anchorDay, lastDay); // ใช้วัน anchor เดิม ไม่ใช่วันของรอบก่อนหน้าที่อาจถูก clamp มาแล้ว
-  return `${targetYear}-${String(targetMonth0+1).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
-}
 // reuse getActiveRecurring()/getDueStatus() จาก Phase 4 เดิม — ไม่สร้าง status logic ใหม่
 function getForecastOccurrences(horizonEnd){
   const today = todayISO();
   const occurrences = [];
   getActiveRecurring().forEach(r => {
-    // anchor day: ใช้วัน (1-31) จาก startDate ที่ตั้งไว้ตอนสร้าง ถ้าไม่มี/ไม่ valid ให้ fallback เป็นวันของ nextDueDate ปัจจุบัน
-    // (รองรับข้อมูลเก่าก่อนมี Forecast โดยไม่ต้องแก้ schema หรือ backfill ข้อมูลใดๆ)
-    const anchorSource = isValidISODate(r.startDate) ? r.startDate : r.nextDueDate;
-    const anchorDay = parseInt(anchorSource.split("-")[2], 10) || parseInt(r.nextDueDate.split("-")[2], 10) || 1;
     let dueDate = r.nextDueDate; // occurrence แรกใช้ nextDueDate จริงเสมอ — เป็นวัน authoritative ตาม Phase 4
     let guard = 0; // กัน infinite loop ถ้าข้อมูลผิดปกติ
     while(dueDate && dueDate <= horizonEnd && guard < 1000){
@@ -156,7 +119,7 @@ function getForecastOccurrences(horizonEnd){
         recurringId: r.id, name: r.name, amount: r.amount, accountId: r.accountId,
         category: r.category, date: dueDate, isOverdue: dueDate < today,
       });
-      dueDate = getForecastNextDate(dueDate, r.frequency, anchorDay);
+      dueDate = computeNextDueDate(dueDate, r.frequency, isValidISODate(r.startDate) ? r.startDate : r.nextDueDate);
       guard++;
     }
   });

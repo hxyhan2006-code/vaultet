@@ -287,18 +287,12 @@
   },true);
   const _ce=commitEntry; commitEntry=function(payload){
     const extra=window.__vaultetInvestExtra; window.__vaultetInvestExtra=null;
-    const res=_ce.apply(this,arguments);
-    try{
-      if(res&&res.ok&&res.entry&&res.entry.type==='saving'){
-        const en=res.entry; let changed=false;
-        if(en.category===INVEST_CAT&&extra){
-          if(extra.ticker&&extra.shares>0){ en.ticker=extra.ticker; en.shares=extra.shares; changed=true; }
-          else if('ticker' in en||'shares' in en){ delete en.ticker; delete en.shares; changed=true; }
-        }else if(en.category!==INVEST_CAT&&('ticker' in en||'shares' in en)){ delete en.ticker; delete en.shares; changed=true; }
-        if(changed) saveEntries();
+    if(payload.type === 'saving'){
+      if(payload.category !== INVEST_CAT || extra){
+        payload = {...payload, investment:payload.category === INVEST_CAT ? extra : null};
       }
-    }catch(_){}
-    return res;
+    }
+    return _ce.call(this, payload);
   };
 
   /* ---------- ปุ่มหน้าแรก: งบ → พอร์ตหุ้น ---------- */

@@ -52,7 +52,8 @@ function renderUpcomingOverlay(){
       const r = recurringExpenses.find(x => x.id === btn.dataset.id);
       if(!r) return;
       if(!(await vaultetAsk("ข้ามรอบนี้", `ข้ามรอบนี้ของ "${r.name}" ใช่ไหม? จะไม่สร้างรายจ่าย และเลื่อนไปกำหนดครั้งถัดไป`, false))) return;
-      r.nextDueDate = computeNextDueDate(r.nextDueDate, r.frequency);
+      if(!isValidISODate(r.startDate)) r.startDate = r.nextDueDate;
+      r.nextDueDate = computeNextDueDate(r.nextDueDate, r.frequency, r.startDate);
       saveRecurring();
       renderUpcomingOverlay();
       renderUpcomingWidget();
@@ -218,7 +219,8 @@ document.getElementById("markPaidSubmitBtn").addEventListener("click", () => {
   entries.unshift({ id: makeId(), type: "expense", amount: amt, category, accountId, date, note, recurringId: r.id });
   saveEntries();
   r.lastPaidDate = date;
-  r.nextDueDate = computeNextDueDate(r.nextDueDate, r.frequency); // เลื่อนไปครั้งถัดไป ไม่สร้างซ้ำ
+  if(!isValidISODate(r.startDate)) r.startDate = r.nextDueDate;
+  r.nextDueDate = computeNextDueDate(r.nextDueDate, r.frequency, r.startDate); // เลื่อนไปครั้งถัดไป ไม่สร้างซ้ำ
   saveRecurring();
   document.getElementById("markPaidOverlay").classList.remove("open");
   markPaidRecurringId = null;

@@ -4,6 +4,7 @@
 const { spawnSync } = require('child_process');
 const path = require('path');
 const FILES = [
+  ['ledger-regressions.js', 'การบันทึก ยอดย้อนหลัง กู้คืน รอบจ่าย และวันที่'],
   ['tabs-no-leak.js', 'แต่ละแท็บแสดงหน้าเดียว ไม่มีเนื้อหารั่วข้ามแท็บ'],
   ['home-and-nav.js', 'หน้าหลัก แถบล่าง ทางลัด รายการ ลบรายการ'],
   ['redesign-r1.js', 'โฉมใหม่รอบ 1: แถบบน ปุ่มเดือน หน้าหลัก รายการล่าสุด หน้ารายการทั้งหมด ชิปกรอง'],
