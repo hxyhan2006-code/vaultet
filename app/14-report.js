@@ -68,6 +68,11 @@
     return { start: addDaysISO(r.start, -n), end: addDaysISO(r.start, -1) };
   }
   const prevName = () => st.mode === "week" ? "สัปดาห์ก่อน" : st.mode === "year" ? "ปีก่อน" : st.mode === "month" ? TH_SHORT[dOf(rangeFor("month", st.off - 1).start).getMonth()] : "ช่วงก่อนหน้า";
+  function prevLabelFor(unit, off){
+    if(unit === "week") return "สัปดาห์ก่อน";
+    if(unit === "year") return "ปีก่อน";
+    return TH_SHORT[dOf(rangeFor("month", off - 1).start).getMonth()];
+  }
   const unitName = u => u === "week" ? "สัปดาห์" : u === "year" ? "ปี" : "เดือน";
 
   // ---------- ข้อมูล (สูตรเดียวกับของเดิม) ----------
@@ -384,20 +389,35 @@
     st.acc = v; draw();
   });
   root.querySelector(".v-rtabs").addEventListener("click", e => { const b = e.target.closest(".v-rtab"); if(!b || b.dataset.type === st.type) return; st.type = b.dataset.type; save(); draw(); });
-  root.querySelector(".v-rview-tog").addEventListener("click", e => { const b = e.target.closest("button[data-chart]"); if(!b || b.dataset.chart === st.chart) return; st.chart = b.dataset.chart; save(); draw(); });
-  document.getElementById("vRepBars").addEventListener("click", e => { const b = e.target.closest(".v-rbar"); if(!b || b.disabled) return; st.off = Number(b.dataset.off); syncWindow(); draw(); });
+  root.querySelector(".v-rview-tog").addEventListener("click", e => { const b = e.target.closest("button[data-chart]"); if(!b || b.dataset.chart === st.chart) return; st.chart = b.dataset.chart; if(window.vaultetHaptic) window.vaultetHaptic(8); save(); draw(); });
+  document.getElementById("vRepBars").addEventListener("click", e => { const b = e.target.closest(".v-rbar"); if(!b || b.disabled) return; st.off = Number(b.dataset.off); if(window.vaultetHaptic) window.vaultetHaptic(8); syncWindow(); draw(); });
   document.getElementById("vRepCats").addEventListener("click", e => {
     const btn = e.target.closest("button.v-rcat-btn[data-cat-idx]"); if(!btn || !lastMeta) return;
     const idx = Number(btn.dataset.catIdx);
     const item = lastCats[idx]; if(!item) return;
+    if(window.vaultetHaptic) window.vaultetHaptic(8);
     const col = CAT_COLORS[Math.min(idx, 5)];
     const iconPath = typeof window.vaultetCatIcon === "function" ? window.vaultetCatIcon(item.cat, st.type) : "";
     const history6 = [];
     for(let i = 5; i >= 0; i--){
       const o = lastMeta.baseOff - i, rr = rangeFor(lastMeta.unit, o), s = dOf(rr.start);
       const lab = lastMeta.unit === "month" ? TH_SHORT[s.getMonth()] : lastMeta.unit === "year" ? by(s.getFullYear()) : s.getDate() + "/" + (s.getMonth() + 1);
-      const v = rows(rr, st.type).filter(en => (en.category || "-") === item.cat).reduce((t, en) => t + toCents(en.amount), 0) / 100;
-      history6.push({ lab, v, on: st.mode !== "other" && o === st.off });
+      const catRows = rows(rr, st.type).filter(en => (en.category || "-") === item.cat).sort((a, b) => b.date.localeCompare(a.date));
+      const v = catRows.reduce((t, en) => t + toCents(en.amount), 0) / 100;
+      const periodSum = total(rr, st.type);
+      const prevRR = rangeFor(lastMeta.unit, o - 1);
+      const prevAmt = rows(prevRR, st.type).filter(en => (en.category || "-") === item.cat).reduce((t, en) => t + toCents(en.amount), 0) / 100;
+      history6.push({
+        off: o,
+        lab,
+        periodLabel: labelFor(lastMeta.unit, o),
+        prevLabel: prevLabelFor(lastMeta.unit, o),
+        v,
+        prevAmount: prevAmt,
+        pct: periodSum > 0 ? Math.round(v / periodSum * 100) : 0,
+        list: catRows,
+        on: st.mode !== "other" && o === st.off
+      });
     }
     if(typeof window.vaultetOpenReportCatSheet === "function"){
       window.vaultetOpenReportCatSheet({
@@ -407,6 +427,7 @@
         prevLabel: lastMeta.prevNameStr,
         periodLabel: lastMeta.labelStr,
         accLabel: lastMeta.accNameStr,
+        isOtherMode: st.mode === "other",
         list: item.list,
         history6,
         moneyFn: money,

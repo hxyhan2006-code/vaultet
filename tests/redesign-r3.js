@@ -71,12 +71,30 @@ ok('stacked proportion bar and category rows with Style A SVG icons + delta', aw
 await pg.click('#vRepCats .v-rcat-btn >> nth=0'); await pg.waitForTimeout(300);
 ok('tapping category opens bottom sheet with full name, mini chart, and 2 entries', await pg.evaluate(()=>{
   const ov=document.getElementById('reportCatOverlay');
+  const mbars=[...ov.querySelectorAll('button.v-rsheet-mbar')];
   return !!ov && ov.classList.contains('open')
     && document.getElementById('vRepSheetTitle').textContent==='กิน'
     && ov.innerText.includes('฿500')
-    && ov.querySelectorAll('.v-rsheet-mbar').length===6
+    && mbars.length===6 && mbars[5].classList.contains('is-on')
     && ov.querySelectorAll('button.v-rsheet-row').length===2;
 }));
+await pg.click('#reportCatOverlay button.v-rsheet-mbar[data-slot="4"]'); await pg.waitForTimeout(220);
+ok('peeking last month mini bar updates only sheet (฿1,000, 1 entry), leaving main report at ฿600', await pg.evaluate(()=>{
+  const ov=document.getElementById('reportCatOverlay');
+  return ov.querySelector('button.v-rsheet-mbar[data-slot="4"]').classList.contains('is-on')
+    && document.getElementById('vRepSheetTop').textContent.includes('฿1,000')
+    && ov.querySelectorAll('button.v-rsheet-row').length===1
+    && document.querySelector('#vReport .v-rtab[data-type="expense"]').textContent.includes('฿600')
+    && document.getElementById('vRepNext').disabled;
+}));
+await pg.click('#reportCatOverlay button.v-rsheet-mbar[data-slot="0"]'); await pg.waitForTimeout(220);
+ok('peeking an empty month mini bar shows ฿0 and empty message cleanly', await pg.evaluate(()=>{
+  const ov=document.getElementById('reportCatOverlay');
+  return document.getElementById('vRepSheetTop').textContent.includes('฿0')
+    && ov.querySelectorAll('button.v-rsheet-row').length===0
+    && ov.innerText.includes('ไม่มีรายการในหมวดนี้');
+}));
+await pg.click('#reportCatOverlay button.v-rsheet-mbar[data-slot="5"]'); await pg.waitForTimeout(220);
 await pg.click('#reportCatOverlay button.v-rsheet-row >> nth=0'); await pg.waitForTimeout(250);
 ok('tapping an entry inside the sheet closes sheet and opens edit form', await pg.evaluate(()=>{
   return !document.getElementById('reportCatOverlay').classList.contains('open')
