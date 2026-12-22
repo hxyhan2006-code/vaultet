@@ -1,8 +1,8 @@
 // Vaultet — app/05-render-form.js : วาดหน้าหลัก (render) และฟอร์มเพิ่ม/แก้รายการ
 // (แยกจาก app.js เดิม — โหลดเรียงตามเลขไฟล์ ทุกไฟล์ใช้ตัวแปร/ฟังก์ชันร่วมกันแบบ global)
 // ตัวจัดการการวาดหน้าจอแยกตามแท็บ — วาดเฉพาะแท็บที่เปิดอยู่ ลดงานซ้ำและเลิกห่อ render() ซ้อนกัน
-const _vaultetViewRenderers = { home: [], list: [], plan: [], analysis: [], always: [] };
-const _vaultetViewDirty = { home: true, list: true, plan: true, analysis: true };
+const _vaultetViewRenderers = { home: [], list: [], plan: [], analysis: [], game: [], always: [] };
+const _vaultetViewDirty = { home: true, list: true, plan: true, analysis: true, game: true };
 let _vaultetActiveView = "home";
 let _vaultetRenderBooted = false;
 

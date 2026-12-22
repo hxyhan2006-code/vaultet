@@ -61,38 +61,38 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   await pg.goto('http://localhost:8169/index.html');
   await pg.waitForTimeout(900);
 
-  // 1) Placement & initial level from real history
+  // 1) Game page separate from home, level from real history
   const init = await pg.evaluate(() => {
-    const budget = document.getElementById('budgetDashboardCard');
-    const quest = document.getElementById('questCard');
-    const upcoming = document.getElementById('upcomingCard');
     const r = computeVaultetRhythm();
+    const a = document.getElementById('uxAvatarBtn');
     return {
-      orderOk: budget && quest && upcoming && budget.nextElementSibling === quest && quest.nextElementSibling === upcoming,
+      noCardOnHome: !document.getElementById('questCard'),
       level: r.level, totalExp: r.totalExp,
-      lvText: document.querySelector('#questCard .v-q-lv')?.textContent || '',
-      folded: quest.classList.contains('is-collapsed'),
-      bodyHidden: getComputedStyle(document.getElementById('questCardBody')).display === 'none',
-      hasQuota: (document.querySelector('#questCard .v-q-tinfo')?.textContent || '').includes('โควตา'),
-      weekDots: document.querySelectorAll('#questCard .v-q-day').length
+      avaLv: a.dataset.lv, avaExp: a.style.getPropertyValue('--exp'),
+      hasView: !!document.getElementById('ux-game')
     };
   });
-  ok('quest card sits right below budget card and above upcoming card', init.orderOk);
-  ok('level is computed from real history (not empty Lv.1 zero)', init.level >= 2 && init.totalExp > 200 && init.lvText === 'Lv.' + init.level);
-  ok('quest card starts folded with daily quota and 7 day dots', init.folded && init.bodyHidden && init.hasQuota && init.weekDots === 7);
+  ok('home no longer has the quest card; game view exists', init.noCardOnHome && init.hasView);
+  ok('level is computed from real history (not empty Lv.1 zero)', init.level >= 2 && init.totalExp > 200);
+  ok('avatar carries Lv badge + EXP ring from real level', init.avaLv === 'Lv.' + init.level && init.avaExp !== '');
 
-  // 2) Fold/unfold + persistence + weekly/monthly/milestone quests
-  await pg.click('#questCard .v-q-lv');
-  await pg.waitForTimeout(350);
-  const expanded = await pg.evaluate(() => {
-    const c = document.getElementById('questCard');
-    const txt = c.innerText;
-    return !c.classList.contains('is-collapsed') && txt.includes('เควสสัปดาห์นี้') && txt.includes('เควสเดือนนี้') && txt.includes('หมุดหมายถัดไป') && txt.includes('ค้างจ่าย ฿169');
+  // 2) Avatar opens the game page with all sections
+  await pg.click('#uxAvatarBtn');
+  await pg.waitForTimeout(400);
+  const gp = await pg.evaluate(() => {
+    const g = document.getElementById('ux-game');
+    const txt = g.innerText;
+    return {
+      active: g.classList.contains('active'),
+      lv: document.querySelector('#gameHero .v-g-lv')?.textContent || '',
+      quota: txt.includes('โควตา'),
+      weekDots: g.querySelectorAll('.v-q-day').length,
+      secs: txt.includes('เควสสัปดาห์นี้') && txt.includes('เควสเดือนนี้') && txt.includes('หมุดหมาย') && txt.includes('ค้างจ่าย ฿169'),
+      back: getComputedStyle(document.getElementById('uxBackBtn')).display !== 'none'
+    };
   });
-  ok('tapping quest card unfolds weekly, monthly, and milestone sections', expanded);
-  await pg.reload();
-  await pg.waitForTimeout(800);
-  ok('quest card open state persists after reload', await pg.evaluate(() => !document.getElementById('questCard').classList.contains('is-collapsed')));
+  ok('avatar opens game page with back button', gp.active && gp.back);
+  ok('game page shows Lv, quota, 7 day dots, weekly/monthly/milestones', gp.lv === 'Lv.' + init.level && gp.quota && gp.weekDots === 7 && gp.secs);
 
   // 3) No-spend toggle + backup inclusion
   await pg.click('#vNoSpendBtn');
@@ -108,6 +108,9 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
     };
   });
   ok('ไม่เสียเงินวันนี้ marks day, updates button, shows snack, and is backed up', ns1.noSpendToday && ns1.btnText === 'ปิดวันแล้ว' && ns1.inBackup && ns1.snack.includes('ปิดวันไม่เสียเงินแล้ว'));
+
+  await pg.click('#uxBackBtn');
+  await pg.waitForTimeout(300);
 
   // 4) Collapsible #upcomingCard + overdue summary + 3-dot manage button
   const up = await pg.evaluate(() => {
@@ -144,12 +147,14 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   ok('tapping a frequent chip fills amount, note, and category', filled.amt === '60' && filled.note === 'ข้าวมันไก่' && filled.cat === 'กิน');
   await pg.click('#submitBtn');
   await pg.waitForTimeout(350);
+  const snackNow = await pg.evaluate(() => ({ snack: document.querySelector('#vSnack .v-snack-msg')?.textContent || '', hasUndo: !!document.querySelector('#vSnack .v-snack-act') }));
+  await pg.evaluate(() => vaultetGo('game'));
+  await pg.waitForTimeout(250);
   const afterSave = await pg.evaluate(() => ({
     noSpendToday: computeVaultetRhythm().noSpendToday,
     hasNoSpendBtn: !!document.getElementById('vNoSpendBtn'),
-    snack: document.querySelector('#vSnack .v-snack-msg')?.textContent || '',
-    hasUndo: !!document.querySelector('#vSnack .v-snack-act')
   }));
+  afterSave.snack = snackNow.snack; afterSave.hasUndo = snackNow.hasUndo;
   ok('saving an expense auto-clears no-spend today and hides the button', !afterSave.noSpendToday && !afterSave.hasNoSpendBtn);
   ok('save snack keeps บันทึกแล้ว prefix, progress suffix, and ย้อน button', afterSave.snack.includes('บันทึกแล้ว · กิน ฿60') && afterSave.hasUndo);
 
@@ -171,30 +176,22 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   });
   ok('clearing overdue bill marks monthly bills quest as ผ่านแล้ว', billAfter);
 
-  // 7) Settings switch hides/shows quest card and persists
-  await pg.evaluate(() => vaultetOpenSettings());
-  await pg.waitForTimeout(350);
-  ok('settings has #showQuestCardToggle switch with icon', await pg.evaluate(() => {
-    const t = document.getElementById('showQuestCardToggle');
-    const row = t?.closest('.v-set-row');
-    return !!t && t.checked && !!row?.querySelector('.v-set-ic svg');
-  }));
-  await pg.click('#showQuestCardToggle');
-  await pg.waitForTimeout(200);
-  await pg.click('.ux-bottom-item[data-page="home"]');
+  // 7) Settings no longer has the quest switch; gear on game page reaches settings
+  await pg.evaluate(() => vaultetGo('game'));
   await pg.waitForTimeout(250);
-  ok('toggling quest switch off hides #questCard', await pg.evaluate(() => document.getElementById('questCard').hidden));
-  await pg.reload();
-  await pg.waitForTimeout(700);
-  ok('hidden quest card state persists across reload', await pg.evaluate(() => document.getElementById('questCard').hidden));
+  await pg.click('#gameSettingsBtn');
+  await pg.waitForTimeout(350);
+  ok('game page gear opens settings, which has no quest switch', await pg.evaluate(() => document.getElementById('ux-more').classList.contains('active') && !document.getElementById('showQuestCardToggle')));
+  await pg.evaluate(() => vaultetGo('game'));
+  await pg.waitForTimeout(250);
 
   // 8) Design hygiene checks (no forbidden class names, no check marks)
   const hygiene = await pg.evaluate(() => {
-    const badCls = [...document.querySelectorAll('#questCard, #questCard *, #upcomingCard *, #freqRow *')].some(el => {
+    const badCls = [...document.querySelectorAll('#ux-game *, #upcomingCard *, #freqRow *')].some(el => {
       const c = typeof el.className === 'string' ? el.className : (el.className?.baseVal || '');
       return /primary|income|positive|expense|negative/.test(c);
     });
-    const txt = (document.getElementById('questCard')?.innerText || '') + (document.getElementById('upcomingCard')?.innerText || '');
+    const txt = (document.getElementById('ux-game')?.innerText || '') + (document.getElementById('upcomingCard')?.innerText || '');
     return { badCls, hasMark: /[✓✔✗✕]/.test(txt) };
   });
   ok('no forbidden class names or check/cross marks on new UI', !hygiene.badCls && !hygiene.hasMark);

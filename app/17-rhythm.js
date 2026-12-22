@@ -1,11 +1,10 @@
-// Vaultet — app/17-rhythm.js : ระบบเลเวล เควสสัปดาห์/เดือน หมุดหมาย จังหวะรายวัน แรงสั่น และชิป "จดบ่อย" (เฟส 2, ds99)
-// คำนวณทุกอย่างจากข้อมูลจริงในเครื่อง ไม่มีตัวเลขหรือคะแนนปลอม · ปิดซ่อนได้ในหน้าตั้งค่า
+// Vaultet — app/17-rhythm.js : ตรรกะเลเวล เควสสัปดาห์/เดือน หมุดหมาย จังหวะรายวัน แรงสั่น และชิป "จดบ่อย" (เฟส 2, ds99)
+// คำนวณทุกอย่างจากข้อมูลจริงในเครื่อง ไม่มีตัวเลขหรือคะแนนปลอม · หน้าตาของหน้าเกมอยู่ที่ app/17b-game.js (ds100)
 (function(){
   const RHYTHM_KEY = "vaultet_rhythm_v1";
   const TPL_KEY = "vaultet_templates_v1";
   const DAY_MS = 86400000;
   const WEEK_LABELS = ["จ","อ","พ","พฤ","ศ","ส","อา"];
-  const CHEV_SVG = '<svg class="v-q-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
   // แรงสั่นเบาๆ บนมือถือที่รองรับ (Android) — เงียบๆ ถ้าเครื่องไม่รองรับหรือปิดสั่นไว้
   window.vaultetHaptic = ms => { try{ if(navigator.vibrate) navigator.vibrate(ms || 12); }catch(e){} };
@@ -309,171 +308,7 @@
     return { levelUp, newQuest: newlyDone ? newlyDone.title : null, streak: r.streak };
   };
 
-  window.vaultetRhythmPrefs = {
-    isShown: () => !readRhythm().hidden,
-    setShown: on => {
-      const st = readRhythm();
-      st.hidden = !on;
-      writeRhythm(st);
-      renderQuestCard();
-    }
-  };
-
-  // ---------- วางการ์ด #questCard ใต้การ์ดงบเดือนนี้ ----------
-  function ensureCard(){
-    let card = document.getElementById("questCard");
-    if(card) return card;
-    const budget = document.getElementById("budgetDashboardCard");
-    const home = document.getElementById("ux-home");
-    if(!home) return null;
-    card = document.createElement("section");
-    card.className = "v-card v-q-card is-collapsed";
-    card.id = "questCard";
-    card.tabIndex = 0;
-    card.setAttribute("role", "group");
-    if(budget && budget.parentElement) budget.after(card);
-    else home.append(card);
-
-    let timer = 0;
-    const calm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const applyFold = (open, animate) => {
-      const body = document.getElementById("questCardBody");
-      card.setAttribute("aria-expanded", open ? "true" : "false");
-      if(!body || !animate || calm()){
-        clearTimeout(timer);
-        if(body){ body.classList.remove("is-anim"); body.style.height = ""; body.style.transition = ""; }
-        card.classList.toggle("is-collapsed", !open);
-        return;
-      }
-      const from = open ? 0 : body.offsetHeight;
-      card.classList.remove("is-collapsed");
-      const to = open ? body.scrollHeight : 0;
-      body.classList.add("is-anim");
-      body.style.transition = "none";
-      body.style.height = from + "px";
-      void body.offsetHeight;
-      body.style.transition = "height .25s ease";
-      body.style.height = to + "px";
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        body.classList.remove("is-anim");
-        body.style.height = "";
-        body.style.transition = "";
-        card.classList.toggle("is-collapsed", !open);
-      }, 280);
-    };
-    const toggleFold = () => {
-      const st = readRhythm();
-      st.open = !st.open;
-      writeRhythm(st);
-      applyFold(st.open, true);
-    };
-    card.addEventListener("click", e => {
-      const ns = e.target.closest("#vNoSpendBtn");
-      if(ns){
-        e.stopPropagation();
-        toggleNoSpendToday();
-        return;
-      }
-      if(e.target.closest("a, button, input, select")) return;
-      toggleFold();
-    });
-    card.addEventListener("keydown", e => {
-      if(e.target === card && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); toggleFold(); }
-    });
-    return card;
-  }
-
-  function toggleNoSpendToday(){
-    const today = todayISO();
-    if(entries.some(e => e.type === "expense" && e.date === today)) return;
-    const st = readRhythm();
-    const had = st.noSpendDays.includes(today);
-    st.noSpendDays = had ? st.noSpendDays.filter(d => d !== today) : [...st.noSpendDays, today].sort();
-    writeRhythm(st);
-    window.vaultetHaptic(12);
-    renderQuestCard();
-    if(typeof vaultetSnack !== "function") return;
-    if(had){
-      vaultetSnack("ยกเลิกสถานะไม่เสียเงินวันนี้แล้ว", { duration: 2200 });
-      return;
-    }
-    const prog = window.vaultetCheckQuestProgress();
-    const msg = prog.levelUp
-      ? `ปิดวันไม่เสียเงินแล้ว · อัปเป็น Lv.${prog.levelUp}`
-      : prog.newQuest
-        ? `ปิดวันไม่เสียเงินแล้ว · ผ่านเควส ${prog.newQuest}`
-        : `ปิดวันไม่เสียเงินแล้ว · ต่อเนื่อง ${prog.streak} วัน`;
-    vaultetSnack(msg, { duration: 2800 });
-  }
-
-  function questRowHtml(q){
-    return `<div class="v-q-row${q.done ? " is-done" : ""}">
-      <div class="v-q-rtop">
-        <span class="v-q-title">${esc(q.title)}</span>
-        <span class="v-q-st">${esc(q.status)}</span>
-      </div>
-      <div class="v-bar v-bar-xs"><i style="width:${q.pct}%;background:${q.done ? "var(--v-accent)" : "var(--v-save)"}"></i></div>
-      ${q.sub ? `<div class="v-q-sub">${esc(q.sub)} <span class="v-q-exp">+${q.exp} EXP</span></div>` : `<div class="v-q-sub"><span class="v-q-exp">+${q.exp} EXP</span></div>`}
-    </div>`;
-  }
-
-  function renderQuestCard(){
-    const card = ensureCard();
-    if(!card) return;
-    const r = computeVaultetRhythm();
-    if(r.hidden){ card.hidden = true; return; }
-    card.hidden = false;
-    card.classList.toggle("is-collapsed", !r.open);
-    card.setAttribute("aria-expanded", r.open ? "true" : "false");
-    const todayLine = r.dailyQuota != null
-      ? `วันนี้ใช้ ฿${fmt(r.todaySpent)} · โควตา ฿${fmt(r.dailyQuota)}/วัน`
-      : `วันนี้ใช้ ฿${fmt(r.todaySpent)}`;
-    const noSpendBtn = !r.hasExpenseToday
-      ? `<button type="button" class="v-q-ns${r.noSpendToday ? " is-on" : ""}" id="vNoSpendBtn" aria-pressed="${r.noSpendToday ? "true" : "false"}">${r.noSpendToday ? "ปิดวันแล้ว" : "ไม่เสียเงินวันนี้"}</button>`
-      : "";
-    const weekHtml = r.weekDays.map(w => `<span class="v-q-day${w.done ? " is-done" : ""}${w.isToday ? " is-today" : ""}${w.isFuture ? " is-fut" : ""}" aria-label="${w.label}${w.done ? " ดูแลแล้ว" : ""}">${w.label}</span>`).join("");
-    const msHtml = r.nextMilestones.length
-      ? r.nextMilestones.map(questRowHtml).join("")
-      : `<div class="v-q-sub">ผ่านหมุดหมายครบทุกด่านแล้ว</div>`;
-
-    card.innerHTML = `
-      <div class="v-q-top">
-        <div class="v-q-headl">
-          <span class="v-q-lv">Lv.${r.level}</span>
-          <span class="v-q-rank">${esc(r.rank)}</span>
-          <span class="v-q-streak">ต่อเนื่อง ${r.streak} วัน</span>
-        </div>
-        <div class="v-q-headr">
-          <span class="v-q-cnt">เควส ${r.doneQ}/${r.totalQ}</span>
-          ${CHEV_SVG}
-        </div>
-      </div>
-      <div class="v-bar v-q-bar"><i style="width:${r.expPct}%;background:var(--v-accent)"></i></div>
-      <div class="v-q-today">
-        <span class="v-q-tinfo">${todayLine}</span>
-        ${noSpendBtn}
-      </div>
-      <div class="v-q-week" aria-label="จังหวะสัปดาห์นี้">${weekHtml}</div>
-      <div class="v-q-body" id="questCardBody">
-        <div class="v-q-group">
-          <div class="v-q-ghead">เควสสัปดาห์นี้</div>
-          ${r.weekly.map(questRowHtml).join("")}
-        </div>
-        <div class="v-q-group">
-          <div class="v-q-ghead">เควสเดือนนี้</div>
-          ${r.monthly.map(questRowHtml).join("")}
-        </div>
-        <div class="v-q-group">
-          <div class="v-q-ghead"><span>หมุดหมายถัดไป</span><span class="v-q-gcnt">ผ่านแล้ว ${r.milestonesDone}/${r.milestonesTotal}</span></div>
-          ${msHtml}
-        </div>
-        <div class="v-q-foot">EXP ${fmt(r.expInLevel)} / ${fmt(r.expForNext)} สู่อีกระดับ</div>
-      </div>`;
-  }
-  window.renderQuestCard = renderQuestCard;
   ensureBaseline();
-  registerViewRenderer("home", renderQuestCard);
 
   // ---------- ชิป "จดบ่อย" ในหน้าเพิ่มรายการ ----------
   function ensureFreqHost(){

@@ -111,7 +111,9 @@ await pg.screenshot({path:shots+'r1-money.png'});
 // ---- โปรไฟล์ → ตั้งค่า ----
 await tab('home'); await pg.waitForTimeout(300);
 await pg.click('#uxAvatarBtn'); await pg.waitForTimeout(400);
-ok('avatar opens settings page', await vis('#ux-more') && await vis('#uxBackBtn'));
+ok('avatar opens game page', await vis('#ux-game') && await vis('#uxBackBtn'));
+await pg.click('#gameSettingsBtn'); await pg.waitForTimeout(400);
+ok('game page gear opens settings page', await vis('#ux-more') && await vis('#uxBackBtn'));
 await pg.click('#uxBackBtn'); await pg.waitForTimeout(400);
 ok('back from settings returns home', await vis('#ux-home'));
 

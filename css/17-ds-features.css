@@ -147,19 +147,6 @@ html body #upcomingCard.is-collapsed #upcomingPreviewList { display: none; }
 html body #upcomingPreviewList { margin-top: 6px; }
 html body #upcomingPreviewList.is-anim { overflow: hidden !important; }
 
-html body #ux-home > #questCard { margin: 14px 16px 0 !important; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-html body #questCard[hidden] { display: none !important; }
-html body #questCard:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; }
-html body .v-q-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-html body .v-q-headl { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: nowrap; }
-html body .v-q-lv { flex: none; padding: 2px 8px; border-radius: 999px; font-family: var(--v-mono); font-size: 12px; font-weight: 600; color: var(--v-accent); background: rgba(29,185,84,.14); }
-html body .v-q-rank { font-size: 14.5px; font-weight: 600; color: var(--v-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html body .v-q-streak { flex: none; font-size: 12px; color: var(--v-muted); white-space: nowrap; }
-html body .v-q-headr { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--v-muted); font-size: 12px; }
-html body .v-q-cnt { white-space: nowrap; font-variant-numeric: tabular-nums; }
-html body .v-q-chev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .22s ease; transform: rotate(180deg); }
-html body #questCard.is-collapsed .v-q-chev { transform: none; }
-html body #questCard .v-q-bar { height: 4px; margin-top: 10px; }
 html body .v-q-today { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 html body .v-q-tinfo { font-size: 12.5px; color: var(--v-muted); min-width: 0; }
 html body #vNoSpendBtn { flex: none; min-height: 30px; padding: 0 11px; border: 1px solid var(--v-line); border-radius: 999px; background: var(--v-surface-2); color: var(--v-fg); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
@@ -170,9 +157,6 @@ html body .v-q-day { display: grid; place-items: center; height: 28px; border-ra
 html body .v-q-day.is-done { color: var(--v-accent); background: rgba(29,185,84,.14); border-color: rgba(29,185,84,.28); }
 html body .v-q-day.is-today { border-color: var(--v-accent); }
 html body .v-q-day.is-fut { opacity: .4; }
-html body #questCard.is-collapsed #questCardBody { display: none; }
-html body #questCardBody { margin-top: 12px; }
-html body #questCardBody.is-anim { overflow: hidden !important; }
 html body .v-q-group { padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--v-line); }
 html body .v-q-group:first-child { margin-top: 0; }
 html body .v-q-ghead { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; color: var(--v-muted); margin-bottom: 8px; }
@@ -186,7 +170,36 @@ html body .v-q-row.is-done .v-q-st { color: var(--v-accent); font-weight: 500; }
 html body .v-q-row .v-bar-xs { height: 4px; margin-top: 5px; }
 html body .v-q-sub { margin-top: 4px; font-size: 11.5px; color: var(--v-muted); }
 html body .v-q-exp { font-family: var(--v-mono); font-size: 11px; color: var(--v-muted); opacity: .85; }
-html body .v-q-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--v-line); font-size: 12px; color: var(--v-muted); text-align: center; font-variant-numeric: tabular-nums; }
 
 html body #freqHead[hidden], html body #freqRow[hidden] { display: none !important; }
 html body .v-freq-chip { border-color: rgba(29,185,84,.3) !important; }
+
+/* ds100: หน้าเกมแยก (#ux-game) + วงแหวน EXP/ป้าย Lv บนรูปโปรไฟล์หน้าหลัก */
+html body .ux-avatar { overflow: visible; position: relative; }
+html body .ux-avatar > * { border-radius: 50%; }
+html body.ux-home-active .ux-avatar::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--v-accent) calc(var(--exp, 0) * 1%), rgba(255,255,255,.12) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
+html body.ux-home-active .ux-avatar[data-lv]::after { content: attr(data-lv); position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 1px 6px; border-radius: 999px; background: var(--v-accent); color: var(--v-accent-ink); font-family: var(--v-mono); font-size: 10px; font-weight: 700; line-height: 14px; white-space: nowrap; border: 2px solid var(--v-bg); box-sizing: content-box; }
+html body #ux-game { padding: 4px 16px 24px !important; }
+html body #ux-game > .ux-view-title, html body #ux-game > .ux-view-sub { display: none; }
+html body #ux-game .v-card { margin: 12px 0 0 !important; }
+html body .v-g-hero { display: flex; align-items: center; gap: 14px; }
+html body .v-g-ava { position: relative; flex: none; width: 64px; height: 64px; margin: 4px 4px 12px; display: grid; place-items: center; border-radius: 50%; background: var(--v-surface-2); }
+html body .v-g-ava::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; background: conic-gradient(var(--v-accent) calc(var(--exp, 0) * 1%), rgba(255,255,255,.12) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); }
+html body .v-g-ava .ux-avatar-img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+html body .v-g-ava .ux-avatar-letter { font-size: 26px; }
+html body .v-g-lv { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); padding: 2px 9px; border-radius: 999px; background: var(--v-accent); color: var(--v-accent-ink); font-family: var(--v-mono); font-size: 12px; font-weight: 700; border: 2px solid var(--v-surface); white-space: nowrap; }
+html body .v-g-main { flex: 1; min-width: 0; }
+html body .v-g-name { font-size: 13px; color: var(--v-muted); }
+html body .v-g-rank { font-size: 18px; font-weight: 600; color: var(--v-fg); }
+html body .v-g-main .v-q-bar { height: 5px; margin-top: 8px; }
+html body .v-g-exp { margin-top: 6px; font-size: 12px; color: var(--v-muted); font-variant-numeric: tabular-nums; }
+html body .v-g-hero .v-iconbtn { align-self: flex-start; flex: none; }
+html body .v-g-hero .v-iconbtn svg { width: 22px; height: 22px; fill: none; stroke: var(--v-muted); stroke-width: 1.8; stroke-linecap: round; }
+html body .v-g-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+html body .v-g-stats > div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; background: var(--v-surface); border: 1px solid var(--v-line); border-radius: var(--v-r-lg); }
+html body .v-g-stats b { font-family: var(--v-mono); font-size: 18px; font-weight: 600; }
+html body .v-g-stats span { font-size: 11.5px; color: var(--v-muted); }
+html body .v-g-sec .v-q-ghead { font-size: 13px; margin-bottom: 10px; }
+html body .v-g-sec .v-q-row { margin-bottom: 14px; }
+html body .v-g-sec .v-q-row:last-child { margin-bottom: 0; }
+html body .v-q-bar { height: 4px; }

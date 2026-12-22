@@ -24,7 +24,7 @@
   const CHEV_DOWN='<svg class="ux-month-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   shell.innerHTML=`<div class="ux-topbar">
     <button class="ux-back" id="uxBackBtn" type="button" aria-label="ย้อนกลับ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <button class="ux-avatar" id="uxAvatarBtn" type="button" aria-label="ตั้งค่าและโปรไฟล์"></button>
+    <button class="ux-avatar" id="uxAvatarBtn" type="button" aria-label="โปรไฟล์เกม"></button>
     <div class="ux-brand">
       <div class="ux-brand-name" id="uxGreeting">สวัสดี</div>
       <div class="ux-brand-page" id="uxPageName">หน้าหลัก</div>
@@ -48,6 +48,7 @@
   const more=makeView('more','เพิ่มเติม','ตั้งค่าและเครื่องมือของ Vaultet');
   const chatV=makeView('chat','AI ที่ปรึกษา','คุยแบบอิสระกับ Vaultet ได้เหมือนคุยกับที่ปรึกษาส่วนตัว');
   const listV=makeView('list','รายการทั้งหมด','ค้นหาและกรองรายการของเดือนที่เลือก');
+  const gameV=makeView('game','โปรไฟล์เกม','เลเวล เควส และหมุดหมายของคุณ');
 
   // หน้าหลัก: ยอดหลัก → งบเดือนนี้ → ที่ต้องจ่ายเร็วๆ นี้ → สิ่งที่ควรรู้ → รายการล่าสุด
   home.append(header);
@@ -107,9 +108,9 @@
     <button class="ux-bottom-item" data-page="chat"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.700L18.500 9.500l-4.700 1.800L12 16l-1.800-4.700L5.500 9.500l4.700-1.800z"/><path d="M19 15l.7 1.800 1.800.7-1.800.7L19 20l-.7-1.800-1.800-.7 1.800-.7z"/></svg>AI</button>`;
   document.body.append(bottom);
 
-  const names={home:'หน้าหลัก',analysis:'รายงาน',plan:'เงินของฉัน',chat:'ที่ปรึกษา AI',more:'ตั้งค่า',list:'รายการทั้งหมด'};
+  const names={home:'หน้าหลัก',analysis:'รายงาน',plan:'เงินของฉัน',chat:'ที่ปรึกษา AI',more:'ตั้งค่า',list:'รายการทั้งหมด',game:'โปรไฟล์เกม'};
   // หน้าย่อย (มีปุ่มย้อนกลับ ไม่จำเป็นแท็บล่าสุด)
-  const SUB={more:1,list:1};
+  const SUB={more:1,list:1,game:1};
   window.vaultetLastTab='home';
   // รูปโปรไฟล์: เก็บแยกจากข้อมูลโปรไฟล์ (ไม่ส่งให้ AI) ย่อเป็นสี่เหลี่ยมจัตุรัส 256px ก่อนเก็บ
   const PHOTO_KEY='vaultet_profile_photo_v1';
@@ -164,7 +165,7 @@
   window.vaultetGo=go;
   document.getElementById('uxAddBtn')?.addEventListener('click',()=>openForm(null));
   document.getElementById('uxBackBtn')?.addEventListener('click',()=>go(window.vaultetLastTab||'home'));
-  document.getElementById('uxAvatarBtn')?.addEventListener('click',()=>{ if(window.vaultetOpenSettings) window.vaultetOpenSettings(); else go('more'); });
+  document.getElementById('uxAvatarBtn')?.addEventListener('click',()=>go('game'));
   document.getElementById('vSeeAllBtn')?.addEventListener('click',()=>go('list'));
   document.querySelectorAll('.ux-bottom-item[data-page]').forEach(x=>x.addEventListener('click',()=>{
     const id=x.dataset.page;

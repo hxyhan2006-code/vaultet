@@ -1,7 +1,7 @@
 // Vaultet — ui.js: พฤติกรรมเล็กๆ ของ UI ใหม่ (ซ่อนตัวเลข, ปุ่มเพิ่มเติม, พับ/กางสินทรัพย์, เลขเวอร์ชัน)
 // ไม่แตะข้อมูลหรือโลจิกการเงิน — อ่าน/เขียนเฉพาะ localStorage ที่ขึ้นต้นด้วย vaultet_ui_
 (function(){
-  const UI_VERSION = "ds99";
+  const UI_VERSION = "ds100";
   const K_HIDE = "vaultet_ui_hide_numbers_v1", K_ASSETS = "vaultet_ui_assets_open_v1";
   const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const set = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
@@ -175,13 +175,6 @@
       decCard?.remove();
     }
 
-    const questRow = document.createElement("label");
-    questRow.className = "v-set-row v-set-switch";
-    questRow.innerHTML = sic("quest") + '<span class="v-set-main"><span class="v-set-title">เควสและเลเวลบนหน้าหลัก</span><span class="v-set-sub">แสดงจังหวะรายวัน เควส และเลเวลใต้การ์ดงบ</span></span><input type="checkbox" id="showQuestCardToggle" class="v-switch" role="switch" aria-label="เควสและเลเวลบนหน้าหลัก">';
-    const questToggle = questRow.querySelector("#showQuestCardToggle");
-    questToggle.checked = window.vaultetRhythmPrefs ? window.vaultetRhythmPrefs.isShown() : true;
-    questToggle.addEventListener("change", () => { if(window.vaultetRhythmPrefs) window.vaultetRhythmPrefs.setShown(questToggle.checked); });
-
     let lockRow = null;
     if(lockCard){
       lockCard.hidden = true;
@@ -192,7 +185,7 @@
       group("สำรองข้อมูล", backupNow, exp, imp, drive),
       group("การแจ้งเตือน", notif),
       lockCard ? group("ความปลอดภัย", lockRow, lockCard) : null,
-      group("การแสดงผลและข้อมูล", ...[questRow, decRow, stock].filter(Boolean))
+      group("การแสดงผลและข้อมูล", ...[decRow, stock].filter(Boolean))
     ].filter(Boolean);
     const anchor = more.querySelector(".v-version");
     groups.forEach(g => anchor ? more.insertBefore(g, anchor) : more.append(g));
@@ -226,8 +219,6 @@
     const last = document.getElementById("gdriveLastSyncStatus")?.textContent || "";
     set("vSetDrive", last && !/ยังไม่เคย/.test(last) ? conn + " · สำรองขึ้น Drive ล่าสุด " + last : conn);
     set("vSetStock", document.getElementById("pfKeyStatus2")?.textContent || "");
-    const qt = document.getElementById("showQuestCardToggle");
-    if(qt && window.vaultetRhythmPrefs) qt.checked = window.vaultetRhythmPrefs.isShown();
     renderAiCost();
     set("vSetAiKey", typeof aiGeminiSummary === "function" ? aiGeminiSummary() : (document.getElementById("apiKeyStatus")?.textContent || ""));
     set("vSetOR", typeof aiORSummary === "function" ? aiORSummary() : "");
@@ -256,7 +247,7 @@
   // หน้าตั้งค่าสร้างหลังโค้ดเดิมโหลดครบ (บางส่วนถูกสร้างด้วย timer) — ลองใหม่สั้นๆ จนกว่าจะพร้อม
   let tries = 0;
   (function wait(){ if(buildSettings() || ++tries > 20) return; setTimeout(wait, 150); })();
-  // เข้า "ตั้งค่า" ได้จากแถวโปรไฟล์ล่างสุดของเมนู AI เท่านั้น (ไม่มีไอคอนโปรไฟล์ในแถบบนแล้ว)
+  // เข้า "ตั้งค่า" ได้จากแถวโปรไฟล์ล่างสุดของเมนู AI และปุ่มฟันเฟืองในหน้าเกม (รูปโปรไฟล์หน้าหลักเปิดหน้าเกม)
   window.vaultetOpenSettings = () => { buildSettings(); refreshSettings(); if(window.vaultetGo) window.vaultetGo("more"); };
 
 
