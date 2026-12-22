@@ -1,5 +1,5 @@
-// โฉมใหม่ รอบ 3 (ds51): หน้ารายงาน — ช่วง สัปดาห์/เดือน/ปี/อื่นๆ, เลื่อนช่วง, เลือกบัญชี, แถบประเภท 3 ช่อง,
-// วงกลมแยกหมวด, รายหมวดกดดูรายการ, กราฟ 6 ช่วง (กดแท่งไปช่วงนั้น), ตัวเลขสรุป, เทียบแบบกำหนดเองพับไว้
+// โฉมใหม่ รอบ 3 + ds104 (หน้ารายงาน v2): กราฟ 6 ช่วงนิ่งด้านบน (ไม่กระโดด, แท่งไหลสมูท, สลับ 6 ช่วง/รับ-จ่าย),
+// เส้นเฉลี่ยพิกัดจริง, แถบสัดส่วนรวม + แผ่นล่างรายละเอียดหมวด (เปิด/ปิด/กดแก้ได้), กล่องสรุป 2×2 สมดุล + แถวบริบท
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');const root=require('path').resolve(__dirname,'..');
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png'};
@@ -34,56 +34,69 @@ ok('report shows, month mode by default, next arrow disabled on current month', 
 ok('old duplicate sections hidden (trend, breakdown, period stats)', !(await vis('#trendCard')) && !(await vis('#breakdownSection')) && !(await vis('#periodAnalysisSection')));
 const tabs=await pg.locator('.v-rtab').allTextContents();
 ok('type tabs show this month totals: จ่าย 600 / รับจริง 5,000 (ไม่นับเงินคืน) / ออม 700', tabs[0].includes('฿600') && tabs[1].includes('฿5,000') && tabs[2].includes('฿700'));
-ok('donut center names the biggest expense category (กิน 83%)', (await tx('#vRepDonut')).includes('กิน') && (await tx('#vRepDonut')).includes('83%'));
-ok('compare pill: 40% less than last month (green)', /รายจ่ายน้อยกว่า .+ 40% \(฿1,000\)/.test(await tx('#vRepCmp')) && await pg.evaluate(()=>document.getElementById('vRepCmp').classList.contains('is-good')));
-ok('category rows: กิน ฿500, คาเฟ่ ฿100', (await pg.locator('.v-rcat').count())===2 && (await tx('.v-rcat >> nth=0')).includes('฿500'));
-await pg.click('.v-rcat >> nth=0 >> summary'); await pg.waitForTimeout(150);
-ok('tapping a category lists its entries', (await pg.locator('.v-rcat[open] .v-rcat-item').count())===2);
-await pg.waitForTimeout(300);
-await pg.click('.v-rcat >> nth=1 >> summary'); await pg.waitForTimeout(400);
-ok('opening another category closes the first (one at a time, smooth)', await pg.evaluate(()=>[...document.querySelectorAll('.v-rcat')].map(d=>d.open).join(','))==='false,true');
-await pg.click('.v-rcat >> nth=1 >> summary'); await pg.waitForTimeout(400);
-ok('tapping the open category folds it', await pg.evaluate(()=>![...document.querySelectorAll('.v-rcat')].some(d=>d.open)));
-ok('6 trend bars, current month highlighted', (await pg.locator('#vRepBars .v-rbar').count())===6 && (await pg.locator('#vRepBars .v-rbar.is-on').count())===1 && await pg.evaluate(()=>[...document.querySelectorAll('#vRepBars .v-rbar')].pop().classList.contains('is-on')));
-const facts=await tx('#vRepFacts');
-ok('facts: carry-over 10,500 − last months spend, net cash flow, average per day, saving rate', /ยกมาก่อนช่วงนี้\s*฿9,250/.test(facts) && facts.includes('คงเหลือสุทธิ') && facts.includes('จ่ายเฉลี่ยต่อวัน') && facts.includes('อัตราการออม') && facts.includes('14%'));
-// ds103: ไอคอนหมวด Style A, แตะรายการย่อยเปิดฟอร์มแก้, แตะวงกลมเลือกหมวด, ตัวเลขบนแท่ง + เส้นเฉลี่ย + สีตามประเภท
-ok('report category rows show Style A SVG icons', await pg.evaluate(()=>{
-  const ics=[...document.querySelectorAll('#vRepCats .v-rcat-ic')];
-  return ics.length===2 && ics.every(el=>!!el.querySelector('svg'));
-}));
-ok('report bars show short values, average dashed line, and expense color on active bar', await pg.evaluate(()=>{
-  const vals=[...document.querySelectorAll('#vRepBars .v-rbar-val')].map(x=>x.textContent.trim()).filter(Boolean);
+ok('hero card has 6-period trend chart at top (no donut chart)', await pg.evaluate(()=>!!document.querySelector('#vRepHero #vRepBars') && !document.getElementById('vRepDonut') && document.querySelectorAll('#vRepBars .v-rbar').length===6));
+ok('average dashed line sits inside bar column (valid px, active-period avg)', await pg.evaluate(()=>{
   const avg=document.getElementById('vRepAvgLine');
   const bars=document.getElementById('vRepBars');
-  return vals.length>=3 && !!avg && !avg.hidden && bars.dataset.type==='expense';
+  const bVal=parseFloat(getComputedStyle(avg).bottom);
+  const txt=document.getElementById('vRepTrendAvg').textContent||'';
+  return !!avg && !avg.hidden && bVal>=24 && bVal<=140 && bars.dataset.type==='expense' && txt.includes('3 เดือน');
 }));
-ok('tapping a category sub-row opens the edit form', await (async()=>{
-  await pg.click('.v-rcat >> nth=0 >> summary'); await pg.waitForTimeout(250);
-  await pg.click('.v-rcat[open] button.v-rcat-item >> nth=0'); await pg.waitForTimeout(250);
-  const opened=await pg.evaluate(()=>document.getElementById('overlay').classList.contains('open'));
-  await pg.evaluate(()=>closeForm()); await pg.waitForTimeout(150);
-  await pg.click('.v-rcat >> nth=0 >> summary'); await pg.waitForTimeout(200);
-  return opened;
-})());
-ok('tapping a donut slice highlights it and opens the matching category', await (async()=>{
-  await pg.evaluate(()=>{
-    const seg=document.querySelector('#vRepDonut .v-rdonut-seg[data-seg-idx="1"]');
-    if(seg) seg.dispatchEvent(new MouseEvent('click',{bubbles:true}));
-  });
-  await pg.waitForTimeout(250);
-  const res=await pg.evaluate(()=>{
-    const c=document.querySelector('#vRepDonut .v-rdonut-c')?.textContent||'';
-    const d=document.querySelectorAll('#vRepCats .v-rcat')[1];
-    return c.includes('เลือกอยู่') && c.includes('คาเฟ่') && !!d && d.open;
-  });
-  await pg.evaluate(()=>{
-    const seg=document.querySelector('#vRepDonut .v-rdonut-seg[data-seg-idx="1"]');
-    if(seg) seg.dispatchEvent(new MouseEvent('click',{bubbles:true}));
-  });
-  await pg.click('.v-rcat >> nth=1 >> summary'); await pg.waitForTimeout(200);
-  return res;
-})());
+ok('compare pill: 40% less than last month (green)', /รายจ่ายน้อยกว่า .+ 40% \(฿1,000\)/.test(await tx('#vRepCmp')) && await pg.evaluate(()=>document.getElementById('vRepCmp').classList.contains('is-good')));
+
+// สลับมุมมองกราฟ 6 ช่วง <-> รับ-จ่าย
+await pg.click('.v-rview-tog [data-chart="flow"]'); await pg.waitForTimeout(250);
+ok('flow view shows dual bars (รับ-จ่าย) and hides average dashed line', await pg.evaluate(()=>{
+  const bars=document.getElementById('vRepBars');
+  const avg=document.getElementById('vRepAvgLine');
+  const f1=bars.querySelector('.v-rbar:last-child .v-rbar-fill').getBoundingClientRect().width;
+  const f2=bars.querySelector('.v-rbar:last-child .v-rbar-fill2').getBoundingClientRect().width;
+  return bars.dataset.chart==='flow' && avg.hidden && f1>0 && f2>0;
+}));
+await pg.click('.v-rview-tog [data-chart="single"]'); await pg.waitForTimeout(250);
+ok('switching back to single restores average line and single bar', await pg.evaluate(()=>{
+  const bars=document.getElementById('vRepBars');
+  const avg=document.getElementById('vRepAvgLine');
+  return bars.dataset.chart==='single' && !avg.hidden;
+}));
+
+// แถบสัดส่วนรวม + รายหมวด Style A + delta เทียบเดือนก่อน
+ok('stacked proportion bar and category rows with Style A SVG icons + delta', await pg.evaluate(()=>{
+  const stack=document.getElementById('vRepStack');
+  const rows=[...document.querySelectorAll('#vRepCats .v-rcat-btn')];
+  return !!stack && !stack.hidden && stack.children.length===2 && rows.length===2 && rows.every(r=>!!r.querySelector('.v-rcat-ic svg')) && rows[0].textContent.includes('฿500') && rows[0].textContent.includes('ลด 50%');
+}));
+
+// แตะหมวด -> เปิดแผ่นล่างรายละเอียดหมวด + กราฟจิ๋ว 6 ช่วง + แตะแก้รายการ + ปิดได้สะอาด
+await pg.click('#vRepCats .v-rcat-btn >> nth=0'); await pg.waitForTimeout(300);
+ok('tapping category opens bottom sheet with full name, mini chart, and 2 entries', await pg.evaluate(()=>{
+  const ov=document.getElementById('reportCatOverlay');
+  return !!ov && ov.classList.contains('open')
+    && document.getElementById('vRepSheetTitle').textContent==='กิน'
+    && ov.innerText.includes('฿500')
+    && ov.querySelectorAll('.v-rsheet-mbar').length===6
+    && ov.querySelectorAll('button.v-rsheet-row').length===2;
+}));
+await pg.click('#reportCatOverlay button.v-rsheet-row >> nth=0'); await pg.waitForTimeout(250);
+ok('tapping an entry inside the sheet closes sheet and opens edit form', await pg.evaluate(()=>{
+  return !document.getElementById('reportCatOverlay').classList.contains('open')
+    && document.getElementById('overlay').classList.contains('open');
+}));
+await pg.evaluate(()=>closeForm()); await pg.waitForTimeout(150);
+await pg.click('#vRepCats .v-rcat-btn >> nth=1'); await pg.waitForTimeout(250);
+await pg.click('#closeReportCatBtn'); await pg.waitForTimeout(300);
+ok('close button closes category sheet cleanly', await pg.evaluate(()=>!document.getElementById('reportCatOverlay').classList.contains('open')));
+await pg.click('#vRepCats .v-rcat-btn >> nth=0'); await pg.waitForTimeout(250);
+await pg.evaluate(()=>vaultetBackStep()); await pg.waitForTimeout(250);
+ok('Android back step closes category sheet', await pg.evaluate(()=>!document.getElementById('reportCatOverlay').classList.contains('open')));
+
+// กล่องสรุป 2×2 สมดุล + แถวบริบทด้านล่าง
+const facts=await tx('#vRepFacts');
+ok('facts: balanced 2x2 grid (4 core tiles incl. saving rate 14%) + carry-over strip ฿9,250', await pg.evaluate(()=>{
+  const grid=document.querySelector('#vRepFacts .v-rfacts-grid');
+  const strip=document.querySelector('#vRepFacts .v-rfact-strip');
+  return !!grid && grid.querySelectorAll('.v-rfact').length===4 && !!strip && /ยกมาก่อนช่วงนี้/.test(strip.textContent);
+}) && /฿9,250/.test(facts) && facts.includes('คงเหลือสุทธิ') && facts.includes('อัตราการออม') && facts.includes('14%') && facts.includes('จ่ายเฉลี่ยต่อวัน'));
 await pg.screenshot({path:shots+'r3-report.png',fullPage:true});
 
 // รายรับ: บอกยอดที่ไม่ได้นับ
@@ -92,14 +105,22 @@ ok('income tab: note about withdrawn savings not counted (฿400)', (await tx('#
 ok('income tab: category title follows type', (await tx('#vRepCatsTitle')).trim()==='รายรับตามหมวด');
 await pg.click('.v-rtab[data-type="expense"]'); await pg.waitForTimeout(150);
 
-// เลื่อนไปเดือนก่อน
-await pg.click('#vRepPrev'); await pg.waitForTimeout(200);
-ok('prev arrow: last month shows จ่าย 1,000 and next arrow is enabled', (await tx('.v-rtab >> nth=0')).includes('฿1,000') && !(await pg.isDisabled('#vRepNext')));
-ok('trend: viewing last month keeps this month visible one slot to the right (selected is 5th of 6)', await pg.evaluate(()=>{const b=[...document.querySelectorAll('#vRepBars .v-rbar')];return b.length===6&&b.findIndex(x=>x.classList.contains('is-on'))===4;}));
-await pg.click('#vRepNext'); await pg.waitForTimeout(200);
-// กดแท่งกราฟ = ไปช่วงนั้น
+// แตะแท่งกราฟ -> ไม่กระโดด & reuse DOM เดิม
+const beforeTap=await pg.evaluate(()=>{
+  const bars=document.getElementById('vRepBars');
+  window.__barRef=bars.children[4];
+  return { y: Math.round(bars.getBoundingClientRect().top) };
+});
+await pg.click('#vRepBars .v-rbar >> nth=4'); await pg.waitForTimeout(250);
+const afterTap=await pg.evaluate(()=>{
+  const bars=document.getElementById('vRepBars');
+  return { y: Math.round(bars.getBoundingClientRect().top), sameNode: bars.children[4]===window.__barRef };
+});
+ok('tapping bar keeps DOM node (smooth transition) and does not jump scroll', afterTap.sameNode && Math.abs(afterTap.y-beforeTap.y)<=2);
+ok('prev month bar (-1): shows จ่าย 1,000, next enabled, selected is 5th of 6', (await tx('.v-rtab >> nth=0')).includes('฿1,000') && !(await pg.isDisabled('#vRepNext')) && await pg.evaluate(()=>{const b=[...document.querySelectorAll('#vRepBars .v-rbar')];return b.length===6&&b.findIndex(x=>x.classList.contains('is-on'))===4;}));
+// แตะแท่ง 2 เดือนก่อน (slot 3) -> แท่งยังคงอยู่ที่เดิมในหน้าต่าง
 await pg.click('#vRepBars .v-rbar >> nth=3'); await pg.waitForTimeout(200);
-ok('tapping the 2-months-ago bar jumps there (ช้อปปิ้ง ฿250)', (await tx('.v-rtab >> nth=0')).includes('฿250') && (await tx('#vRepCats')).includes('ช้อปปิ้ง'));
+ok('tapping the 2-months-ago bar jumps there in place (ช้อปปิ้ง ฿250)', (await tx('.v-rtab >> nth=0')).includes('฿250') && (await tx('#vRepCats')).includes('ช้อปปิ้ง') && await pg.evaluate(()=>[...document.querySelectorAll('#vRepBars .v-rbar')].findIndex(x=>x.classList.contains('is-on'))===3));
 await pg.click('#vRepNext'); await pg.click('#vRepNext'); await pg.waitForTimeout(200);
 ok('trend: viewing this month the chart stays flush right (selected is the 6th, no empty slot)', await pg.evaluate(()=>{const b=[...document.querySelectorAll('#vRepBars .v-rbar')];return b.findIndex(x=>x.classList.contains('is-on'))===5;}));
 ok('summary tile label is one line; formula is a small hint', await pg.evaluate(()=>{const f=[...document.querySelectorAll('#vRepFacts .v-rfact')].find(x=>x.textContent.includes('คงเหลือสุทธิ'));return !!f&&f.querySelector('.v-rfact-k').textContent==='คงเหลือสุทธิ'&&!!f.querySelector('.v-rfact-h');}));
@@ -119,17 +140,16 @@ ok('year mode: Buddhist year label ('+yr.trim()+')', /^25\d\d$/.test(yr.trim()))
 await pg.click('.v-rseg [data-mode="week"]'); await pg.waitForTimeout(200);
 ok('week mode: label is a date range and bars are weekly', /–/.test(await tx('#vRepLabel')) && (await tx('#vRepTrendTitle')).includes('สัปดาห์'));
 
-// อื่นๆ: 3 เดือนล่าสุด / กำหนดเอง
+// อื่นๆ: ทั้งหมด / กำหนดเอง
 await pg.click('.v-rseg [data-mode="other"]'); await pg.waitForTimeout(250);
 ok('"อื่นๆ" opens a sheet of ranges', (await pg.locator('.v-dlg-sheet .v-pick-row').count())===5);
 await pg.click('.v-dlg-sheet .v-pick-row[data-value="all"]'); await pg.waitForTimeout(250);
-ok('ทั้งหมด: expense 1,850, arrows hidden, no carry tile', (await tx('.v-rtab >> nth=0')).includes('฿1,850') && !(await vis('#vRepPrev')) && !(await tx('#vRepFacts')).includes('ยกมา'));
+ok('ทั้งหมด: expense 1,850, arrows hidden, no carry row', (await tx('.v-rtab >> nth=0')).includes('฿1,850') && !(await vis('#vRepPrev')) && !(await tx('#vRepFacts')).includes('ยกมา'));
 await pg.click('.v-rseg [data-mode="other"]'); await pg.waitForTimeout(250);
 await pg.click('.v-dlg-sheet .v-pick-row[data-value="custom"]'); await pg.waitForTimeout(250);
 ok('custom: asks start date with the Thai calendar', (await tx('.v-date-sheet .v-dlg-title')).includes('เริ่ม'));
-// เลื่อนปฏิทินไปเดือนก่อน (ตำแหน่งเริ่มต้นขึ้นกับวันนี้ จึงเลื่อนจนหัวข้อตรง)
 const lastMonthTitle=await pg.evaluate(()=>{const M=["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];const n=new Date();const d=new Date(n.getFullYear(),n.getMonth()-1,1);return M[d.getMonth()]+' '+(d.getFullYear()+543)});
-const goLast=async()=>{ for(let i=0;i<3;i++){ const t=(await tx('.v-date-sheet .v-date-title')).trim(); if(t===lastMonthTitle) return; await pg.click('.v-date-sheet .v-date-nav >> nth='+(t>lastMonthTitle&&false?1:0)); await pg.waitForTimeout(80);} };
+const goLast=async()=>{ for(let i=0;i<3;i++){ const t=(await tx('.v-date-sheet .v-date-title')).trim(); if(t===lastMonthTitle) return; await pg.click('.v-date-sheet .v-date-nav >> nth=0'); await pg.waitForTimeout(80);} };
 await goLast();
 await pg.click('.v-date-sheet .v-date-day >> text="1"'); await pg.waitForTimeout(300);
 ok('custom: then asks end date', (await tx('.v-date-sheet .v-dlg-title')).includes('ถึง'));
@@ -137,7 +157,7 @@ await goLast();
 await pg.click('.v-date-sheet .v-date-day >> text="28"'); await pg.waitForTimeout(300);
 ok('custom range = whole last month (จ่าย 1,000)', (await tx('.v-rtab >> nth=0')).includes('฿1,000') && /–/.test(await tx('#vRepLabel')));
 
-// โหมดจำไว้ข้ามการเปิดแอป
+// โหมดและมุมมองกราฟจำไว้ข้ามการเปิดแอป
 await pg.click('.v-rseg [data-mode="year"]'); await pg.waitForTimeout(150); await pg.click('.v-rtab[data-type="saving"]'); await pg.waitForTimeout(150);
 await pg.reload(); await pg.waitForTimeout(900); await pg.click('.ux-bottom-item[data-page="analysis"]'); await pg.waitForTimeout(300);
 ok('mode and type tab are remembered', await pg.evaluate(()=>document.querySelector('.v-rseg [data-mode="year"]').classList.contains('is-on') && document.querySelector('.v-rtab[data-type="saving"]').classList.contains('is-on')));
@@ -152,10 +172,12 @@ await pg.evaluate(()=>{ entries.unshift({id:'z1',type:'expense',category:'คา
 await pg.waitForTimeout(200);
 ok('new entry updates the report immediately (650)', (await tx('.v-rtab >> nth=0')).includes('฿650'));
 
-ok('no "income" in report class names (old CSS would recolour)', await pg.evaluate(()=>![...document.querySelectorAll('#vReport *')].some(e=>/income|positive|primary/.test(e.className.baseVal!==undefined?e.className.baseVal:e.className))));
-ok('no check marks', !/[✓✔]/.test(await pg.evaluate(()=>document.getElementById('vReport').innerText)));
+// สุขอนามัยคลาสและเครื่องหมาย (ครอบคลุมทั้ง #vReport และ #reportCatOverlay)
+ok('no forbidden words in report or sheet class names', await pg.evaluate(()=>![...document.querySelectorAll('#vReport *, #reportCatOverlay *')].some(e=>/income|positive|primary|expense|negative/.test(e.className.baseVal!==undefined?e.className.baseVal:e.className))));
+ok('no check/cross marks', !/[✓✔✗✕]/.test(await pg.evaluate(()=>(document.getElementById('vReport')?.innerText||'')+(document.getElementById('reportCatOverlay')?.innerText||''))));
 ok('no native dialogs', native.n===0);
-// ds71: รายการที่พิมพ์เองในหมวด "เงินคืนจากการยืม" (ไม่มี source) ก็ไม่นับเป็นรายรับ เหมือนรายการจากระบบเงินให้ยืม
+
+// ds71: รายการที่พิมพ์เองในหมวด "เงินคืนจากการยืม" (ไม่มี source) ก็ไม่นับเป็นรายรับ
 { const r=await pg.evaluate(()=>{
     const d='2026-10-08', before=computePeriodAnalysisForRange('2026-10-01','2026-10-31');
     entries.push({id:'t_hand',type:'income',category:'เงินคืนจากการยืม',amount:180,note:'ปัง',date:d,accountId:UNASSIGNED_ACCOUNT_ID});
@@ -165,7 +187,7 @@ ok('no native dialogs', native.n===0);
     return {dNon:after.nonLoanIncome-before.nonLoanIncome, dLoan:after.loanRepaymentIncome-before.loanRepaymentIncome, isFn:isLoanRepaymentIncome({type:'income',category:'เงินคืนจากการยืม'})};
   });
   ok('hand-typed "เงินคืนจากการยืม" is treated as a repayment, not new income', r.dNon===0 && Math.round(r.dLoan)===430 && r.isFn); }
-// ds72: ช่อง "ได้คืนมา" คู่กับ "ให้ยืมไป" ในตัวเลขสรุป (โผล่เมื่อมีเงินคืนในช่วงนั้น)
+// ds72: แถว "ได้คืนมา" ในแถบสรุปเมื่อมีเงินคืนในช่วงนั้น
 { await pg.evaluate(()=>{ entries.push({id:'t_back',type:'income',category:'เงินคืนจากการยืม',amount:180,note:'ปัง',date:todayISO(),accountId:UNASSIGNED_ACCOUNT_ID}); render(); });
   await pg.evaluate(()=>vaultetGo('analysis')); await pg.waitForTimeout(400);
   const txt=await pg.evaluate(()=>document.getElementById('vRepFacts').innerText);

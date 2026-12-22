@@ -66,12 +66,12 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   // 2) Deferred render on boot
   const bootDom = await pg.evaluate(() => ({
     homeBal: document.getElementById('balanceNum').textContent.trim(),
-    donut: document.getElementById('vRepDonut').innerHTML.trim(),
+    repBars: document.getElementById('vRepBars').innerHTML.trim(),
     moneyNet: document.getElementById('vMoneyNet').textContent.trim(),
     list: document.getElementById('listContainer').innerHTML.trim(),
     compare: document.getElementById('compareSection').innerHTML.trim(),
   }));
-  ok('boot on home defers hidden analysis, plan, list, and compare', bootDom.homeBal.includes('฿') && bootDom.donut === '' && bootDom.moneyNet === '' && bootDom.list === '' && bootDom.compare === '');
+  ok('boot on home defers hidden analysis, plan, list, and compare', bootDom.homeBal.includes('฿') && bootDom.repBars === '' && bootDom.moneyNet === '' && bootDom.list === '' && bootDom.compare === '');
 
   // 3) Switching to plan populates immediately and matches exact net worth
   await pg.click('.ux-bottom-item[data-page="plan"]');
@@ -87,10 +87,10 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   await pg.click('.ux-bottom-item[data-page="analysis"]');
   await pg.waitForTimeout(150);
   const analysisBefore = await pg.evaluate(() => ({
-    donut: document.getElementById('vRepDonut').innerHTML.trim().length > 0,
+    repBars: document.getElementById('vRepBars').innerHTML.trim().length > 0,
     compareEmpty: document.getElementById('compareSection').innerHTML.trim() === '',
   }));
-  ok('switching to analysis renders report while keeping compare lazy', analysisBefore.donut && analysisBefore.compareEmpty);
+  ok('switching to analysis renders report while keeping compare lazy', analysisBefore.repBars && analysisBefore.compareEmpty);
 
   await pg.click('#vRepMore > summary');
   await pg.waitForTimeout(300);
