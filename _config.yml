@@ -7,3 +7,4 @@ exclude:
   - README.md
   - .github
   - CLAUDE.md
+  - AGENTS.md
