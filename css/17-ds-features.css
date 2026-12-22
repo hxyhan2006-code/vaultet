@@ -239,3 +239,22 @@ html body .v-tx-ic.v-tone-out { background: rgba(255,107,96,.14); border-color: 
 html body .v-tx-ic.v-tone-save { background: rgba(138,180,255,.14); border-color: rgba(138,180,255,.28); color: var(--v-save); }
 html body .v-tx-ic.v-tone-xfer,
 html body .v-tx-ic.v-ic-rec { background: rgba(242,201,76,.14); border-color: rgba(242,201,76,.28); color: var(--v-xfer); }
+
+/* ds103: อัปเกรดหน้ารายงาน (ไอคอนหมวด Style A, แตะรายการย่อยแก้ได้, แตะวงกลมหมวด, ตัวเลขบนแท่ง + เส้นเฉลี่ย + สีตามประเภท) */
+html body #vRepDonut .v-rdonut-seg { cursor: pointer; transition: opacity .2s ease; }
+html body #vRepDonut .v-rdonut-seg.is-dim { opacity: .28; }
+html body #vRepDonut .v-rdonut-c { pointer-events: none; }
+html body .v-rcat-ic { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--rc, var(--v-muted)); background: color-mix(in srgb, var(--rc, var(--v-muted)) 14%, transparent); border: 1px solid color-mix(in srgb, var(--rc, var(--v-muted)) 28%, transparent); }
+html body .v-rcat-ic svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; display: block; }
+html body button.v-rcat-item { width: 100%; background: none !important; border: 0 !important; border-left: 2px solid var(--v-line) !important; font: inherit; text-align: left; cursor: pointer; border-radius: 0 8px 8px 0; -webkit-tap-highlight-color: transparent; padding-right: 6px; }
+html body button.v-rcat-item:active { background: var(--v-surface-2) !important; }
+html body button.v-rcat-item:focus-visible { outline: 2px solid var(--v-accent); outline-offset: -2px; }
+html body .v-rbars-wrap { position: relative; margin-top: 12px; }
+html body .v-rbar-avgline { position: absolute; left: 0; right: 0; bottom: calc(22px + (100% - 40px) * var(--avg-pct, 0) / 100); border-top: 1px dashed rgba(255,255,255,.24); pointer-events: none; z-index: 1; }
+html body .v-rbar-avgline[hidden] { display: none; }
+html body .v-rbars { position: relative; z-index: 2; height: 158px; margin-top: 0; }
+html body .v-rbar-val { height: 14px; font-size: 10.5px; line-height: 14px; color: var(--v-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html body .v-rbar.is-on .v-rbar-val { color: var(--v-fg); font-weight: 600; }
+html body .v-rbars[data-type="expense"] .v-rbar.is-on .v-rbar-col i { background: var(--v-out); }
+html body .v-rbars[data-type="income"] .v-rbar.is-on .v-rbar-col i { background: var(--v-in); }
+html body .v-rbars[data-type="saving"] .v-rbar.is-on .v-rbar-col i { background: var(--v-save); }

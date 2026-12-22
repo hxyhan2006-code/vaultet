@@ -7,16 +7,16 @@
 - ถ้า Han ถามความเห็นหรือขอคำแนะนำ → **ตอบก่อน ห้ามแก้โค้ด** จนกว่าจะบอกว่า "ทำเลย / เริ่มเลย / แก้เลย" · เสนอทางเดียวที่แนะนำพร้อมข้อเสีย
 - รายงานความจริงเสมอ: แยกให้ชัดว่าอะไร **ทดสอบแล้ว** (ด้วยข้อมูลจำลอง/fetch จำลอง) และอะไร **ยังไม่ได้ทดสอบ** (เช่น API จริงหรือมือถือจริง) · เชื่อผลที่ Han เจอบนมือถือจริงเสมอ
 - **ห้ามแต่งข้อความ/สถานะ/ตัวเลขหลอกตา** (เช่น ข้อความกำลังประมวลผลที่ไม่ได้เกิดขึ้นจริง) · เรื่องที่ใช้เงินจริงต้องถามก่อนและห้ามเดาราคา
-- เตือนเมื่อไฟล์ JS/CSS เกิน ~600 บรรทัด (ปัจจุบัน `css/16-ds-redesign.css` ~457 บรรทัด, `css/17-ds-features.css` ~241 บรรทัด, `app/04-compare-totals.js` ~551 บรรทัด, `app/09-nav-home.js` ~545 บรรทัด, `app/17-rhythm.js` ~405 บรรทัด, `app/17b-game.js` ~125 บรรทัด — ใกล้เกณฑ์เตือนถ้าจะเพิ่มต่อให้แยกไฟล์; `index.html` 826 บรรทัดแยกไม่ได้เพราะไม่มี build)
+- เตือนเมื่อไฟล์ JS/CSS เกิน ~600 บรรทัด (ปัจจุบัน `css/16-ds-redesign.css` ~457 บรรทัด, `css/17-ds-features.css` ~260 บรรทัด, `app/04-compare-totals.js` ~551 บรรทัด, `app/09-nav-home.js` ~545 บรรทัด, `app/17-rhythm.js` ~405 บรรทัด, `app/17b-game.js` ~125 บรรทัด — ใกล้เกณฑ์เตือนถ้าจะเพิ่มต่อให้แยกไฟล์; `index.html` 826 บรรทัดแยกไม่ได้เพราะไม่มี build)
 - แนะนำโมเดลสั้นๆ 1 บรรทัด **เฉพาะตอนเริ่มงานใหม่หรือเมื่อขนาดงานเปลี่ยนชัด** (ไม่ต้องทักทุกข้อความ และห้ามขวางงานที่ Han สั่งให้ทำแล้ว): งานเล็ก/แก้จุดเดียว/ข้อความ/CSS นิดหน่อย → `Gemini Helium` · งานฟีเจอร์ทั่วไป/วางแผนแล้วทำหลายไฟล์ → `Orchestrator (Neon)` หรือ `Orchestrator (Carbon)` · งานออกแบบซับซ้อน/รื้อโครงสร้างใหญ่/บั๊กยาก → `Gemini Neon` เดี่ยว หรือ `Claude Opus 5.5` (และ `Claude Sonnet 5.5` ถ้าอยากได้มุม UX/UI หรือโค้ดอีกแนว)
 
 ## Tech Stack และโครงสร้างไฟล์สำคัญ
 - **Stack**: Vanilla HTML/CSS/ES6+ JS บน global scope เดียวกัน ไม่มี bundler · Google Fonts (`IBM Plex Sans Thai`, `IBM Plex Mono`) · Google Identity Services (`drive.file`) สำหรับสำรอง Drive · Gemini API + OpenRouter fallback · Twelve Data + `open.er-api.com` สำหรับราคาหุ้น/อัตราแลกเปลี่ยน · `package.json` ใช้เฉพาะรันเทสต์ Playwright
 - **ไฟล์ราก**:
-  - `index.html` (826 บรรทัด) — โครงหน้าทั้งหมด, สคริปต์กันแวบตอนเปิดแอปเมื่อเปิดล็อก (`vlock_v1`), แท็ก `<link>` 17 ตัว + `<script>` 36 ตัว = 53 แท็กแบบ `?v=dsN` (ปัจจุบัน `ds102`)
+  - `index.html` (826 บรรทัด) — โครงหน้าทั้งหมด, สคริปต์กันแวบตอนเปิดแอปเมื่อเปิดล็อก (`vlock_v1`), แท็ก `<link>` 17 ตัว + `<script>` 36 ตัว = 53 แท็กแบบ `?v=dsN` (ปัจจุบัน `ds103`)
   - `dialog.js` — กล่องโต้ตอบในแอป (`vaultetConfirm/Ask/Alert/Form/Prompt/Choice`), แผ่นล่าง (`vaultetPick`/`vaultetPickDate`/`vaultetCalendar`/`vaultetSnack`), `vaultetDateLabel`, `vaultetIcon`, และ `vaultetEnhanceField`
   - `openrouter.js` (`window.vaultetOR`) — ตัวสำรอง OpenRouter, แปลงฟอร์แมต, เพดานค่าใช้จ่าย, เลือกโมเดล
-  - `ui.js` — `UI_VERSION` (`"ds102"`), หน้าตั้งค่า (`#ux-more`; ไม่มีสวิตช์เควสแล้ว), เมนู AI (`#aiMenu` + ประวัติแชท `#aiMenuHist`), ศูนย์แจ้งเตือน, ล็อกการเลื่อนหน้า, แถบเช็กรุ่นใหม่ (`index.html?chk=...`)
+  - `ui.js` — `UI_VERSION` (`"ds103"`), หน้าตั้งค่า (`#ux-more`; ไม่มีสวิตช์เควสแล้ว), เมนู AI (`#aiMenu` + ประวัติแชท `#aiMenuHist`), ศูนย์แจ้งเตือน, ล็อกการเลื่อนหน้า, แถบเช็กรุ่นใหม่ (`index.html?chk=...`)
   - `sw.js` — Service Worker (`CACHE = 'vaultet-shell-v8'`, `HTML_WAIT = 1200`): ไฟล์ `?v=dsN` ใช้ cache-first, `index.html` แข่งเน็ตไม่เกิน 1.2 วิแล้วถอยใช้ cache, ข้าม `?chk=`, ติดตั้งแล้วแคชไฟล์ `?v=dsN` ทุกตัวที่อยู่ใน `index.html`
   - `manifest.webmanifest`, `icon-d-{180,192,512}.png`, `_config.yml` (รายการ exclude ของ GitHub Pages)
 - **ลำดับโหลดสคริปต์ใน `index.html` (สำคัญ ห้ามสลับ)**:

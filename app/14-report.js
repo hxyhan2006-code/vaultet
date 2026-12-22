@@ -69,6 +69,14 @@
     return all.map(x => ({ cat: x.cat, amount: x.c / 100, pct: sum ? Math.round(x.c / sum * 100) : 0, list: x.list.sort((a, b) => b.date.localeCompare(a.date)) }));
   }
   const money = n => (n < 0 ? "-" : "") + "฿" + fmt(Math.abs(n));
+  function shortMoney(n){
+    const v = Math.round(Number(n) || 0);
+    if(v <= 0) return "";
+    if(v >= 1000000) return (v / 1000000).toFixed(v % 1000000 === 0 ? 0 : 1) + "m";
+    if(v >= 1000) return (v / 1000).toFixed(v >= 10000 || v % 1000 === 0 ? 0 : 1) + "k";
+    return String(v);
+  }
+  let pickedCat = -1;
 
   // ---------- โครงหน้า ----------
   const root = document.createElement("section");
@@ -90,7 +98,7 @@
       <div class="v-hint" id="vRepNote"></div>
     </div>
     <div class="v-card v-rcats"><div class="v-card-head"><h2 class="v-card-title" id="vRepCatsTitle"></h2></div><div id="vRepCats"></div></div>
-    <div class="v-card v-rtrend"><div class="v-card-head"><h2 class="v-card-title" id="vRepTrendTitle"></h2><span class="v-rtrend-avg" id="vRepTrendAvg"></span></div><div class="v-rbars" id="vRepBars"></div></div>
+    <div class="v-card v-rtrend"><div class="v-card-head"><h2 class="v-card-title" id="vRepTrendTitle"></h2><span class="v-rtrend-avg" id="vRepTrendAvg"></span></div><div class="v-rbars-wrap"><div class="v-rbar-avgline" id="vRepAvgLine" hidden aria-hidden="true"></div><div class="v-rbars" id="vRepBars"></div></div></div>
     <div class="v-rfacts" id="vRepFacts"></div>
     <details class="v-card v-rmore" id="vRepMore"><summary><span>เทียบสองช่วงเวลาแบบกำหนดเอง</span><svg class="v-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="v-rmore-body"></div></details>`;
   view.insertBefore(root, view.querySelector(".ux-view-sub") ? view.querySelector(".ux-view-sub").nextSibling : view.firstChild);
@@ -103,6 +111,18 @@
   });
 
   // ---------- วาด ----------
+  let lastSegs = [];
+  function syncDonutCenter(){
+    const el = document.querySelector("#vRepDonut .v-rdonut-c");
+    if(!el) return;
+    if(!lastSegs.length){ el.innerHTML = `<span class="v-rdonut-k">ไม่มี${TYPES[st.type]}</span><span class="v-rdonut-k">ในช่วงนี้</span>`; return; }
+    const activeIdx = pickedCat >= 0 && pickedCat < lastSegs.length ? pickedCat : -1;
+    const item = activeIdx >= 0 ? lastSegs[activeIdx] : lastSegs[0];
+    el.innerHTML = `<span class="v-rdonut-k">${activeIdx >= 0 ? "เลือกอยู่" : "มากสุด"}</span><span class="v-rdonut-v">${escapeHtml(item.name)}</span><span class="v-rdonut-k">${item.pct}%</span>`;
+    document.querySelectorAll("#vRepDonut .v-rdonut-seg").forEach(c => {
+      c.classList.toggle("is-dim", activeIdx >= 0 && Number(c.dataset.segIdx) !== activeIdx);
+    });
+  }
   function draw(){
     const r = rangeFor(st.mode, st.off), prev = prevRange();
     root.querySelectorAll(".v-rseg button").forEach(b => { const on = b.dataset.mode === st.mode; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
@@ -115,20 +135,22 @@
     document.getElementById("vRepAccLabel").textContent = acc ? acc.name : "ทุกบัญชี";
 
     // แถบประเภท (ยอดแต่ละประเภทอยู่ที่นี่ที่เดียว)
+    const totalsByType = { expense: total(r, "expense"), income: total(r, "income"), saving: total(r, "saving") };
     const tabs = root.querySelector(".v-rtabs");
-    tabs.innerHTML = Object.entries(TYPES).map(([k, l]) => `<button type="button" role="tab" class="v-rtab${k === st.type ? " is-on" : ""}" data-type="${k}" aria-selected="${k === st.type}"><span class="v-rtab-k">${l}</span><span class="v-rtab-v v-sens">${money(total(r, k))}</span></button>`).join("");
+    tabs.innerHTML = Object.entries(TYPES).map(([k, l]) => `<button type="button" role="tab" class="v-rtab${k === st.type ? " is-on" : ""}" data-type="${k}" aria-selected="${k === st.type}"><span class="v-rtab-k">${l}</span><span class="v-rtab-v v-sens">${money(totalsByType[k])}</span></button>`).join("");
 
     CAT_COLORS = PAL[st.type].map(i => "var(--v-cat-" + i + ")");
-    const cats = byCat(r, st.type), cur = total(r, st.type);
+    const cats = byCat(r, st.type), cur = totalsByType[st.type];
     // วงกลมแยกหมวด: 5 หมวดแรก + อื่นๆ
     const top = cats.slice(0, 5), rest = cats.slice(5).reduce((s, x) => s + x.amount, 0);
-    const segs = top.map((x, i) => ({ v: x.amount, c: CAT_COLORS[i] }));
-    if(rest > 0) segs.push({ v: rest, c: CAT_COLORS[5] });
+    const segs = top.map((x, i) => ({ v: x.amount, c: CAT_COLORS[i], name: x.cat, pct: x.pct }));
+    if(rest > 0) segs.push({ v: rest, c: CAT_COLORS[5], name: "อื่นๆ", pct: cur ? Math.round(rest / cur * 100) : 0 });
+    lastSegs = segs;
+    if(pickedCat >= segs.length) pickedCat = -1;
     const C = 2 * Math.PI * 60, gap = segs.length > 1 ? 2 : 0; let acc0 = 0;
-    const arcs = segs.map(s => { const len = cur ? s.v / cur * C : 0; const a = `<circle cx="80" cy="80" r="60" fill="none" stroke="${s.c}" stroke-width="18" stroke-dasharray="${Math.max(0, len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-acc0).toFixed(2)}"/>`; acc0 += len; return a; }).join("");
-    const lead = cats[0];
-    document.getElementById("vRepDonut").innerHTML = `<svg viewBox="0 0 160 160" role="img" aria-label="สัดส่วน${TYPES[st.type]}ตามหมวด"><g transform="rotate(-90 80 80)"><circle cx="80" cy="80" r="60" fill="none" stroke="var(--v-surface-2)" stroke-width="18"/>${arcs}</g></svg>
-      <div class="v-rdonut-c">${lead ? `<span class="v-rdonut-k">มากสุด</span><span class="v-rdonut-v">${escapeHtml(lead.cat)}</span><span class="v-rdonut-k">${lead.pct}%</span>` : `<span class="v-rdonut-k">ไม่มี${TYPES[st.type]}</span><span class="v-rdonut-k">ในช่วงนี้</span>`}</div>`;
+    const arcs = segs.map((s, idx) => { const len = cur ? s.v / cur * C : 0; const a = `<circle class="v-rdonut-seg" data-seg-idx="${idx}" cx="80" cy="80" r="60" fill="none" stroke="${s.c}" stroke-width="18" stroke-dasharray="${Math.max(0, len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-acc0).toFixed(2)}"/>`; acc0 += len; return a; }).join("");
+    document.getElementById("vRepDonut").innerHTML = `<svg viewBox="0 0 160 160" role="img" aria-label="สัดส่วน${TYPES[st.type]}ตามหมวด"><g transform="rotate(-90 80 80)"><circle cx="80" cy="80" r="60" fill="none" stroke="var(--v-surface-2)" stroke-width="18"/>${arcs}</g></svg><div class="v-rdonut-c"></div>`;
+    syncDonutCenter();
 
     // เทียบช่วงก่อน
     const cmp = document.getElementById("vRepCmp");
@@ -150,16 +172,25 @@
       if(skip > 0) note.textContent = "ไม่นับเงินคืนจากการยืม/ถอนเงินออม " + money(skip) + " (เป็นเงินเดิมของเรา ไม่ใช่รายได้ใหม่)";
     }
 
-    // รายหมวด (กดดูรายการ)
+    // รายหมวด (ไอคอน Style A + แตะรายการย่อยเพื่อแก้ไขได้เลย)
     document.getElementById("vRepCatsTitle").textContent = TYPES[st.type] + "ตามหมวด";
     const catBox = document.getElementById("vRepCats");
-    catBox.innerHTML = cats.length ? cats.map((x, i) => `<details class="v-rcat"><summary>
-        <span class="v-rcat-top"><i class="v-rcat-dot" style="background:${CAT_COLORS[Math.min(i, 5)]}"></i><span class="v-rcat-name">${escapeHtml(x.cat)}</span><span class="v-rcat-amt v-sens">${money(x.amount)}</span><span class="v-rcat-pct">${x.pct}%</span></span>
-        <span class="v-rcat-bar"><i style="width:${x.pct}%;background:${CAT_COLORS[Math.min(i, 5)]}"></i></span></summary>
-        <div class="v-rcat-list">${x.list.slice(0, 30).map(e => `<div class="v-rcat-item"><span>${escapeHtml(vaultetDateLabel(e.date))}${e.note ? " · " + escapeHtml(e.note) : ""}</span><span class="v-sens">${money(Number(e.amount) || 0)}</span></div>`).join("")}${x.list.length > 30 ? `<div class="v-rcat-item"><span>และอีก ${x.list.length - 30} รายการ</span><span></span></div>` : ""}</div></details>`).join("")
+    const icFn = window.vaultetCatIcon;
+    catBox.innerHTML = cats.length ? cats.map((x, i) => {
+      const col = CAT_COLORS[Math.min(i, 5)];
+      const icHtml = typeof icFn === "function"
+        ? `<span class="v-rcat-ic" style="--rc:${col}"><svg viewBox="0 0 24 24" aria-hidden="true">${icFn(x.cat, st.type)}</svg></span>`
+        : `<i class="v-rcat-dot" style="background:${col}"></i>`;
+      const itemsHtml = x.list.slice(0, 30).map(e => `<button type="button" class="v-rcat-item" data-id="${escapeHtml(e.id)}"><span>${escapeHtml(vaultetDateLabel(e.date))}${e.note ? " · " + escapeHtml(e.note) : ""}</span><span class="v-sens">${money(Number(e.amount) || 0)}</span></button>`).join("")
+        + (x.list.length > 30 ? `<div class="v-rcat-item"><span>และอีก ${x.list.length - 30} รายการ</span><span></span></div>` : "");
+      return `<details class="v-rcat" data-cat-idx="${i}"><summary>
+        <span class="v-rcat-top">${icHtml}<span class="v-rcat-name">${escapeHtml(x.cat)}</span><span class="v-rcat-amt v-sens">${money(x.amount)}</span><span class="v-rcat-pct">${x.pct}%</span></span>
+        <span class="v-rcat-bar"><i style="width:${x.pct}%;background:${col}"></i></span></summary>
+        <div class="v-rcat-list">${itemsHtml}</div></details>`;
+    }).join("")
       : `<div class="v-rempty">ไม่มี${TYPES[st.type]}ในช่วงนี้</div>`;
 
-    // กราฟ 6 ช่วง (โหมดอื่นๆ ใช้รายเดือน)
+    // กราฟ 6 ช่วง (โหมดอื่นๆ ใช้รายเดือน) + ตัวเลขสั้นบนแท่ง + เส้นค่าเฉลี่ย + สีแท่งตามประเภท
     const unit = st.mode === "other" ? "month" : st.mode;
     // ช่วงที่เลือกอยู่ช่องที่ 5 เว้นช่วงถัดไปไว้ 1 ช่อง (ถ้าเป็นช่วงปัจจุบันก็ชิดขวาเหมือนเดิม ไม่มีช่องว่างเปล่า)
     const baseOff = st.mode === "other" ? 0 : Math.min(st.off + 1, 0);
@@ -172,7 +203,14 @@
     const mx = Math.max(1, ...bars.map(b => b.v)), avg = bars.reduce((s, b) => s + b.v, 0) / bars.length;
     document.getElementById("vRepTrendTitle").textContent = TYPES[st.type] + " 6 " + (unit === "week" ? "สัปดาห์" : unit === "year" ? "ปี" : "เดือน");
     document.getElementById("vRepTrendAvg").textContent = "เฉลี่ย " + money(Math.round(avg));
-    document.getElementById("vRepBars").innerHTML = bars.map(b => `<button type="button" class="v-rbar${b.on ? " is-on" : ""}" data-off="${b.o}" ${st.mode === "other" ? "disabled" : ""} aria-label="${b.lab} ${money(b.v)}"><span class="v-rbar-col"><i style="height:${Math.round(b.v / mx * 100)}%"></i></span><span class="v-rbar-lab">${b.lab}</span></button>`).join("");
+    const avgLine = document.getElementById("vRepAvgLine");
+    if(avgLine){
+      avgLine.hidden = avg <= 0;
+      if(avg > 0) avgLine.style.setProperty("--avg-pct", Math.round(avg / mx * 100) + "%");
+    }
+    const barsEl = document.getElementById("vRepBars");
+    barsEl.dataset.type = st.type;
+    barsEl.innerHTML = bars.map(b => `<button type="button" class="v-rbar${b.on ? " is-on" : ""}" data-off="${b.o}" ${st.mode === "other" ? "disabled" : ""} aria-label="${b.lab} ${money(b.v)}"><span class="v-rbar-val v-sens">${shortMoney(b.v)}</span><span class="v-rbar-col"><i style="height:${Math.round(b.v / mx * 100)}%"></i></span><span class="v-rbar-lab">${b.lab}</span></button>`).join("");
 
     // ตัวเลขสรุป
     const a = computePeriodAnalysisForRange(r.start, r.end, st.acc);
@@ -181,12 +219,15 @@
     const loanBack = entries.filter(e => e.date && inAcc(e) && inRange(e, r) && isLoanRepaymentIncome(e)).reduce((t, e) => t + toCents(e.amount), 0) / 100;
     const dayMap = {}; rows(r, "expense").forEach(e => { dayMap[e.date] = (dayMap[e.date] || 0) + toCents(e.amount); });
     const peak = Object.entries(dayMap).sort((x, y) => y[1] - x[1])[0];
+    const realInc = totalsByType.income;
+    const savRate = realInc > 0 ? Math.round(totalsByType.saving / realInc * 100) : null;
     const tile = (k, v, extra, hint) => `<div class="v-rfact"><span class="v-rfact-k">${k}</span><span class="v-rfact-v v-sens"${extra || ""}>${v}</span>${hint ? `<span class="v-rfact-h">${hint}</span>` : ""}</div>`;
     document.getElementById("vRepFacts").innerHTML =
       (carry === null ? "" : tile("ยกมาก่อนช่วงนี้", money(carry))) +
       tile("คงเหลือสุทธิ", money(a.netCashFlow), a.netCashFlow < 0 ? ' style="color:var(--v-out)"' : "", "รับ − จ่าย − ออม") +
+      (savRate !== null ? tile("อัตราการออม", savRate + "%", savRate > 0 ? ' style="color:var(--v-save)"' : "", "ออม ÷ รายรับจริง") : "") +
       tile("จ่ายเฉลี่ยต่อวัน", money(Math.round(a.avgExpensePerDay))) +
-      (peak ? tile("วันที่จ่ายมากสุด", escapeHtml(vaultetDateLabel(peak[0])) + " · " + money(peak[1] / 100)) : "") +
+      (peak ? tile("วันที่จ่ายมากสุด", money(peak[1] / 100), "", escapeHtml(vaultetDateLabel(peak[0]))) : "") +
       (loanOut > 0 ? tile("ให้ยืมไป", money(loanOut)) : "") +
       (loanBack > 0 ? tile("ได้คืนมา", money(loanBack)) : "");
   }
@@ -195,7 +236,7 @@
   root.querySelector(".v-rseg").addEventListener("click", async e => {
     const b = e.target.closest("button[data-mode]"); if(!b) return;
     if(b.dataset.mode === "other"){ await pickOther(); return; }
-    if(st.mode !== b.dataset.mode){ st.mode = b.dataset.mode; st.off = 0; save(); draw(); }
+    if(st.mode !== b.dataset.mode){ st.mode = b.dataset.mode; st.off = 0; pickedCat = -1; save(); draw(); }
   });
   async function pickOther(){
     const v = await vaultetPick({ title: "เลือกช่วงเวลา", value: st.mode === "other" ? st.other : "", options: OTHER.map(([value, label]) => ({ value, label })) });
@@ -205,18 +246,38 @@
       const e = await vaultetPickDate({ title: "ถึงวันที่", value: st.ce && st.ce >= s ? st.ce : todayISO() }); if(e == null) return;
       st.cs = s <= e ? s : e; st.ce = s <= e ? e : s;
     }
-    st.mode = "other"; st.other = v; st.off = 0; save(); draw();
+    st.mode = "other"; st.other = v; st.off = 0; pickedCat = -1; save(); draw();
   }
   document.getElementById("vRepLabel").addEventListener("click", () => { if(st.mode === "other") pickOther(); });
-  document.getElementById("vRepPrev").addEventListener("click", () => { st.off--; draw(); });
-  document.getElementById("vRepNext").addEventListener("click", () => { if(st.off < 0){ st.off++; draw(); } });
+  document.getElementById("vRepPrev").addEventListener("click", () => { st.off--; pickedCat = -1; draw(); });
+  document.getElementById("vRepNext").addEventListener("click", () => { if(st.off < 0){ st.off++; pickedCat = -1; draw(); } });
   document.getElementById("vRepAccBtn").addEventListener("click", async () => {
     const v = await vaultetPick({ title: "ดูเฉพาะบัญชี", value: st.acc, options: [{ value: "", label: "ทุกบัญชี" }, ...accounts.map(a => ({ value: a.id, label: a.name }))] });
     if(v == null || v === st.acc) return;
-    st.acc = v; draw();
+    st.acc = v; pickedCat = -1; draw();
   });
-  root.querySelector(".v-rtabs").addEventListener("click", e => { const b = e.target.closest(".v-rtab"); if(!b || b.dataset.type === st.type) return; st.type = b.dataset.type; save(); draw(); });
-  document.getElementById("vRepBars").addEventListener("click", e => { const b = e.target.closest(".v-rbar"); if(!b || b.disabled) return; st.off = Number(b.dataset.off); draw(); });
+  root.querySelector(".v-rtabs").addEventListener("click", e => { const b = e.target.closest(".v-rtab"); if(!b || b.dataset.type === st.type) return; st.type = b.dataset.type; pickedCat = -1; save(); draw(); });
+  document.getElementById("vRepBars").addEventListener("click", e => { const b = e.target.closest(".v-rbar"); if(!b || b.disabled) return; st.off = Number(b.dataset.off); pickedCat = -1; draw(); });
+  document.getElementById("vRepDonut").addEventListener("click", e => {
+    const seg = e.target.closest(".v-rdonut-seg"); if(!seg) return;
+    const idx = Number(seg.dataset.segIdx);
+    pickedCat = pickedCat === idx ? -1 : idx;
+    syncDonutCenter();
+    if(pickedCat >= 0){
+      const allD = [...document.querySelectorAll("#vRepCats .v-rcat")];
+      const target = allD[pickedCat];
+      if(target){
+        allD.forEach(d => { if(d !== target && d.open) d.open = false; });
+        target.open = true;
+        target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+  });
+  document.getElementById("vRepCats").addEventListener("click", e => {
+    const row = e.target.closest("button.v-rcat-item[data-id]"); if(!row) return;
+    const entry = entries.find(x => x.id === row.dataset.id);
+    if(entry && typeof openForm === "function") openForm(entry);
+  });
 
   let compareDirty = true;
   const moreDetails = document.getElementById("vRepMore");

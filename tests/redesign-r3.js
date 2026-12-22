@@ -46,7 +46,44 @@ await pg.click('.v-rcat >> nth=1 >> summary'); await pg.waitForTimeout(400);
 ok('tapping the open category folds it', await pg.evaluate(()=>![...document.querySelectorAll('.v-rcat')].some(d=>d.open)));
 ok('6 trend bars, current month highlighted', (await pg.locator('#vRepBars .v-rbar').count())===6 && (await pg.locator('#vRepBars .v-rbar.is-on').count())===1 && await pg.evaluate(()=>[...document.querySelectorAll('#vRepBars .v-rbar')].pop().classList.contains('is-on')));
 const facts=await tx('#vRepFacts');
-ok('facts: carry-over 10,500 − last months spend, net cash flow, average per day', /ยกมาก่อนช่วงนี้\s*฿9,250/.test(facts) && facts.includes('คงเหลือสุทธิ') && facts.includes('จ่ายเฉลี่ยต่อวัน'));
+ok('facts: carry-over 10,500 − last months spend, net cash flow, average per day, saving rate', /ยกมาก่อนช่วงนี้\s*฿9,250/.test(facts) && facts.includes('คงเหลือสุทธิ') && facts.includes('จ่ายเฉลี่ยต่อวัน') && facts.includes('อัตราการออม') && facts.includes('14%'));
+// ds103: ไอคอนหมวด Style A, แตะรายการย่อยเปิดฟอร์มแก้, แตะวงกลมเลือกหมวด, ตัวเลขบนแท่ง + เส้นเฉลี่ย + สีตามประเภท
+ok('report category rows show Style A SVG icons', await pg.evaluate(()=>{
+  const ics=[...document.querySelectorAll('#vRepCats .v-rcat-ic')];
+  return ics.length===2 && ics.every(el=>!!el.querySelector('svg'));
+}));
+ok('report bars show short values, average dashed line, and expense color on active bar', await pg.evaluate(()=>{
+  const vals=[...document.querySelectorAll('#vRepBars .v-rbar-val')].map(x=>x.textContent.trim()).filter(Boolean);
+  const avg=document.getElementById('vRepAvgLine');
+  const bars=document.getElementById('vRepBars');
+  return vals.length>=3 && !!avg && !avg.hidden && bars.dataset.type==='expense';
+}));
+ok('tapping a category sub-row opens the edit form', await (async()=>{
+  await pg.click('.v-rcat >> nth=0 >> summary'); await pg.waitForTimeout(250);
+  await pg.click('.v-rcat[open] button.v-rcat-item >> nth=0'); await pg.waitForTimeout(250);
+  const opened=await pg.evaluate(()=>document.getElementById('overlay').classList.contains('open'));
+  await pg.evaluate(()=>closeForm()); await pg.waitForTimeout(150);
+  await pg.click('.v-rcat >> nth=0 >> summary'); await pg.waitForTimeout(200);
+  return opened;
+})());
+ok('tapping a donut slice highlights it and opens the matching category', await (async()=>{
+  await pg.evaluate(()=>{
+    const seg=document.querySelector('#vRepDonut .v-rdonut-seg[data-seg-idx="1"]');
+    if(seg) seg.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  });
+  await pg.waitForTimeout(250);
+  const res=await pg.evaluate(()=>{
+    const c=document.querySelector('#vRepDonut .v-rdonut-c')?.textContent||'';
+    const d=document.querySelectorAll('#vRepCats .v-rcat')[1];
+    return c.includes('เลือกอยู่') && c.includes('คาเฟ่') && !!d && d.open;
+  });
+  await pg.evaluate(()=>{
+    const seg=document.querySelector('#vRepDonut .v-rdonut-seg[data-seg-idx="1"]');
+    if(seg) seg.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  });
+  await pg.click('.v-rcat >> nth=1 >> summary'); await pg.waitForTimeout(200);
+  return res;
+})());
 await pg.screenshot({path:shots+'r3-report.png',fullPage:true});
 
 // รายรับ: บอกยอดที่ไม่ได้นับ
