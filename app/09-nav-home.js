@@ -302,13 +302,33 @@
     });
     bCard.addEventListener('keydown',e=>{ if(e.target===bCard&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggle(); } });
   }
-  // การ์ดกำลังจะต้องจ่าย: แตะที่การ์ดเพื่อเปิดรายการทั้งหมด (แผ่นจากล่าง) ไม่มีปุ่ม
-  const uCard=document.getElementById('upcomingCard');
+  // การ์ดกำลังจะต้องจ่าย: แตะที่การ์ดเพื่อกาง/พับรายการย่อย (จำค่าไว้) · ปุ่มจุดสามจุดเปิดหน้าจัดการ/กดจ่าย
+  const K_UPCOMING='vaultet_ui_upcoming_open_v1';
+  const uCard=document.getElementById('upcomingCard'), uList=document.getElementById('upcomingPreviewList');
   if(uCard){
-    uCard.tabIndex=0;
     const openUp=()=>{ renderUpcomingOverlay(); document.getElementById('upcomingOverlay').classList.add('open'); };
-    uCard.addEventListener('click',e=>{ if(e.target.closest('a, button, input, select')) return; openUp(); });
-    uCard.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openUp(); } });
+    document.getElementById('upcomingManageBtn')?.addEventListener('click',e=>{ e.stopPropagation(); openUp(); });
+    if(uList){
+      const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let open=false; try{ open=localStorage.getItem(K_UPCOMING)==='1'; }catch(e){}
+      let timer=0;
+      const finish=()=>{ clearTimeout(timer); uList.classList.remove('is-anim'); uList.style.height=''; uList.style.transition=''; uCard.classList.toggle('is-collapsed',!open); };
+      const apply=(o,animate)=>{
+        open=o; uCard.setAttribute('aria-expanded',o?'true':'false');
+        if(!animate||calm){ finish(); return; }
+        const from=o?0:uList.offsetHeight;
+        uCard.classList.remove('is-collapsed');
+        const to=o?uList.scrollHeight:0;
+        uList.classList.add('is-anim'); uList.style.transition='none'; uList.style.height=from+'px'; void uList.offsetHeight;
+        uList.style.transition='height .25s ease'; uList.style.height=to+'px';
+        clearTimeout(timer); timer=setTimeout(finish,280);
+      };
+      uCard.tabIndex=0; uCard.setAttribute('role','group');
+      apply(open,false);
+      const toggle=()=>{ if(!uList.innerHTML.trim()){ openUp(); return; } apply(!open,true); try{ localStorage.setItem(K_UPCOMING,open?'1':'0'); }catch(e){} };
+      uCard.addEventListener('click',e=>{ if(e.target.closest('#upcomingManageBtn, a, button, input, select')) return; toggle(); });
+      uCard.addEventListener('keydown',e=>{ if(e.target===uCard&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggle(); } });
+    }
   }
 
   registerViewRenderer('always', renderRecent);

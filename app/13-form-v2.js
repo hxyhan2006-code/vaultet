@@ -214,8 +214,15 @@
   submit.addEventListener("click", () => {
     const en = added; added = null;
     if(!en || overlay.classList.contains("open")) return;
+    if(typeof vaultetHaptic === "function") vaultetHaptic(12);
+    const prog = typeof vaultetCheckQuestProgress === "function" ? vaultetCheckQuestProgress() : null;
+    const suffix = prog && prog.levelUp
+      ? " · อัปเป็น Lv." + prog.levelUp
+      : prog && prog.newQuest
+        ? " · ผ่านเควส " + prog.newQuest
+        : (prog && prog.streak >= 2 ? " · ต่อเนื่อง " + prog.streak + " วัน" : "");
     const what = en.type === "transfer" ? "โอนเงิน" : (en.category || "");
-    vaultetSnack("บันทึกแล้ว · " + what + " ฿" + fmt(en.amount), {
+    vaultetSnack("บันทึกแล้ว · " + what + " ฿" + fmt(en.amount) + suffix, {
       action: "ย้อน",
       onAction: async () => {
         if(!entries.some(e => e.id === en.id)) return;

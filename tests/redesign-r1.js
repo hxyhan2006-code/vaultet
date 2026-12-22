@@ -53,17 +53,19 @@ await pg.click('#closeBudgetBtn'); await pg.waitForTimeout(200);
 await pg.click('#budgetDashboardCard .v-card-title'); await pg.waitForTimeout(450);
 ok('tapping the empty part of the card folds it again', !(await vis('#budgetDashboardRows')) && (await pg.getAttribute('#budgetDashboardCard','aria-expanded'))==='false');
 ok('upcoming total is small (20px), not competing with the main balance', await pg.evaluate(()=>parseFloat(getComputedStyle(document.getElementById('upcomingTotalNum')).fontSize)<=20));
-ok('upcoming card has no "ดูทั้งหมด" button; tapping it opens the sheet', await (async()=>{
+ok('upcoming card folds/unfolds; 3-dot button opens the sheet', await (async()=>{
   const none=(await pg.locator('#viewUpcomingBtn').count())===0;
-  await pg.evaluate(()=>{document.getElementById('upcomingCard').style.display='block';});
-  await pg.click('#upcomingCard .networth-label'); await pg.waitForTimeout(300);
+  await pg.evaluate(()=>{document.getElementById('upcomingCard').style.display='block';document.getElementById('upcomingPreviewList').innerHTML='<div class="networth-sub"><span>Netflix</span><span class="mono">฿169</span></div>';});
+  const startFolded=!(await vis('#upcomingPreviewList'));
+  await pg.click('#upcomingCard .networth-label'); await pg.waitForTimeout(350);
+  const unfolded=await vis('#upcomingPreviewList') && (await pg.getAttribute('#upcomingCard','aria-expanded'))==='true';
+  await pg.click('#upcomingManageBtn'); await pg.waitForTimeout(300);
   const open=await pg.evaluate(()=>document.getElementById('upcomingOverlay').classList.contains('open'));
   await pg.click('#closeUpcomingBtn'); await pg.waitForTimeout(60);
   const closing=await pg.evaluate(()=>{const o=document.getElementById('upcomingOverlay');const op=parseFloat(getComputedStyle(o).opacity);return !o.classList.contains('open')&&op>0&&op<1;});
   await pg.waitForTimeout(450);
   const closed=await pg.evaluate(()=>{const o=document.getElementById('upcomingOverlay');return !o.classList.contains('open')&&getComputedStyle(o).visibility==='hidden';});
-  const open2=open&&closing&&closed;
-  return none&&open2; })());
+  return none&&startFolded&&unfolded&&open&&closing&&closed; })());
 ok('recent list shows at most 5 rows of this month', (await pg.locator('#vRecentList .v-tx').count())===5);
 ok('"ดูทั้งหมด" link visible', await vis('#vSeeAllBtn'));
 await pg.click('#vRecentList .v-tx >> nth=0'); await pg.waitForTimeout(300);

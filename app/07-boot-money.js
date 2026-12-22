@@ -390,7 +390,21 @@ function renderUpcomingWidget(){
   const summary = getUpcomingSummary();
   card.style.display = "block";
   document.getElementById("upcomingTotalNum").textContent = "฿" + fmt(summary.total);
-  const items = getUpcomingOccurrences("30d").slice(0, 5);
+  const all30 = getUpcomingOccurrences("30d");
+  const items = all30.slice(0, 5);
+  const subEl = document.getElementById("upcomingSummarySub");
+  if(subEl){
+    const n = all30.length;
+    if(summary.overdue > 0){
+      subEl.innerHTML = (n ? `${n} รายการ · ` : "") + `<span class="v-up-over">ค้างจ่าย ฿${fmt(summary.overdue)}</span>`;
+    }else if(items.length > 0){
+      const first = items[0];
+      const when = first.status === "dueToday" ? "วันนี้" : `อีก ${first.days} วัน`;
+      subEl.textContent = `${n} รายการ · ใกล้สุด ${first.r.name} ${when}`;
+    }else{
+      subEl.textContent = "ไม่มีรายการใน 30 วันข้างหน้า";
+    }
+  }
   const listEl = document.getElementById("upcomingPreviewList");
   let html = "";
   if(summary.overdue > 0){

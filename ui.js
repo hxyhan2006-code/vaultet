@@ -1,7 +1,7 @@
 // Vaultet — ui.js: พฤติกรรมเล็กๆ ของ UI ใหม่ (ซ่อนตัวเลข, ปุ่มเพิ่มเติม, พับ/กางสินทรัพย์, เลขเวอร์ชัน)
 // ไม่แตะข้อมูลหรือโลจิกการเงิน — อ่าน/เขียนเฉพาะ localStorage ที่ขึ้นต้นด้วย vaultet_ui_
 (function(){
-  const UI_VERSION = "ds98";
+  const UI_VERSION = "ds99";
   const K_HIDE = "vaultet_ui_hide_numbers_v1", K_ASSETS = "vaultet_ui_assets_open_v1";
   const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const set = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
@@ -108,7 +108,8 @@
     bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.500 2h-15z"/><path d="M10 20a2 2 0 004 0"/>',
     lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
     cents: '<path d="M5 19L19 5"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/>',
-    chart: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>'
+    chart: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+    quest: '<path d="M5 21V4m0 1h11l-2.5 4.5L16 14H5"/>'
   };
   const sic = k => SI[k] ? '<span class="v-set-ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + SI[k] + "</svg></span>" : "";
   function rowBtn(id, title, sub, onClick, icon){
@@ -174,6 +175,13 @@
       decCard?.remove();
     }
 
+    const questRow = document.createElement("label");
+    questRow.className = "v-set-row v-set-switch";
+    questRow.innerHTML = sic("quest") + '<span class="v-set-main"><span class="v-set-title">เควสและเลเวลบนหน้าหลัก</span><span class="v-set-sub">แสดงจังหวะรายวัน เควส และเลเวลใต้การ์ดงบ</span></span><input type="checkbox" id="showQuestCardToggle" class="v-switch" role="switch" aria-label="เควสและเลเวลบนหน้าหลัก">';
+    const questToggle = questRow.querySelector("#showQuestCardToggle");
+    questToggle.checked = window.vaultetRhythmPrefs ? window.vaultetRhythmPrefs.isShown() : true;
+    questToggle.addEventListener("change", () => { if(window.vaultetRhythmPrefs) window.vaultetRhythmPrefs.setShown(questToggle.checked); });
+
     let lockRow = null;
     if(lockCard){
       lockCard.hidden = true;
@@ -184,7 +192,7 @@
       group("สำรองข้อมูล", backupNow, exp, imp, drive),
       group("การแจ้งเตือน", notif),
       lockCard ? group("ความปลอดภัย", lockRow, lockCard) : null,
-      group("การแสดงผลและข้อมูล", ...[decRow, stock].filter(Boolean))
+      group("การแสดงผลและข้อมูล", ...[questRow, decRow, stock].filter(Boolean))
     ].filter(Boolean);
     const anchor = more.querySelector(".v-version");
     groups.forEach(g => anchor ? more.insertBefore(g, anchor) : more.append(g));
@@ -218,6 +226,8 @@
     const last = document.getElementById("gdriveLastSyncStatus")?.textContent || "";
     set("vSetDrive", last && !/ยังไม่เคย/.test(last) ? conn + " · สำรองขึ้น Drive ล่าสุด " + last : conn);
     set("vSetStock", document.getElementById("pfKeyStatus2")?.textContent || "");
+    const qt = document.getElementById("showQuestCardToggle");
+    if(qt && window.vaultetRhythmPrefs) qt.checked = window.vaultetRhythmPrefs.isShown();
     renderAiCost();
     set("vSetAiKey", typeof aiGeminiSummary === "function" ? aiGeminiSummary() : (document.getElementById("apiKeyStatus")?.textContent || ""));
     set("vSetOR", typeof aiORSummary === "function" ? aiORSummary() : "");
