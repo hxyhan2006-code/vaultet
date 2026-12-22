@@ -85,11 +85,5 @@
     owedSec.querySelector("#vMoneyLoanTile").addEventListener("click", () => tap("manageLoansBtn"));
   }
   const safeDraw = () => { try{ draw(); }catch(e){ console.error(e); } };
-  const _render = render;
-  render = function(){ _render.apply(this, arguments); safeDraw(); };
-  // ราคาหุ้นอัปเดต → renderAccountsSummary ถูกเรียก (ไม่ผ่าน render) จึงต้องวาดตามด้วย
-  const _ras = renderAccountsSummary;
-  renderAccountsSummary = function(){ _ras.apply(this, arguments); safeDraw(); };
-  // ปุ่ม "เงินสำรอง" (ทางลัดเดิม) ยังเลื่อนไปการ์ดเงินสำรองได้เหมือนเดิม
-  safeDraw();
+  registerViewRenderer("plan", safeDraw);
 })();

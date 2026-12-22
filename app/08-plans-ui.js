@@ -394,4 +394,5 @@ function getBrainBaseIncome(actualIncome){
   return {value:Number(actualIncome)||0,source:'actual'};
 }
 window.getBrainBaseIncome=getBrainBaseIncome;
-const __baseVaultetRender=render;render=function(){__baseVaultetRender();renderBudgetDashboard();renderEmergencyDashboard();};renderBudgetDashboard();renderEmergencyDashboard();
+registerViewRenderer("home", renderBudgetDashboard);
+registerViewRenderer("plan", renderEmergencyDashboard);

@@ -33,31 +33,6 @@ async function mergeCategories(){
 }
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#mergeCatBtn"))mergeCategories();},true);
 
-function renderTrendCard(){
-  const card=document.getElementById("trendCard");if(!card)return;
-  const TH=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
-  const now=new Date(),keys=[];
-  for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);keys.push(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"));}
-  const fm=entries.reduce((m,e)=>e.date&&(!m||e.date.slice(0,7)<m)?e.date.slice(0,7):m,"");
-  const rows=keys.filter(k=>!fm||k>=fm).map(k=>{const r={k,inc:0,exp:0,sav:0,rep:0};
-    entries.forEach(e=>{if(!e.date||e.date.slice(0,7)!==k)return;const a=Number(e.amount)||0;
-      if(e.type==="income"){if(isLoanRepaymentIncome(e))r.rep+=a;else if(e.category!==WITHDRAW_CAT)r.inc+=a;}
-      else if(e.type==="expense")r.exp+=a;else if(e.type==="saving")r.sav+=a;});
-    return r;});
-  const mx=Math.max(1,...rows.flatMap(r=>[r.inc,r.exp,r.sav]));
-  const W=340,base=135,top=10,gw=W/Math.max(rows.length,4),bw=14;
-  const bar=(v,x,cls)=>{const h=Math.round((v/mx)*(base-top));return `<rect class="${cls}" x="${x}" y="${base-h}" width="${bw}" height="${h}" rx="3"/>`;};
-  const svg=`<svg class="v-trend-svg" viewBox="0 0 ${W} 155" role="img" aria-label="กราฟรายรับ รายจ่าย และออมรายเดือน">`+rows.map((r,i)=>{const x=i*gw+(gw-bw*3-4)/2;const m=Number(r.k.slice(5))-1;
-    return bar(r.inc,x,"v-tr-in")+bar(r.exp,x+bw+2,"v-tr-out")+bar(r.sav,x+2*(bw+2),"v-tr-save")+`<text class="v-tr-txt" x="${i*gw+gw/2}" y="150" text-anchor="middle" font-size="11">${TH[m]}</text>`;}).join("")+`<line class="v-tr-axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/></svg>`;
-  const f=n=>"฿"+Math.round(n).toLocaleString("en-US");
-  const list=rows.slice().reverse().map(r=>{const m=Number(r.k.slice(5))-1;return `<div class="v-trend-row"><span class="v-trend-m">${TH[m]}</span><span class="v-tone-in">${f(r.inc)}</span><span>${f(r.exp)}</span><span class="v-tone-save">${f(r.sav)}</span></div>`;}).join("");
-  const repTotal=rows.reduce((a,r)=>a+r.rep,0);
-  card.innerHTML=`<div class="v-card-head"><h2 class="v-card-title">แนวโน้มรายเดือน</h2></div>
-  <div class="v-trend-legend"><span><i class="v-lg v-lg-in"></i>รายรับจริง</span><span><i class="v-lg v-lg-out"></i>รายจ่าย</span><span><i class="v-lg v-lg-save"></i>ออม</span></div>${svg}
-  <div class="v-trend-row v-trend-head"><span></span><span>รับจริง</span><span>จ่าย</span><span>ออม</span></div>${list}
-  <div class="v-hint">รายรับจริง = ไม่รวมเงินที่คนอื่นคืนค่ายืม (รวม ${f(repTotal)} ตามรายการ "เงินคืนจากการยืม" ซึ่งเป็นเงินเดิมที่ให้ยืมไป ไม่ใช่รายได้ใหม่)</div>`;
-}
-
 (function(){
 const TK="vaultet_templates_v1",GK="vaultet_goals_v1";
 const jget=(k)=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}};
@@ -151,9 +126,8 @@ function toggleGoalRow(card,row){
   if(open) row.setAttribute("aria-expanded","true");
   goalOpenId=open?row.dataset.gid:null;
 }
-const _rt=renderTrendCard;renderTrendCard=function(){_rt();renderGoalsBox();};
-// ยอดเป้าหมายมาจากรายการด้วย: แก้/ลบรายการที่ไหนก็ต้องวาดการ์ดใหม่
-const _rg=render;render=function(){const r=_rg.apply(this,arguments);try{renderGoalsBox();}catch(e){console.error(e);}return r;};
+// ยอดเป้าหมายมาจากรายการด้วย: วาดเมื่อเปิดแท็บเงินของฉันหรือข้อมูลเปลี่ยน
+registerViewRenderer("plan", renderGoalsBox);
 })();
 
 (function(){
@@ -170,7 +144,6 @@ document.addEventListener("click",async e=>{
   else if(e.target.closest("#qaAdd")){const v=await vaultetPrompt("จำนวนเงิน (บาท)","",{title:"เพิ่มปุ่มลัดจำนวนเงิน",type:"number",required:true,positive:true,placeholder:"เช่น 40",okText:"เพิ่ม"});if(!v||v<=0)return;const a=get();if(!a.includes(v)){a.push(v);a.sort((x,y)=>x-y);put(a);}render();}
 },true);
 render();
-try{renderTrendCard();}catch(e){console.error(e);}
 })();
 
 try{const __m=sessionStorage.getItem("vaultet_restored"); if(__m){ sessionStorage.removeItem("vaultet_restored"); setTimeout(()=>{ try{ showToast(__m); }catch(e){} },700); }}catch(e){}

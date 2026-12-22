@@ -156,6 +156,7 @@
     if(id==='home') syncTopbar();
     const navId=id==='list'?'home':id;
     document.querySelectorAll('.ux-bottom-item[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===navId));
+    if(typeof flushVaultetView==='function') flushVaultetView(id);
     window.scrollTo({top:0,behavior:'smooth'});
     history.replaceState(null,'','#'+id);
   }
@@ -310,13 +311,9 @@
     uCard.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openUp(); } });
   }
 
-  const __prevRender=render;
-  render=function(){
-    __prevRender();
-    try{ renderRecent(); syncChips(); }catch(e){ console.error(e); }
-    const m=document.getElementById('monthSelect'); if(m) m.dispatchEvent(new Event('vaultet-month-sync'));
-  };
-  renderRecent(); syncChips();
+  registerViewRenderer('always', renderRecent);
+  registerViewRenderer('list', syncChips);
+  renderRecent();
 })();
 
 /* ===== Round 6: AI chat page bridge ===== */

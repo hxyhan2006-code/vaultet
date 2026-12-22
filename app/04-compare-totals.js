@@ -262,8 +262,37 @@ function computeAccountBalance(accountId, beforeDate){
   });
   return cents / 100;
 }
+function computeAllAccountBalances(beforeDate){
+  const map = new Map();
+  accounts.forEach(a => map.set(a.id, toCents(a.initialBalance || 0)));
+  entries.forEach(e => {
+    if(beforeDate && e.date >= beforeDate) return;
+    const amt = toCents(e.amount);
+    if(e.type === "transfer"){
+      if(map.has(e.fromAccountId)) map.set(e.fromAccountId, map.get(e.fromAccountId) - amt);
+      if(map.has(e.toAccountId)) map.set(e.toAccountId, map.get(e.toAccountId) + amt);
+    }else{
+      const acc = e.accountId || UNASSIGNED_ACCOUNT_ID;
+      if(!map.has(acc)) return;
+      if(e.type === "income") map.set(acc, map.get(acc) + amt);
+      else if(e.type === "expense" || e.type === "saving") map.set(acc, map.get(acc) - amt);
+    }
+  });
+  loans.forEach(l => {
+    if(beforeDate && l.date && l.date >= beforeDate) return;
+    if(map.has(l.accountId)) map.set(l.accountId, map.get(l.accountId) - toCents(l.amount));
+    (l.adjustments || []).forEach(a => {
+      if(map.has(a.accountId) && !(beforeDate && a.date >= beforeDate)){
+        map.set(a.accountId, map.get(a.accountId) - toCents(a.amount));
+      }
+    });
+  });
+  map.forEach((cents, id) => map.set(id, cents / 100));
+  return map;
+}
 function getTotalMoneyAllAccounts(beforeDate){
-  return accounts.reduce((s,a) => s + toCents(computeAccountBalance(a.id, beforeDate)), 0) / 100;
+  const balances = computeAllAccountBalances(beforeDate);
+  return accounts.reduce((s,a) => s + toCents(balances.get(a.id) || 0), 0) / 100;
 }
 // เงินออม/ลงทุนสะสม (ออกจากบัญชีแล้วแต่ยังเป็นสินทรัพย์ของเรา) แยกตามหมวด
 function getSavedByCategory(){
@@ -340,25 +369,31 @@ function getByCategory(type, totals){
     .map(c => ({ ...c, pct: totalForType ? Math.round((c.amount/totalForType)*100) : 0 }));
 }
 
-function vaultetAssets(){
-  const total=getTotalMoneyAllAccounts(), em=getEmergencySaved(), other=Math.max(0,getTotalSaved()-em);
+function vaultetAssets(preBalances){
+  const total=preBalances ? accounts.reduce((s,a)=>s+toCents(preBalances.get(a.id)||0),0)/100 : getTotalMoneyAllAccounts();
+  const savedMap=getSavedByCategory();
+  let emCents=0, totalSavedCents=0;
+  Object.entries(savedMap).forEach(([c,v])=>{ const cv=toCents(v); totalSavedCents+=cv; if(c.includes("สำรอง")) emCents+=cv; });
+  const em=emCents/100, other=Math.max(0,(totalSavedCents-emCents)/100);
   let pf={value:0,cost:0}; try{ pf=(window.vaultetPortfolioSummary&&window.vaultetPortfolioSummary())||pf; }catch(e){}
   const goals=Math.min(getGoalsHeld(),Math.max(0,other-pf.cost)), rest=Math.max(0,other-pf.cost-goals);
   return {total,em,stock:pf.value,goals,rest,assets:total+em+goals+rest+pf.value};
 }
   // มูลค่าสุทธิที่แท้จริง = เงินรวมทุกบัญชี (นับรวมเงินออม/เงินลงทุนที่อยู่ในบัญชีอยู่แล้ว) + เงินที่คนอื่นติดค้างเรา − หนี้สินรวม (Milestone 5)
   // ไม่ใช่รายรับลบรายจ่ายของเดือนนี้ ซึ่งเป็นคนละความหมายกัน (นั่นคือกระแสเงินสดของเดือน ไม่ใช่มูลค่าสุทธิสะสม)
-// ค่าเดียวที่ใช้ทั้งหน้าหลัก (renderAccountsSummary) และสรุปให้ Twin (ai.js) กันตัวเลขสองที่ไม่ตรงกัน
-function vaultetNetWorth(){ return vaultetAssets().assets + getTotalReceivablesOutstanding() - getTotalDebts(); }
+function vaultetNetWorth(preAssets){ const A=preAssets||vaultetAssets(); return A.assets + getTotalReceivablesOutstanding() - getTotalDebts(); }
 function renderAccountsSummary(){
   // มีบัญชีเดียว → ซ่อนช่องเลือกบัญชี/โอนเงิน/แยกตามบัญชี (เพิ่มบัญชีที่สองเมื่อไหร่ก็กลับมาเอง)
   document.body.classList.toggle("v-single-account", accounts.length <= 1);
-  const total = getTotalMoneyAllAccounts();
+  const balances = computeAllAccountBalances();
+  const A = vaultetAssets(balances);
+  const total = A.total;
   const reserved = getTotalReserved();
-  const A = vaultetAssets(), vis=(id,on)=>{ const el=document.getElementById(id); const r=el&&(el.classList.contains("v-row")?el:el.parentElement); if(r) r.style.display=on?"":"none"; };
+  const vis=(id,on)=>{ const el=document.getElementById(id); const r=el&&(el.classList.contains("v-row")?el:el.parentElement); if(r) r.style.display=on?"":"none"; };
   document.getElementById("totalMoneyNum").textContent = "฿" + fmt(A.assets);
   // อยู่ที่นี่ (ไม่ใช่ใน render) เพื่อให้รีเฟรชพร้อมสินทรัพย์รวมทุกครั้งที่ราคาหุ้น/พอร์ตเปลี่ยน
-  const netWorth = vaultetNetWorth();
+  const rc = getTotalReceivablesOutstanding(), db = getTotalDebts();
+  const netWorth = A.assets + rc - db;
   document.getElementById("netWorthNum").textContent = (netWorth<0?"-":"") + "฿" + fmt(Math.abs(netWorth));
   document.getElementById("inAccountsNum").textContent = "฿" + fmt(total);
   // มีบัญชีเดียว = เรียกว่า "เงินพร้อมใช้" ก้อนเดียว (ไม่พูดถึงคำว่าบัญชี)
@@ -370,13 +405,15 @@ function renderAccountsSummary(){
   document.getElementById("stockNum").textContent = "฿" + fmt(A.stock); vis("stockRow", A.stock > 0);
   document.getElementById("goalsHeldNum").textContent = "฿" + fmt(A.goals); vis("goalsHeldRow", A.goals > 0);
   document.getElementById("otherSavedNum").textContent = "฿" + fmt(A.rest); vis("otherSavedRow", A.rest > 0);
-  const rc = getTotalReceivablesOutstanding(), db = getTotalDebts();
   document.getElementById("receivablesNum").textContent = "฿" + fmt(rc); vis("receivablesNum", rc > 0);
   document.getElementById("totalDebtsNum").textContent = "฿" + fmt(db); vis("totalDebtsNum", db > 0);
   const listEl = document.getElementById("accountsList");
   listEl.innerHTML = accounts.map(a => `
-    <div class="account-row"><span class="acc-name">${escapeHtml(a.name)}</span><span class="mono">฿${fmt(computeAccountBalance(a.id))}</span></div>
+    <div class="account-row"><span class="acc-name">${escapeHtml(a.name)}</span><span class="mono">฿${fmt(balances.get(a.id) || 0)}</span></div>
   `).join("");
+  if(!renderAccountsSummary._fromRender && typeof notifyVaultetViewChanged === "function"){
+    notifyVaultetViewChanged("plan");
+  }
 }
 
 // แถวรายการ (ใช้ทั้งหน้าหลักและแท็บ "รายการ") — แตะแถวเพื่อแก้ไข/ลบ

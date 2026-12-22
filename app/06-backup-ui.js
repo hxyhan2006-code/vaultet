@@ -150,10 +150,13 @@ document.getElementById("submitBtn").addEventListener("click", () => {
   render();
 });
 
+let _searchDebounceTimer = 0;
 document.getElementById("searchInput").addEventListener("input", (e) => {
   searchQuery = e.target.value;
   txVisibleLimit = 20;
-  render();
+  clearTimeout(_searchDebounceTimer);
+  if(!searchQuery.trim()){ renderListOnly(); return; }
+  _searchDebounceTimer = setTimeout(() => renderListOnly(), 120);
 });
 document.getElementById("backupNowBtn").addEventListener("click", () => {
   document.getElementById("exportBtn").click();

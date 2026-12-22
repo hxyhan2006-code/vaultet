@@ -2,6 +2,7 @@
 // (แยกจาก app.js เดิม — โหลดเรียงตามเลขไฟล์ ทุกไฟล์ใช้ตัวแปร/ฟังก์ชันร่วมกันแบบ global)
 // ขอให้เบราว์เซอร์เก็บข้อมูลแบบถาวร (ลดโอกาสโดนล้างอัตโนมัติ) + ลงทะเบียน service worker เพื่อให้ติดตั้งเป็นแอปได้
 (function(){
+  try{ localStorage.removeItem("vaultet_twin_snapshot_v1"); }catch(e){}
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   try{ if('serviceWorker' in navigator) window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }catch(e){}
 })();
@@ -85,10 +86,9 @@ async function ensureGDriveToken(){
 // ศูนย์กลาง Backup/Restore ของแอป: เก็บข้อมูลที่จำเป็นต่อการกู้ Vaultet
 // พร้อมจับ localStorage namespace ใหม่ๆ โดยอัตโนมัติ เพื่อไม่ต้องแก้ buildBackupPayload() ทุกครั้งที่เพิ่มฟีเจอร์
 const VAULTET_BACKUP_SCHEMA_VERSION = 3;
-// สรุปการเงินสั้นๆ ที่เขียนไว้ให้แอป Twin อ่าน (ข้อมูลที่คำนวณซ้ำได้ทุกครั้ง จึงไม่เอาเข้าไฟล์สำรอง)
-const VAULTET_TWIN_SNAPSHOT_KEY = "vaultet_twin_snapshot_v1";
+// กันคีย์สรุปเดิมของแอป Twin (เลิกใช้แล้ว) ไม่ให้ติดเข้าไปในไฟล์สำรองหรือกู้คืนกลับมา
 const VAULTET_BACKUP_EXCLUDED_KEYS = new Set([
-  AI_APIKEY_KEY, AI_APIKEYS_KEY, VAULTET_TWIN_SNAPSHOT_KEY,
+  AI_APIKEY_KEY, AI_APIKEYS_KEY, "vaultet_twin_snapshot_v1",
   "vaultet_ai_keystate_local", "vaultet_ai_keyoff_local", "vaultet_ai_chat_gemini_local", "vaultet_ai_speak_rate_local",
   GDRIVE_CLIENT_ID_KEY, GDRIVE_FILE_ID_KEY, GDRIVE_LAST_SYNC_KEY, GDRIVE_AUTOSYNC_KEY,
   BACKUP_KEY

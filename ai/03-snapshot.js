@@ -186,42 +186,11 @@ function buildFinancialSnapshot(){
   };
   // Round 12: normalized intelligence context. Keep calculations deterministic and local;
   // the LLM receives this structured result instead of reconstructing finance from raw entries.
-  snapshot.advisorContext = buildAdvisorContext(snapshot);
   snapshot.behaviorSummary = computeFinancialBehavior(snapshot);
   snapshot.financialBrain = computeFinancialHealth(snapshot);
   snapshot.advisorContext = buildAdvisorContext(snapshot);
   return snapshot;
 }
-
-// ===== สรุปการเงินให้แอป Twin อ่าน (อ่านอย่างเดียว) =====
-// Twin เป็นเว็บแอปของ Han บนโดเมนเดียวกัน จึงอ่าน localStorage ตัวนี้ได้ ไม่ต้องมีเซิร์ฟเวอร์
-// เขียนตอนเปิดแอปและตอนออกจากแอป ใช้ตัวเลขจาก buildFinancialSnapshot() ที่ทดสอบแล้ว (ไม่ให้ Twin คำนวณเอง)
-// ส่งเฉพาะภาพรวม: ยอดรวม หนี้ งบ เป้าหมาย รายจ่ายหลัก ไม่มีรายการทีละรายการและไม่มีชื่อบัญชี
-function buildTwinSnapshot(){
-  const s = buildFinancialSnapshot();
-  // ค่ารวมที่หน้าหลักโชว์ (สินทรัพย์รวม / มูลค่าสุทธิ / พอร์ตหุ้น) ใช้สูตรเดียวกับหน้าจอ ไม่ให้ Twin คำนวณเอง
-  const A = vaultetAssets();
-  const totals = { assets:A.assets, stock:A.stock, netWorthValue:vaultetNetWorth() };
-  const month = (m, withTop) => ({ income:m.income, expense:m.expense, saving:m.saving, netCashFlow:m.netCashFlow, ...(withTop ? { topExpenseCategories:m.topExpenseCategories } : {}) });
-  return {
-    asOfDate: s.generatedAt,
-    netWorth: s.netWorth,
-    totals,
-    thisMonth: month(s.thisMonth, true),
-    lastMonth: month(s.lastMonth, true),
-    forecastToMonthEnd: s.forecastToMonthEnd,
-    debts: s.debts,
-    budgetOverview: s.budgetOverview,
-    emergencyFund: s.emergencyFund,
-    recurringMonthlyEstimated: s.recurringExpenses && s.recurringExpenses.monthlyEstimated,
-    goals: s.goals,
-  };
-}
-function publishTwinSnapshot(){
-  try{ localStorage.setItem(VAULTET_TWIN_SNAPSHOT_KEY, JSON.stringify({ v:1, at:Date.now(), data:buildTwinSnapshot() })); }catch(e){}
-}
-window.addEventListener("load", publishTwinSnapshot);
-document.addEventListener("visibilitychange", () => { if(document.visibilityState === "hidden") publishTwinSnapshot(); });
 
 // ===== Round 12: Financial Advisor Intelligence Layer =====
 // Lightweight decision-support only — not a validated financial-health score.

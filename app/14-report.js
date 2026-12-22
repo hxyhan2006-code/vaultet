@@ -218,8 +218,24 @@
   root.querySelector(".v-rtabs").addEventListener("click", e => { const b = e.target.closest(".v-rtab"); if(!b || b.dataset.type === st.type) return; st.type = b.dataset.type; save(); draw(); });
   document.getElementById("vRepBars").addEventListener("click", e => { const b = e.target.closest(".v-rbar"); if(!b || b.disabled) return; st.off = Number(b.dataset.off); draw(); });
 
-  const _render = render;
-  render = function(){ _render.apply(this, arguments); try{ draw(); }catch(err){ console.error(err); } };
+  let compareDirty = true;
+  const moreDetails = document.getElementById("vRepMore");
+  function ensureCompareRendered(){
+    if(!compareDirty || typeof renderCompareSection !== "function") return;
+    compareDirty = false;
+    renderCompareSection();
+  }
+  document.addEventListener("click", e => {
+    if(e.target.closest && e.target.closest("#vRepMore > summary") && moreDetails && (!moreDetails.open || moreDetails._vClosing)){
+      ensureCompareRendered();
+    }
+  }, true);
+  if(moreDetails) moreDetails.addEventListener("toggle", () => { if(moreDetails.open) ensureCompareRendered(); });
+
+  registerViewRenderer("analysis", () => {
+    draw();
+    compareDirty = true;
+    if(moreDetails && moreDetails.open) ensureCompareRendered();
+  });
   window.vaultetReportState = st;
-  draw();
 })();

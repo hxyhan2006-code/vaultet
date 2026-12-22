@@ -1,17 +1,96 @@
 // Vaultet — app/05-render-form.js : วาดหน้าหลัก (render) และฟอร์มเพิ่ม/แก้รายการ
 // (แยกจาก app.js เดิม — โหลดเรียงตามเลขไฟล์ ทุกไฟล์ใช้ตัวแปร/ฟังก์ชันร่วมกันแบบ global)
+// ตัวจัดการการวาดหน้าจอแยกตามแท็บ — วาดเฉพาะแท็บที่เปิดอยู่ ลดงานซ้ำและเลิกห่อ render() ซ้อนกัน
+const _vaultetViewRenderers = { home: [], list: [], plan: [], analysis: [], always: [] };
+const _vaultetViewDirty = { home: true, list: true, plan: true, analysis: true };
+let _vaultetActiveView = "home";
+let _vaultetRenderBooted = false;
+
+function getActiveVaultetView(){ return _vaultetActiveView; }
+function runVaultetView(viewId){
+  const list = _vaultetViewRenderers[viewId];
+  if(!list) return;
+  for(const fn of list){
+    try{ fn(); }catch(e){ console.error(e); }
+  }
+}
+function markVaultetViewDirty(viewId){
+  if(viewId && viewId in _vaultetViewDirty){ _vaultetViewDirty[viewId] = true; return; }
+  Object.keys(_vaultetViewDirty).forEach(k => { _vaultetViewDirty[k] = true; });
+}
+function flushVaultetView(viewId){
+  if(viewId) _vaultetActiveView = viewId;
+  if(!(_vaultetActiveView in _vaultetViewDirty) || !_vaultetViewDirty[_vaultetActiveView]) return;
+  _vaultetViewDirty[_vaultetActiveView] = false;
+  runVaultetView(_vaultetActiveView);
+}
+function notifyVaultetViewChanged(viewId){
+  markVaultetViewDirty(viewId);
+  if(_vaultetRenderBooted && _vaultetActiveView === viewId) flushVaultetView(viewId);
+}
+function registerViewRenderer(viewId, fn){
+  if(!_vaultetViewRenderers[viewId]) _vaultetViewRenderers[viewId] = [];
+  _vaultetViewRenderers[viewId].push(fn);
+  if(viewId in _vaultetViewDirty){
+    if(_vaultetRenderBooted && _vaultetActiveView === viewId){
+      try{ fn(); }catch(e){ console.error(e); }
+    }else{
+      _vaultetViewDirty[viewId] = true;
+    }
+  }
+}
+
+function renderListSection(){
+  document.getElementById("typeFilter").value = typeFilter;
+  const q = searchQuery.trim().toLowerCase();
+  const me = [...getMonthEntries()]
+    .filter(e => typeFilter==="all" || e.type===typeFilter)
+    .filter(e => !q || (e.category || "").toLowerCase().includes(q) || (e.note || "").toLowerCase().includes(q))
+    .concat(typeFilter==="all" ? loanListRows(q) : [])
+    .sort((a,b) => b.date.localeCompare(a.date));
+  document.getElementById("countLabel").textContent = me.length + " รายการ";
+  const ss = document.getElementById("searchSummary"), sumG = {};
+  const sumSrc = searchAllMonths ? entries.filter(e => (typeFilter==="all" || e.type===typeFilter) && ((e.category||"").toLowerCase().includes(q) || (e.note||"").toLowerCase().includes(q))) : me;
+  sumSrc.forEach(e => { if(e.type==="transfer"||e.type==="loan") return; const g = sumG[e.type] = sumG[e.type] || {n:0,c:0}; g.n++; g.c += toCents(e.amount); });
+  const sumNames = {income:"รายรับ", expense:"รายจ่าย", saving:"ออม"};
+  if(q && Object.keys(sumG).length){ ss.innerHTML = "สรุป “" + escapeHtml(searchQuery.trim()) + "” " + (searchAllMonths ? "ทุกเดือน" : "เดือนนี้") + ` · <button id="sumToggle" style="background:none;border:none;color:var(--saving);font:inherit;padding:0;cursor:pointer">${searchAllMonths ? "ดูเฉพาะเดือนนี้" : "ดูทุกเดือน"}</button><br>` + Object.keys(sumG).map(k => `${sumNames[k]} <b>${sumG[k].n}</b> ครั้ง · <b class="mono">฿${fmt(sumG[k].c/100)}</b>`).join("<br>"); ss.style.display = "block"; }
+  else ss.style.display = "none";
+  ss.onclick = ev => { if(ev.target.id === "sumToggle"){ searchAllMonths = !searchAllMonths; renderListOnly(); } };
+  const listContainer = document.getElementById("listContainer");
+  const emptyMsg = `<div class="empty-state">ยังไม่มีรายการในเดือนนี้ — กดปุ่ม + เพื่อเริ่มจด</div>`;
+  if(me.length===0){
+    listContainer.innerHTML = emptyMsg;
+  }else{
+    listContainer.innerHTML = txListHtml(me.slice(0, txVisibleLimit)) + (me.length > txVisibleLimit
+      ? `<button type="button" class="v-more-btn" id="loadMoreTxBtn">ดูเพิ่มเติม (เหลืออีก ${me.length - txVisibleLimit} รายการ)</button>`
+      : "");
+    const loadMoreTxBtn = document.getElementById("loadMoreTxBtn");
+    if(loadMoreTxBtn){
+      loadMoreTxBtn.addEventListener("click", () => {
+        txVisibleLimit += 20;
+        renderListOnly();
+      });
+    }
+    bindTxRows(listContainer);
+  }
+}
+function renderListOnly(){
+  _vaultetViewDirty.list = false;
+  runVaultetView("list");
+}
+registerViewRenderer("list", renderListSection);
+
 function render(){
+  _vaultetRenderBooted = true;
   refreshBackupBanner();
-  renderAccountsSummary();
-  renderUpcomingWidget();
-  renderPeriodAnalysis();
-  renderCompareSection();
+  renderAccountsSummary._fromRender = true;
+  try{ renderAccountsSummary(); }finally{ renderAccountsSummary._fromRender = false; }
   const months = getMonths();
   const monthSelect = document.getElementById("monthSelect");
   monthSelect.innerHTML = months.map(m => `<option value="${m}" ${m===selectedMonth?"selected":""}>${monthLabel(m)}</option>`).join("");
+  monthSelect.dispatchEvent(new Event("vaultet-month-sync"));
 
   const totals = getTotals();
-  const carry = getTotalMoneyAllAccounts(selectedMonth + "-01"); // ยอดยกมาจากเดือนก่อน
   const nm = new Date(Number(selectedMonth.slice(0,4)), Number(selectedMonth.slice(5,7)), 1);
   const nextMonthStart = `${nm.getFullYear()}-${String(nm.getMonth()+1).padStart(2,"0")}-01`;
   // เดือนก่อนเริ่มใช้งานจริง (ก่อนรายการแรก) ไม่ต้องโชว์ยอดเริ่มต้นบัญชี
@@ -38,72 +117,9 @@ function render(){
   document.getElementById("pillExpense").textContent = "฿"+fmt(totals.expense);
   document.getElementById("pillSaving").textContent = "฿"+fmt(totals.saving);
 
-  const breakdownSection = document.getElementById("breakdownSection");
-  const blocks = [
-    { key:"income", label:"รายรับตามหมวด", color:"var(--income)" },
-    { key:"saving", label:"ออม/ลงทุนตามหมวด", color:"var(--saving)" },
-  ];
-  const BREAKDOWN_LIMIT = 5;
-  breakdownSection.innerHTML = blocks.map(b => {
-    const rows = getByCategory(b.key, totals);
-    if(rows.length===0) return "";
-    const expanded = expandedBreakdown[b.key];
-    const visibleRows = expanded ? rows : rows.slice(0, BREAKDOWN_LIMIT);
-    const hiddenCount = rows.length - visibleRows.length;
-    return `<div>
-      <span class="section-label">${escapeHtml(b.label)}</span>
-      <div style="margin-top:8px">
-        ${visibleRows.map(r => `
-          <div class="bar-row">
-            <div class="bar-row-top"><span>${escapeHtml(r.cat)}</span><span class="mono">฿${fmt(r.amount)}</span></div>
-            <div class="bar-track"><div class="bar-fill" style="width:${r.pct}%;background:${b.color}"></div></div>
-          </div>
-        `).join("")}
-        ${hiddenCount>0 ? `<button class="breakdown-toggle" data-toggle="${b.key}">+ ดูอีก ${hiddenCount} หมวด</button>` : ""}
-        ${expanded && rows.length>BREAKDOWN_LIMIT ? `<button class="breakdown-toggle" data-toggle="${b.key}">ย่อ</button>` : ""}
-      </div>
-    </div>`;
-  }).join("");
-  breakdownSection.querySelectorAll("[data-toggle]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const key = btn.dataset.toggle;
-      expandedBreakdown[key] = !expandedBreakdown[key];
-      render();
-    });
-  });
-
-  document.getElementById("typeFilter").value = typeFilter;
-  const q = searchQuery.trim().toLowerCase();
-  const me = [...getMonthEntries()]
-    .filter(e => typeFilter==="all" || e.type===typeFilter)
-    .filter(e => !q || (e.category || "").toLowerCase().includes(q) || (e.note || "").toLowerCase().includes(q))
-    .concat(typeFilter==="all" ? loanListRows(q) : [])
-    .sort((a,b) => b.date.localeCompare(a.date));
-  document.getElementById("countLabel").textContent = me.length + " รายการ";
-  const ss = document.getElementById("searchSummary"), sumG = {};
-  const sumSrc = searchAllMonths ? entries.filter(e => (typeFilter==="all" || e.type===typeFilter) && ((e.category||"").toLowerCase().includes(q) || (e.note||"").toLowerCase().includes(q))) : me;
-  sumSrc.forEach(e => { if(e.type==="transfer"||e.type==="loan") return; const g = sumG[e.type] = sumG[e.type] || {n:0,c:0}; g.n++; g.c += toCents(e.amount); });
-  const sumNames = {income:"รายรับ", expense:"รายจ่าย", saving:"ออม"};
-  if(q && Object.keys(sumG).length){ ss.innerHTML = "สรุป “" + escapeHtml(searchQuery.trim()) + "” " + (searchAllMonths ? "ทุกเดือน" : "เดือนนี้") + ` · <button id="sumToggle" style="background:none;border:none;color:var(--saving);font:inherit;padding:0;cursor:pointer">${searchAllMonths ? "ดูเฉพาะเดือนนี้" : "ดูทุกเดือน"}</button><br>` + Object.keys(sumG).map(k => `${sumNames[k]} <b>${sumG[k].n}</b> ครั้ง · <b class="mono">฿${fmt(sumG[k].c/100)}</b>`).join("<br>"); ss.style.display = "block"; }
-  else ss.style.display = "none";
-  ss.onclick = ev => { if(ev.target.id === "sumToggle"){ searchAllMonths = !searchAllMonths; render(); } };
-  const listContainer = document.getElementById("listContainer");
-  const emptyMsg = `<div class="empty-state">ยังไม่มีรายการในเดือนนี้ — กดปุ่ม + เพื่อเริ่มจด</div>`;
-  if(me.length===0){
-    listContainer.innerHTML = emptyMsg;
-  }else{
-    listContainer.innerHTML = txListHtml(me.slice(0, txVisibleLimit)) + (me.length > txVisibleLimit
-      ? `<button type="button" class="v-more-btn" id="loadMoreTxBtn">ดูเพิ่มเติม (เหลืออีก ${me.length - txVisibleLimit} รายการ)</button>`
-      : "");
-    const loadMoreTxBtn = document.getElementById("loadMoreTxBtn");
-    if(loadMoreTxBtn){
-      loadMoreTxBtn.addEventListener("click", () => {
-        txVisibleLimit += 20;
-        render();
-      });
-    }
-    bindTxRows(listContainer);
-  }
+  runVaultetView("always");
+  markVaultetViewDirty();
+  flushVaultetView(_vaultetActiveView);
   scheduleGDriveAutoSync();
 }
 
@@ -324,5 +340,5 @@ document.getElementById("monthSelect").addEventListener("change", (e) => {
 document.getElementById("typeFilter").addEventListener("change", (e) => {
   typeFilter = e.target.value;
   txVisibleLimit = 20;
-  render();
+  renderListOnly();
 });

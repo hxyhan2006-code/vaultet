@@ -13,6 +13,7 @@ loadBudgets();
 loadEmergencyFundConfig();
 ensureDefaultDebts();
 selectedMonth = monthKey(todayISO());
+registerViewRenderer("home", renderUpcomingWidget);
 render();
 // (AI) refreshApiKeyStatus(); refreshProactiveCard(); ย้ายไปรันท้าย ai.js
 

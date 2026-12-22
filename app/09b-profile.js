@@ -38,7 +38,7 @@
       if((p.financialGoals||[]).length){ p.financialGoals=[]; if(!write(p)) return; }
       if(lg&&Array.isArray(lg.financialGoals)&&lg.financialGoals.length){ lg.financialGoals=[]; localStorage.setItem(LEGACY_AI_PROFILE_KEY,JSON.stringify(lg)); }
       localStorage.setItem(GOALS_MERGED_FLAG,'1');
-      if(added){ setTimeout(()=>{ try{renderTrendCard();}catch(e){} },0); }
+      if(added){ setTimeout(()=>{ if(typeof notifyVaultetViewChanged==='function') notifyVaultetViewChanged('plan'); },0); }
     }catch(e){ console.error(e); }
   }
   migrateProfileGoalsToPlan();
