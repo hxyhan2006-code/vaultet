@@ -141,45 +141,13 @@
   const qa = document.getElementById("quickAmountRow"), two = sheet.querySelector(".v-two");
   if(qa && two){ qa.after(two); if(tg){ two.before(tg); const arrow = tg.querySelector(".transfer-arrow"); if(arrow){ arrow.textContent = ""; arrow.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'; } } }
 
-  // ---------- ไอคอนหมวด (เดาจากชื่อหมวด ไม่ตรงอะไรเลยใช้จุด) ----------
-  const IC = {
-    food: '<path d="M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M17 3c-1.700 1-3 3-3 6v4h3M17 3v18"/>',
-    cafe: '<path d="M4 9h12v4a5 5 0 01-5 5H9a5 5 0 01-5-5zM16 10h2a2 2 0 010 4h-2M8 3v3M12 3v3"/>',
-    home: '<path d="M3 11l9-7 9 7v9H3zM10 20v-5h4v5"/>',
-    bus: '<path d="M5 17V6a3 3 0 013-3h8a3 3 0 013 3v11zM5 11h14M8 20v-3M16 20v-3"/>',
-    box: '<path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10"/>',
-    heart: '<path d="M12 20s-7-4.500-7-10a4 4 0 017-2.600A4 4 0 0119 10c0 5.500-7 10-7 10z"/>',
-    bag: '<path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 016 0v2"/>',
-    book: '<path d="M3 8l9-4 9 4-9 4zM7 10v5c3 2 7 2 10 0v-5"/>',
-    phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
-    gift: '<path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/>',
-    game: '<path d="M6 9h12a3 3 0 013 3v2a3 3 0 01-5 2l-1-1H9l-1 1a3 3 0 01-5-2v-2a3 3 0 013-3zM8 11v3M6.500 12.500h3"/>',
-    money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.500"/>',
-    up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
-    save: '<path d="M12 3l7 9-7 9-7-9z"/>',
-    chart: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
-    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
-    dot: '<circle cx="12" cy="12" r="2.500"/>'
-  };
-  const RULES = [
-    [/กิน|อาหาร|ข้าว|ขนม|ของกิน|มื้อ/, "food"], [/คาเฟ่|กาแฟ|ชา|เครื่องดื่ม|น้ำดื่ม/, "cafe"],
-    [/หอ|บ้าน|เช่า|น้ำ|ไฟ|ค่าห้อง/, "home"], [/เดินทาง|รถ|น้ำมัน|bts|mrt|แท็กซี่|วิน/i, "bus"],
-    [/จำเป็น|ของใช้|ซักผ้า/, "box"], [/สุขภาพ|ยา|หมอ|โรงพยาบาล|ฟิตเนส/, "heart"],
-    [/ช้อป|เสื้อ|ของชอบ|แต่งตัว|เครื่องสำอาง/, "bag"], [/เรียน|หนังสือ|คอร์ส|ค่าเทอม|การศึกษา/, "book"],
-    [/โทรศัพท์|เน็ต|มือถือ|ค่าโทร|wifi/i, "phone"], [/ของขวัญ|ทำบุญ|บริจาค/, "gift"],
-    [/เกม|หนัง|บันเทิง|เที่ยว|สตรีม/, "game"], [/เป้าหมาย/, "target"], [/ลงทุน|หุ้น|กองทุน/, "chart"]
-  ];
-  function catIcon(name, type){
-    for(const [re, k] of RULES) if(re.test(name)) return IC[k];
-    if(type === "income") return /เงินเดือน|ค่าจ้าง|กยศ|ทุน|โบนัส|ขาย/.test(name) ? IC.money : IC.up;
-    if(type === "saving") return IC.save;
-    return IC.dot;
-  }
-  window.vaultetCatIcon = catIcon;
+  // ---------- ไอคอนหมวด (ใช้ชุดเดียวกับหน้ารายการจาก app/04-compare-totals.js) ----------
   function decorateCats(){
+    const fn = window.vaultetCatIcon;
+    if(typeof fn !== "function") return;
     document.querySelectorAll("#catGrid .cat-chip-label").forEach(b => {
       if(b.querySelector(".v-cat-ic")) return;
-      b.insertAdjacentHTML("afterbegin", '<span class="v-cat-ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + catIcon(b.dataset.cat || "", formType) + "</svg></span>");
+      b.insertAdjacentHTML("afterbegin", '<span class="v-cat-ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + fn(b.dataset.cat || "", formType) + "</svg></span>");
     });
   }
 

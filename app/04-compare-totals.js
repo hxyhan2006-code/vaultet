@@ -427,11 +427,73 @@ function loanListRows(q){
   return loans.filter(l => l.date && monthKey(l.date) === selectedMonth && (!q || (l.person||"").toLowerCase().includes(q) || (l.note||"").toLowerCase().includes(q)))
     .map(l => ({ id:"loan:"+l.id, type:"loan", date:l.date, amount:l.amount, category:"ให้ยืม "+(l.person||""), note:l.note||"", accountId:l.accountId }));
 }
+// ชุดไอคอนหมวดและประเภทรายการ (Style A, ds102) — ใช้ร่วมกันระหว่างรายการและฟอร์มเพิ่มรายการ
+const VAULTET_CAT_IC = {
+  food: '<path d="M7 3v7a2.2 2.2 0 004 0V3M9 10v11M16.5 3c-2 1.2-3 3.4-3 6.2V13h3M16.5 3v18"/>',
+  cafe: '<path d="M4 9h12v4a5 5 0 01-5 5H9a5 5 0 01-5-5zM16 10h2a2 2 0 010 4h-2M8 3v3M12 3v3"/>',
+  home: '<path d="M3 11l9-7 9 7v9H3zM10 20v-5h4v5"/>',
+  bus: '<path d="M5 17V6a3 3 0 013-3h8a3 3 0 013 3v11zM5 11h14M8 20v-3M16 20v-3"/>',
+  box: '<path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10"/>',
+  work: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2M3 12h18"/>',
+  spark: '<path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M18.5 3.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  care: '<path d="M12 20c4.5-2.6 7-6.2 7-10.5a4.2 4.2 0 00-7-3.1A4.2 4.2 0 005 9.5C5 13.8 7.5 17.4 12 20z"/><path d="M12 9.5v4.5M9.8 11.7h4.4"/>',
+  heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z"/>',
+  bag: '<path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 016 0v2"/>',
+  book: '<path d="M3 8l9-4 9 4-9 4zM7 10v5c3 2 7 2 10 0v-5"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+  gift: '<path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/>',
+  game: '<path d="M6 9h12a3 3 0 013 3v2a3 3 0 01-5 2l-1-1H9l-1 1a3 3 0 01-5-2v-2a3 3 0 013-3zM8 11v3M6.5 12.5h3"/>',
+  shield: '<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M12 8.5l2.2 3-2.2 3-2.2-3 2.2-3z"/>',
+  treasure: '<circle cx="11" cy="13" r="6"/><path d="M11 10v6M8.8 11.7h3.2a1.3 1.3 0 010 2.6H9.6a1.3 1.3 0 000 2.6h3.2M18 4v3.5M16.25 5.75h3.5"/>',
+  refund: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a5 5 0 010 10h-3"/>',
+  withdraw: '<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 17v2a2 2 0 002 2h10a2 2 0 002-2v-2"/>',
+  money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  save: '<path d="M12 3l7 9-7 9-7-9z"/>',
+  chart: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  repeat: '<path d="M17 4l3 3-3 3"/><path d="M4 11V9a2 2 0 012-2h14"/><path d="M7 20l-3-3 3-3"/><path d="M20 13v2a2 2 0 01-2 2H4"/>',
+  swap: '<path d="M7 10h13l-3.5-3.5M17 14H4l3.5 3.5"/>',
+  arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  other: '<path d="M20.5 13.5l-7 7a2 2 0 01-2.8 0L3 12.8V4h8.8l8.7 8.7a2 2 0 010 2.8z"/><circle cx="7.5" cy="8.5" r="1.2"/>'
+};
+const VAULTET_CAT_RULES = [
+  [/สมบัติ|ดันเจี้ยน|รางวัล|โชค/, "treasure"],
+  [/สำรอง|ฉุกเฉิน/, "shield"],
+  [/เงินคืน|คืนเงิน|ยืม/, "refund"],
+  [/ถอนเงิน|ถอนออม/, "withdraw"],
+  [/กิน|อาหาร|ข้าว|ขนม|ของกิน|มื้อ/, "food"],
+  [/คาเฟ่|กาแฟ|ชา|เครื่องดื่ม|น้ำดื่ม/, "cafe"],
+  [/หอ|บ้าน|เช่า|น้ำ|ไฟ|ค่าห้อง/, "home"],
+  [/เดินทาง|รถ|น้ำมัน|bts|mrt|แท็กซี่|วิน/i, "bus"],
+  [/จำเป็น|ของใช้|ซักผ้า/, "box"],
+  [/งาน|ออฟฟิศ|โปรเจกต์|ฟรีแลนซ์/, "work"],
+  [/ฟุ่มเฟือย|ของเล่น|พิเศษ/, "spark"],
+  [/ดูแลตัวเอง|ตัดผม|สกินแคร์|เสริมสวย|บำรุง/, "care"],
+  [/สุขภาพ|ยา|หมอ|โรงพยาบาล|ฟิตเนส/, "heart"],
+  [/ช้อป|เสื้อ|ของชอบ|แต่งตัว|เครื่องสำอาง/, "bag"],
+  [/เรียน|หนังสือ|คอร์ส|ค่าเทอม|การศึกษา/, "book"],
+  [/โทรศัพท์|เน็ต|มือถือ|ค่าโทร|wifi/i, "phone"],
+  [/ของขวัญ|ทำบุญ|บริจาค/, "gift"],
+  [/เกม|หนัง|บันเทิง|เที่ยว|สตรีม/, "game"],
+  [/เป้าหมาย/, "target"],
+  [/ลงทุน|หุ้น|กองทุน/, "chart"]
+];
+function vaultetCatIcon(name, type){
+  const n = String(name || "");
+  for(const [re, k] of VAULTET_CAT_RULES) if(re.test(n)) return VAULTET_CAT_IC[k];
+  if(type === "income") return /เงินเดือน|ค่าจ้าง|กยศ|ทุน|โบนัส|ขาย/.test(n) ? VAULTET_CAT_IC.money : VAULTET_CAT_IC.up;
+  if(type === "saving") return VAULTET_CAT_IC.save;
+  return VAULTET_CAT_IC.other;
+}
+window.vaultetCatIcon = vaultetCatIcon;
+
 function txListHtml(list){
-  const txRow = (e, glyph, tone, title, sub, amount) => `<li class="v-tx" data-id="${e.id}">
-      <span class="v-tx-ic v-tone-${tone}">${glyph}</span>
+  const svgIcon = path => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+  const txRow = (e, path, icTone, amtTone, title, sub, amount) => `<li class="v-tx" data-id="${e.id}">
+      <span class="v-tx-ic ${icTone}">${svgIcon(path)}</span>
       <div class="v-tx-main"><div class="v-tx-t">${title}</div>${sub?`<div class="v-tx-s">${sub}</div>`:""}</div>
-      <span class="v-tx-a v-sens v-tone-${tone}">${amount}</span>
+      <span class="v-tx-a v-sens v-tone-${amtTone}">${amount}</span>
     </li>`;
   const rows = [];
   let lastDate = null;
@@ -441,19 +503,20 @@ function txListHtml(list){
     if(e.type === "loan"){
       const accName = accountNameForRow(e.accountId);
       const sub = [accName ? escapeHtml(accName) : "", note].filter(Boolean).join(" · ");
-      rows.push(txRow(e, "→", "xfer", escapeHtml(e.category) + ' <span class="v-tx-tag">ไม่นับเป็นรายจ่าย</span>', sub, "฿"+fmt(e.amount)));
+      rows.push(txRow(e, VAULTET_CAT_IC.arrowRight, "v-tone-xfer", "xfer", escapeHtml(e.category) + ' <span class="v-tx-tag">ไม่นับเป็นรายจ่าย</span>', sub, "฿"+fmt(e.amount)));
     }else if(e.type === "transfer"){
       const fromName = accounts.find(a=>a.id===e.fromAccountId)?.name || "บัญชีที่ถูกลบ";
       const toName = accounts.find(a=>a.id===e.toAccountId)?.name || "บัญชีที่ถูกลบ";
-      rows.push(txRow(e, "⇄", "xfer", "โอนเงิน", `${escapeHtml(fromName)} → ${escapeHtml(toName)}${note ? " · "+note : ""}`, "฿"+fmt(e.amount)));
+      rows.push(txRow(e, VAULTET_CAT_IC.swap, "v-tone-xfer", "xfer", "โอนเงิน", `${escapeHtml(fromName)} → ${escapeHtml(toName)}${note ? " · "+note : ""}`, "฿"+fmt(e.amount)));
     }else{
       const tone = e.type==="income" ? "in" : e.type==="saving" ? "save" : "out";
       const sign = e.type==="income" ? "+" : e.type==="saving" ? "" : "−";
-      const glyph = e.recurringId ? "↻" : e.type==="income" ? "↑" : e.type==="saving" ? "◆" : "↓";
+      const iconPath = e.recurringId ? VAULTET_CAT_IC.repeat : vaultetCatIcon(e.category || "", e.type);
+      const icTone = e.recurringId ? "v-ic-rec" : `v-tone-${tone}`;
       const accName = accountNameForRow(e.accountId);
       const sub = [accName ? escapeHtml(accName) : "", note].filter(Boolean).join(" · ");
       const noCount = isLoanRepaymentIncome(e) ? ' <span class="v-tx-tag">ไม่นับเป็นรายรับ</span>' : "";
-      rows.push(txRow(e, glyph, tone, escapeHtml(e.category) + noCount, sub, `${sign}฿${fmt(e.amount)}`));
+      rows.push(txRow(e, iconPath, icTone, tone, escapeHtml(e.category) + noCount, sub, `${sign}฿${fmt(e.amount)}`));
     }
   });
   return `<ul class="v-txlist">${rows.join("")}</ul>`;

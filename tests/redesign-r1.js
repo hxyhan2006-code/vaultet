@@ -73,6 +73,26 @@ ok('upcoming card matches budget card title size and left-aligned total', await 
   return getComputedStyle(bt).fontSize===getComputedStyle(ut).fontSize && Math.abs(bn.getBoundingClientRect().left-un.getBoundingClientRect().left)<=2;
 }));
 ok('recent list shows at most 5 rows of this month', (await pg.locator('#vRecentList .v-tx').count())===5);
+// ds102: ไอคอนรายการ Style A (SVG + พื้นสีจาง) และตัวเลขเงินใช้ IBM Plex Sans Thai (tabular-nums)
+ok('tx icons are Style A inline SVGs with tinted box', await pg.evaluate(()=>{
+  const ics=[...document.querySelectorAll('#vRecentList .v-tx-ic')];
+  if(!ics.length) return false;
+  return ics.every(el=>{
+    const s=getComputedStyle(el);
+    return !!el.querySelector('svg') && s.borderStyle!=='none' && s.backgroundColor!=='rgba(0, 0, 0, 0)';
+  });
+}));
+ok('hero number uses tabular sans font (not monospace)', await pg.evaluate(()=>{
+  const h=document.querySelector('.v-hero-num'); if(!h) return false;
+  const s=getComputedStyle(h);
+  return s.fontFamily.includes('IBM Plex Sans Thai') && !s.fontFamily.includes('IBM Plex Mono') && s.fontVariantNumeric.includes('tabular-nums');
+}));
+ok('custom categories map to distinct SVG icons', await pg.evaluate(()=>{
+  if(typeof window.vaultetCatIcon!=='function') return false;
+  const pairs=[['งาน','expense'],['ฟุ่มเฟือย','expense'],['ดูแลตัวเอง','expense'],['สมบัติจากดันเจี้ยน','income'],['สำรองฉุกเฉิน','saving'],['เงินคืนจากการยืม','income'],['ถอนเงินออม','income']];
+  const paths=pairs.map(([c,t])=>window.vaultetCatIcon(c,t));
+  return paths.every(p=>typeof p==='string'&&p.includes('<path')||p.includes('<rect')||p.includes('<circle')) && new Set(paths).size===pairs.length;
+}));
 ok('"ดูทั้งหมด" link visible', await vis('#vSeeAllBtn'));
 await pg.click('#vRecentList .v-tx >> nth=0'); await pg.waitForTimeout(300);
 ok('tapping a recent row opens the edit form', await pg.evaluate(()=>document.getElementById('overlay').classList.contains('open')) && await vis('#vDeleteEntryBtn'));

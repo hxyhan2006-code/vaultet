@@ -216,3 +216,26 @@ html body #notificationDashboardCard:not(.is-collapsed) #knowSummarySub { displa
 html body #notificationDashboardCard.is-collapsed #knowCardBody { display: none; }
 html body #knowCardBody { margin-top: 4px; }
 html body #knowCardBody.is-anim { overflow: hidden !important; }
+
+/* ds102: ตัวเลขเงินใช้ IBM Plex Sans Thai + tabular-nums (ลูกน้ำไม่ห่าง) และไอคอนรายการ Style A */
+:root { --v-mono: var(--v-font); }
+html body .v-hero-num,
+html body .v-stat-v,
+html body .v-big,
+html body .v-mhero-v,
+html body .v-tx-a,
+html body .v-brow-amt,
+html body .v-rcat-amt,
+html body .v-rtab-v,
+html body .v-mrow-v,
+html body .v-mtile-v,
+html body .v-debt-bal,
+html body .v-g-stats b,
+html body .mono { font-variant-numeric: tabular-nums; }
+html body .v-tx-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; border: 1px solid transparent; flex: none; }
+html body .v-tx-ic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; display: block; }
+html body .v-tx-ic.v-tone-in { background: rgba(61,220,132,.14); border-color: rgba(61,220,132,.28); color: var(--v-in); }
+html body .v-tx-ic.v-tone-out { background: rgba(255,107,96,.14); border-color: rgba(255,107,96,.28); color: var(--v-out); }
+html body .v-tx-ic.v-tone-save { background: rgba(138,180,255,.14); border-color: rgba(138,180,255,.28); color: var(--v-save); }
+html body .v-tx-ic.v-tone-xfer,
+html body .v-tx-ic.v-ic-rec { background: rgba(242,201,76,.14); border-color: rgba(242,201,76,.28); color: var(--v-xfer); }
