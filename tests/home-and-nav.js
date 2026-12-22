@@ -83,5 +83,40 @@ ok('AI advice shows in full (not clamped to 2 lines)', await pg.evaluate(()=>{co
 await pg.evaluate(()=>{ window.vaultetRenderAdvisorPreview([{type:'SPENDING_ABOVE_BASELINE',severity:'warning',data:{monthToDate:5000,projectedMonthEnd:9000,baseline:6000},evidence:[],action:'ชะลอรายจ่าย'}]); });
 ok('know card: a finding without target numbers shows plain text, no meter', (await pg.locator('#notificationPreviewList .v-know-meter').count())===0 && (await pg.locator('#notificationPreviewList .v-know-sum').count())===1);
 ok('know card: tapping an item still opens the detail sheet', await (async()=>{ await pg.click('#notificationPreviewList .v-know-main'); await pg.waitForTimeout(200); const o=await pg.locator('#advDetailOverlay').count()===1; await pg.evaluate(()=>document.getElementById('advDetailOverlay')?.remove()); return o; })());
+// ds101: หัวการ์ด 3 กล่องเท่ากัน + สิ่งที่ควรรู้พับ/กางฉลาดตามสถานะรับทราบ
+ok('home cards: budget, upcoming, and know titles share 15px bold style', await pg.evaluate(()=>{
+  const up=document.getElementById('upcomingCard'); if(up) up.style.display='block';
+  const els=[document.querySelector('#budgetDashboardCard .v-card-title'),document.querySelector('#upcomingCard .v-card-title'),document.querySelector('#notificationDashboardCard .notification-title')];
+  return els.every(Boolean) && els.every(e=>{ const s=getComputedStyle(e); return s.fontSize==='15px' && Number(s.fontWeight)>=600; });
+}));
+await pg.evaluate(()=>{
+  localStorage.removeItem('vaultet_advisor_ack_v1');
+  localStorage.removeItem('vaultet_ui_know_state_v1');
+  const ai=document.getElementById('aiProactiveCard'); if(ai) ai.style.display='none';
+  window.vaultetRenderAdvisorPreview([{type:'MIN_BUFFER',severity:'critical',data:{available:16705,target:30000},evidence:[],action:''}]);
+});
+await pg.waitForTimeout(150);
+ok('know card: unacked item starts expanded, tapping title folds and unfolds', await (async()=>{
+  const startOpen=await pg.evaluate(()=>{ const c=document.getElementById('notificationDashboardCard'); return !c.classList.contains('is-collapsed') && c.getAttribute('aria-expanded')==='true'; });
+  await pg.click('#notificationDashboardCard .notification-title'); await pg.waitForTimeout(350);
+  const folded=await pg.evaluate(()=>{ const c=document.getElementById('notificationDashboardCard'), s=document.getElementById('knowSummarySub'); return c.classList.contains('is-collapsed') && c.getAttribute('aria-expanded')==='false' && getComputedStyle(s).display!=='none' && s.textContent.trim().length>0; });
+  await pg.click('#notificationDashboardCard .notification-title'); await pg.waitForTimeout(350);
+  const reopened=await pg.evaluate(()=>{ const c=document.getElementById('notificationDashboardCard'); return !c.classList.contains('is-collapsed') && c.getAttribute('aria-expanded')==='true'; });
+  return startOpen && folded && reopened;
+})());
+await pg.evaluate(()=>{
+  localStorage.removeItem('vaultet_ui_know_state_v1');
+  localStorage.setItem('vaultet_advisor_ack_v1',JSON.stringify({'MIN_BUFFER|':Date.now()}));
+  const ai=document.getElementById('aiProactiveCard'); if(ai){ ai.style.display='block'; document.getElementById('aiProactiveBody').innerHTML='<p>คำแนะนำทดสอบจาก AI</p>'; }
+  window.vaultetRenderAdvisorPreview([{type:'MIN_BUFFER',severity:'critical',data:{available:16705,target:30000},evidence:[],action:''}]);
+});
+await pg.waitForTimeout(150);
+ok('know card: all acked with AI advice auto-collapses with clear summary and unfolds on tap', await (async()=>{
+  const autoFold=await pg.evaluate(()=>{ const c=document.getElementById('notificationDashboardCard'), s=document.getElementById('knowSummarySub'); return c.classList.contains('is-collapsed') && c.getAttribute('aria-expanded')==='false' && s.textContent.includes('รับทราบแล้วทั้งหมด · มีคำแนะนำจาก AI'); });
+  await pg.click('#notificationDashboardCard .notification-title'); await pg.waitForTimeout(350);
+  const opened=await pg.evaluate(()=>{ const c=document.getElementById('notificationDashboardCard'), b=document.getElementById('aiProactiveBody'), item=document.querySelector('#notificationPreviewList .v-know-main'); return !c.classList.contains('is-collapsed') && !!item && getComputedStyle(b).display!=='none' && item.getBoundingClientRect().height>0 && b.getBoundingClientRect().height>0; });
+  await pg.evaluate(()=>{ localStorage.removeItem('vaultet_advisor_ack_v1'); localStorage.removeItem('vaultet_ui_know_state_v1'); });
+  return autoFold && opened;
+})());
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

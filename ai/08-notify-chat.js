@@ -113,7 +113,7 @@ function renderAdvisorReviewCard(snapshot,profile){
   if(sub)sub.textContent=current.length?`คัดมา ${current.length} เรื่องที่มีผลกระทบสูงสุด`:'ตอนนี้ไม่มีเรื่องสำคัญที่ต้องลงมือทำ';
   const target=document.getElementById('notificationPreviewList');
   if(!target)return;
-  if(!current.length){target.innerHTML='<div class="notification-empty">ตอนนี้ทุกอย่างค่อนข้างเสถียร — ไม่มีเรื่องที่ต้องจัดการเป็นพิเศษ</div>';return;}
+  if(!current.length){target.innerHTML='<div class="notification-empty">ตอนนี้ทุกอย่างค่อนข้างเสถียร — ไม่มีเรื่องที่ต้องจัดการเป็นพิเศษ</div>';if(window.vaultetSyncKnowCard)window.vaultetSyncKnowCard(false);return;}
   if(window.vaultetRenderAdvisorPreview) window.vaultetRenderAdvisorPreview(current.map(f=>({type:f.id,severity:f.severity,evidence:f.evidence||[],action:f.action||'',data:f.data||{}})));
 }
 function checkVaultetNotifications(){try{
@@ -201,6 +201,7 @@ function renderProactiveCard(severity, text, state, errorInfo){
   }else{
     card.style.display = "none";
   }
+  if(window.vaultetSyncKnowCard) window.vaultetSyncKnowCard(false);
 }
 
 // เรียกประเมิน + สร้างการ์ดใหม่เฉพาะเมื่อจำเป็น (cache miss หรือ force=true)

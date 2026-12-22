@@ -55,7 +55,11 @@
   if(budget) home.append(budget);
   if(upcoming) home.append(upcoming);
   // สิ่งที่ควรรู้: การ์ดเดียวบนหน้าหลัก (ข้อเสนอจากระบบ + สรุปจาก AI ถ้ามี)
-  if(notify){ home.append(notify); if(proactive) notify.append(proactive); }
+  if(notify){
+    home.append(notify);
+    const kBody=notify.querySelector('#knowCardBody');
+    if(proactive) (kBody||notify).append(proactive);
+  }
   else if(proactive) home.append(proactive);
   const recent=document.createElement('section');
   recent.className='v-recent'; recent.id='vRecent';
@@ -330,6 +334,67 @@
       uCard.addEventListener('click',e=>{ if(e.target.closest('#upcomingManageBtn, a, button, input, select')) return; toggle(); });
       uCard.addEventListener('keydown',e=>{ if(e.target===uCard&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggle(); } });
     }
+  }
+  // การ์ดสิ่งที่ควรรู้: พับ/กางได้เหมือน 2 กล่องบน · กางเองเมื่อมีเรื่องใหม่ยังไม่รับทราบ, พับเองเมื่อรับทราบครบแล้ว
+  const K_KNOW='vaultet_ui_know_state_v1';
+  const nCard=document.getElementById('notificationDashboardCard'), nBody=document.getElementById('knowCardBody');
+  const nList=document.getElementById('notificationPreviewList'), nSub=document.getElementById('knowSummarySub'), nAi=document.getElementById('aiProactiveCard');
+  if(nCard&&nBody){
+    const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let open=true, currentSig='empty', timer=0;
+    const finish=()=>{ clearTimeout(timer); nBody.classList.remove('is-anim'); nBody.style.height=''; nBody.style.transition=''; nCard.classList.toggle('is-collapsed',!open); };
+    const apply=(o,animate)=>{
+      open=o; nCard.setAttribute('aria-expanded',o?'true':'false');
+      if(!animate||calm){ finish(); return; }
+      const from=o?0:nBody.offsetHeight;
+      nCard.classList.remove('is-collapsed');
+      const to=o?nBody.scrollHeight:0;
+      nBody.classList.add('is-anim'); nBody.style.transition='none'; nBody.style.height=from+'px'; void nBody.offsetHeight;
+      nBody.style.transition='height .25s ease'; nBody.style.height=to+'px';
+      clearTimeout(timer); timer=setTimeout(finish,280);
+    };
+    const syncKnowCard=animate=>{
+      const allItems=nList?[...nList.querySelectorAll('.v-know-item')]:[];
+      const unacked=allItems.filter(el=>!el.classList.contains('is-acked'));
+      const aiVis=!!(nAi&&nAi.style.display==='block');
+      let summary='', sig='empty', defaultOpen=false;
+      if(unacked.length>0){
+        const t0=unacked[0].querySelector('.v-know-title')?.textContent?.trim()||'';
+        summary=unacked.length>1?`${t0} · +${unacked.length-1} เรื่อง`:t0;
+        sig='u:'+unacked.map(el=>el.querySelector('.v-know-title')?.textContent?.trim()||'').join('|');
+        defaultOpen=true;
+      }else if(allItems.length>0){
+        summary=aiVis?'รับทราบแล้วทั้งหมด · มีคำแนะนำจาก AI':`รับทราบแล้วทั้งหมด (${allItems.length} เรื่อง)`;
+        sig='a:'+allItems.length;
+        defaultOpen=false;
+      }else if(aiVis){
+        summary='มีคำแนะนำจาก AI · แตะเพื่ออ่าน';
+        sig='ai';
+        defaultOpen=false;
+      }
+      if(nSub) nSub.textContent=summary;
+      let saved=null; try{ saved=JSON.parse(localStorage.getItem(K_KNOW)||'null'); }catch(e){}
+      let wantOpen=defaultOpen;
+      if(saved&&saved.sig===sig&&typeof saved.open==='boolean'){
+        wantOpen=saved.open;
+      }else if(saved&&saved.sig!==sig&&sig!=='empty'){
+        try{ localStorage.removeItem(K_KNOW); }catch(e){}
+      }
+      currentSig=sig;
+      apply(wantOpen,!!animate);
+    };
+    nCard.tabIndex=0; nCard.setAttribute('role','group');
+    const toggle=()=>{
+      apply(!open,true);
+      try{ localStorage.setItem(K_KNOW,JSON.stringify({sig:currentSig,open})); }catch(e){}
+    };
+    nCard.addEventListener('click',e=>{
+      if(e.target.closest('[data-adv-idx], #aiProactiveRefreshBtn, a, button, input, select')) return;
+      toggle();
+    });
+    nCard.addEventListener('keydown',e=>{ if(e.target===nCard&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggle(); } });
+    window.vaultetSyncKnowCard=syncKnowCard;
+    syncKnowCard(false);
   }
 
   registerViewRenderer('always', renderRecent);

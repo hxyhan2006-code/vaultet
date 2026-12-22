@@ -57,7 +57,7 @@ ok('upcoming card folds/unfolds; 3-dot button opens the sheet', await (async()=>
   const none=(await pg.locator('#viewUpcomingBtn').count())===0;
   await pg.evaluate(()=>{document.getElementById('upcomingCard').style.display='block';document.getElementById('upcomingPreviewList').innerHTML='<div class="networth-sub"><span>Netflix</span><span class="mono">฿169</span></div>';});
   const startFolded=!(await vis('#upcomingPreviewList'));
-  await pg.click('#upcomingCard .networth-label'); await pg.waitForTimeout(350);
+  await pg.click('#upcomingCard .v-card-title'); await pg.waitForTimeout(350);
   const unfolded=await vis('#upcomingPreviewList') && (await pg.getAttribute('#upcomingCard','aria-expanded'))==='true';
   await pg.click('#upcomingManageBtn'); await pg.waitForTimeout(300);
   const open=await pg.evaluate(()=>document.getElementById('upcomingOverlay').classList.contains('open'));
@@ -66,6 +66,12 @@ ok('upcoming card folds/unfolds; 3-dot button opens the sheet', await (async()=>
   await pg.waitForTimeout(450);
   const closed=await pg.evaluate(()=>{const o=document.getElementById('upcomingOverlay');return !o.classList.contains('open')&&getComputedStyle(o).visibility==='hidden';});
   return none&&startFolded&&unfolded&&open&&closing&&closed; })());
+ok('upcoming card matches budget card title size and left-aligned total', await pg.evaluate(()=>{
+  const bt=document.querySelector('#budgetDashboardCard .v-card-title'), ut=document.querySelector('#upcomingCard .v-card-title');
+  const bn=document.getElementById('budgetDashboardRemaining'), un=document.getElementById('upcomingTotalNum');
+  if(!bt||!ut||!bn||!un) return false;
+  return getComputedStyle(bt).fontSize===getComputedStyle(ut).fontSize && Math.abs(bn.getBoundingClientRect().left-un.getBoundingClientRect().left)<=2;
+}));
 ok('recent list shows at most 5 rows of this month', (await pg.locator('#vRecentList .v-tx').count())===5);
 ok('"ดูทั้งหมด" link visible', await vis('#vSeeAllBtn'));
 await pg.click('#vRecentList .v-tx >> nth=0'); await pg.waitForTimeout(300);

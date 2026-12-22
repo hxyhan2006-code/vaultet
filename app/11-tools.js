@@ -236,7 +236,7 @@ try{const __m=sessionStorage.getItem("vaultet_restored"); if(__m){ sessionStorag
   window.vaultetRenderAdvisorPreview=function(list){
     items=(list||[]).slice(0,3);
     const target=document.getElementById('notificationPreviewList'); if(!target)return;
-    if(!items.length){target.innerHTML='<div class="notification-empty">ตอนนี้ไม่มีเรื่องสำคัญที่ต้องลงมือทำ</div>';return;}
+    if(!items.length){target.innerHTML='<div class="notification-empty">ตอนนี้ไม่มีเรื่องสำคัญที่ต้องลงมือทำ</div>';if(window.vaultetSyncKnowCard)window.vaultetSyncKnowCard(false);return;}
     // เรื่องแรกโชว์เต็ม (มีแท่งถ้ามีตัวเลขเทียบเป้า ไม่มีก็โชว์ข้อความสั้น) เรื่องที่เหลือเป็นแถวเล็ก
     const warnSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.2v.01"/></svg>';
     const okSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -252,6 +252,7 @@ try{const __m=sessionStorage.getItem("vaultet_restored"); if(__m){ sessionStorag
       }
       return `<div class="${cls}" data-adv-idx="${i}" role="button" tabindex="0"><div class="v-know-top">${icon}<span class="v-know-title">${escapeHtml(h.title)}</span>${i!==0&&acked?'<span class="v-know-ack">รับทราบแล้ว</span>':''}${i===0?'':chev}</div>${body}</div>`;
     }).join('');
+    if(window.vaultetSyncKnowCard)window.vaultetSyncKnowCard(false);
   };
 
   function closeSheet(instant){

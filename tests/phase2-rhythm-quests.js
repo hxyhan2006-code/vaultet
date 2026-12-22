@@ -120,7 +120,7 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
     return { collapsed: c.classList.contains('is-collapsed'), listVis, sub };
   });
   ok('upcoming card starts folded with overdue summary visible', up.collapsed && !up.listVis && up.sub.includes('ค้างจ่าย ฿169'));
-  await pg.click('#upcomingCard .networth-label');
+  await pg.click('#upcomingCard .v-card-title');
   await pg.waitForTimeout(350);
   ok('tapping upcoming card unfolds its rows', await pg.evaluate(() => !document.getElementById('upcomingCard').classList.contains('is-collapsed') && getComputedStyle(document.getElementById('upcomingPreviewList')).display !== 'none'));
   await pg.click('#upcomingManageBtn');
@@ -187,11 +187,11 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
 
   // 8) Design hygiene checks (no forbidden class names, no check marks)
   const hygiene = await pg.evaluate(() => {
-    const badCls = [...document.querySelectorAll('#ux-game *, #upcomingCard *, #freqRow *')].some(el => {
+    const badCls = [...document.querySelectorAll('#ux-game *, #upcomingCard *, #notificationDashboardCard *, #freqRow *')].some(el => {
       const c = typeof el.className === 'string' ? el.className : (el.className?.baseVal || '');
       return /primary|income|positive|expense|negative/.test(c);
     });
-    const txt = (document.getElementById('ux-game')?.innerText || '') + (document.getElementById('upcomingCard')?.innerText || '');
+    const txt = (document.getElementById('ux-game')?.innerText || '') + (document.getElementById('upcomingCard')?.innerText || '') + (document.getElementById('notificationDashboardCard')?.innerText || '');
     return { badCls, hasMark: /[✓✔✗✕]/.test(txt) };
   });
   ok('no forbidden class names or check/cross marks on new UI', !hygiene.badCls && !hygiene.hasMark);

@@ -6,8 +6,8 @@ html body .v-iconbtn svg { width: 20px; height: 20px; fill: currentColor; }
 html body .v-iconbtn:active { background: var(--v-surface-2); }
 html body .v-iconbtn:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; }
 html body #notificationDashboardCard .notification-sub { display: none !important; }
-html body #notificationDashboardCard .notification-top { margin-bottom: 4px; }
-html body #notificationDashboardCard .notification-title { font-size: 17px !important; }
+html body #notificationDashboardCard .notification-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 0; }
+html body #notificationDashboardCard .notification-title { font-size: 15px !important; font-weight: 600; color: var(--v-fg); }
 html body .v-know-item { padding: 10px 0; cursor: pointer; -webkit-tap-highlight-color: transparent; border-top: 1px solid var(--v-line); }
 html body .v-know-item:first-child { border-top: 0; padding-top: 6px; }
 html body .v-know-item:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; border-radius: 8px; }
@@ -138,13 +138,14 @@ html body.ux-chat-active .ai-chat-input-row button.v-voice-cancel { flex: none !
 html body.ux-chat-active .ai-chat-actions button[data-action="speak"].is-speaking { color: var(--v-accent) !important; }
 html body.ux-chat-active .ai-chat-actions button[data-action="speak"].is-speaking svg rect { fill: currentColor; stroke: none; }
 
-/* ds99: เฟส 2 — การ์ดกำลังจะต้องจ่ายพับได้, การ์ดเลเวล/เควส, ชิปจดบ่อย */
-html body #upcomingCard .v-up-right { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-html body #upcomingCard .v-up-right .v-iconbtn { margin: -6px -8px -6px 0; }
-html body #upcomingCard .v-up-sub { margin-top: 4px; font-size: 13px; color: var(--v-muted); }
+/* ds99/ds101: การ์ดกำลังจะต้องจ่ายโฉมเดียวกับการ์ดงบเดือนนี้, การ์ดเลเวล/เควส, ชิปจดบ่อย */
+html body #upcomingCard .v-big-row { margin: 8px 0 0; }
+html body #upcomingCard .v-big, html body #upcomingCard #upcomingTotalNum { font-size: 20px !important; line-height: 1.2; }
+html body #upcomingCard .v-up-sub { margin-top: 6px; font-size: 13px; color: var(--v-muted); }
 html body #upcomingCard .v-up-over { color: var(--v-out); font-weight: 500; }
 html body #upcomingCard.is-collapsed #upcomingPreviewList { display: none; }
 html body #upcomingPreviewList { margin-top: 6px; }
+html body #upcomingPreviewList > .networth-sub:first-child { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--v-line); }
 html body #upcomingPreviewList.is-anim { overflow: hidden !important; }
 
 html body .v-q-today { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
@@ -203,3 +204,15 @@ html body .v-g-sec .v-q-ghead { font-size: 13px; margin-bottom: 10px; }
 html body .v-g-sec .v-q-row { margin-bottom: 14px; }
 html body .v-g-sec .v-q-row:last-child { margin-bottom: 0; }
 html body .v-q-bar { height: 4px; }
+
+/* ds101: การ์ดสิ่งที่ควรรู้พับ/กางได้เหมือนการ์ดงบและกำลังจะต้องจ่าย */
+html body #notificationDashboardCard { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html body #notificationDashboardCard:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; }
+html body #notificationDashboardCard .v-know-head-main { flex: 1; min-width: 0; }
+html body #notificationDashboardCard .v-know-fold-ic { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--v-muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .22s ease; transform: rotate(180deg); }
+html body #notificationDashboardCard.is-collapsed .v-know-fold-ic { transform: none; }
+html body #notificationDashboardCard .v-know-folded-sub { margin-top: 6px; font-size: 13px; color: var(--v-muted); line-height: 1.5; }
+html body #notificationDashboardCard:not(.is-collapsed) #knowSummarySub { display: none; }
+html body #notificationDashboardCard.is-collapsed #knowCardBody { display: none; }
+html body #knowCardBody { margin-top: 4px; }
+html body #knowCardBody.is-anim { overflow: hidden !important; }
