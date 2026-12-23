@@ -105,11 +105,12 @@ await pg.evaluate(()=>{navigator.mediaDevices.getUserMedia=window.__gum});
 await pg.evaluate(()=>{ saveAIChatHistory([{role:'user',text:'หนี้เท่าไหร่'},{role:'model',text:'* **ส่องตัวเลขจริง**: ตอนนี้หนี้ กยศ. อยู่ที่ **฿133,600** ต้องเก็บอีก ฿120000+\n\n## ต่อไป\n1. ดันเงินสำรองให้แตะ ฿30000'},{role:'user',text:'โอเค'},{role:'model',text:'ได้เลย'}]); renderAiChatBubbles(); });
 await pg.waitForTimeout(300);
 ok('every AI answer gets a อ่าน button (my own messages do not)', (await pg.locator('.role-model [data-action="speak"]').count())===2 && (await pg.locator('.role-user [data-action="speak"]').count())===0);
-ok('buttons under the last answer fit on one line', await pg.evaluate(()=>{const bs=[...document.querySelectorAll('.ai-chat-msg:last-child .ai-chat-actions button')];const ys=bs.map(b=>Math.round(b.getBoundingClientRect().top));return bs.length===4&&new Set(ys).size===1&&bs[3].getBoundingClientRect().right<=368}));   // คัดลอก ตอบใหม่ อ่าน ความเร็ว
+ok('buttons under the last answer fit on one line (speed hidden when idle)', await pg.evaluate(()=>{const bs=[...document.querySelectorAll('.ai-chat-msg:last-child .ai-chat-actions button')];const vis=bs.filter(b=>!b.hidden&&getComputedStyle(b).display!=='none');const sp=bs.find(b=>b.dataset.action==='speed');const ys=vis.map(b=>Math.round(b.getBoundingClientRect().top));return vis.length===3&&!!sp&&sp.hidden&&getComputedStyle(sp).display==='none'&&new Set(ys).size===1&&vis[2].getBoundingClientRect().right<=368}));   // คัดลอก ตอบใหม่ อ่าน (ความเร็วซ่อนไว้จนกว่าจะกดฟัง)
 await pg.click('.ai-chat-msg[data-idx="1"] [data-action="speak"]'); await pg.waitForTimeout(200);
 const sp=await pg.evaluate(()=>window.__v.spoken.slice());
 ok('reads the answer in Thai without markdown symbols, ฿ spoken as บาท', sp.length===3 && sp.every(s=>s.lang==='th-TH'&&!/[*#฿]/.test(s.text)) && sp[0].text==='ส่องตัวเลขจริง: ตอนนี้หนี้ กยศ. อยู่ที่ 133600 บาท ต้องเก็บอีก 120000 บาทขึ้นไป' && sp[1].text==='ต่อไป' && sp[2].text==='ดันเงินสำรองให้แตะ 30000 บาท');
 ok('button turns into หยุดอ่าน while reading (only that one)', (await pg.textContent('.ai-chat-msg[data-idx="1"] [data-action="speak"]')).trim()==='หยุดอ่าน' && (await pg.textContent('.ai-chat-msg[data-idx="3"] [data-action="speak"]')).trim()==='อ่าน');
+ok('speed pill shows only on the message being read, on one line', await pg.evaluate(()=>{const bs=[...document.querySelectorAll('.ai-chat-msg[data-idx="1"] .ai-chat-actions button')];const ys=bs.map(b=>Math.round(b.getBoundingClientRect().top));const other=document.querySelector('.ai-chat-msg[data-idx="3"] [data-action="speed"]');return bs.length===3&&bs.every(b=>!b.hidden&&getComputedStyle(b).display!=='none')&&new Set(ys).size===1&&bs[bs.length-1].getBoundingClientRect().right<=368&&!!other&&other.hidden&&getComputedStyle(other).display==='none'}));
 ok('reads faster than the phone default: starts at ×1.25 (เร็ว)', sp.every(s=>s.rate===1.25) && (await pg.textContent('.ai-chat-msg[data-idx="1"] [data-action="speed"]')).trim()==='เร็ว');
 await pg.screenshot({path:shots+'voice-speaking.png'});
 // ปุ่มสลับความเร็ว: ปกติ → เร็ว → เร็วมาก → เร็วสุด → วนกลับ; ระหว่างอ่านอยู่ = เริ่มอ่านใหม่ด้วยความเร็วใหม่
@@ -122,12 +123,12 @@ ok('next level is เร็วสุด ×2, then wraps to ปกติ ×1', (a
 await pg.click('.ai-chat-msg[data-idx="1"] [data-action="speed"]'); await pg.waitForTimeout(150);
 ok('wraps around to ปกติ ×1', (await pg.evaluate(()=>window.__v.spoken[window.__v.spoken.length-1].rate))===1 && (await pg.textContent('.ai-chat-msg[data-idx="1"] [data-action="speed"]')).trim()==='ปกติ');
 ok('speed is remembered on this device and kept out of backups', (await pg.evaluate(()=>localStorage.getItem('vaultet_ai_speak_rate_local')))==='1' && await pg.evaluate(()=>!shouldBackupLocalStorageKey('vaultet_ai_speak_rate_local')));
+await pg.click('.ai-chat-msg[data-idx="1"] [data-action="speed"]'); await pg.waitForTimeout(150);   // ตั้งเป็น เร็ว (×1.25) ระหว่างกำลังฟังก่อนหยุด
 await pg.click('.ai-chat-msg[data-idx="1"] [data-action="speak"]'); await pg.waitForTimeout(150);   // หยุดอ่าน
-await pg.click('.ai-chat-msg[data-idx="1"] [data-action="speed"]'); await pg.waitForTimeout(150);
-ok('changing speed while NOT reading only changes the setting (reads nothing)', (await pg.evaluate(()=>window.__v.spoken.length))>=0 && !(await pg.evaluate(()=>!!document.querySelector('[data-action="speak"].is-speaking'))));
+ok('stopping hides the speed pill again', await pg.evaluate(()=>{const sp=document.querySelector('.ai-chat-msg[data-idx="1"] [data-action="speed"]');return !!sp&&sp.hidden&&getComputedStyle(sp).display==='none'}));
 await pg.reload(); await pg.waitForTimeout(1200); await pg.click('.ux-bottom-item[data-page="chat"]'); await pg.waitForTimeout(500);
 await pg.evaluate(()=>{ saveAIChatHistory([{role:'user',text:'ก'},{role:'model',text:'ข้อความทดสอบหลังรีโหลดแอป'}]); renderAiChatBubbles(); }); await pg.waitForTimeout(250);
-ok('speed survives a reload (ปกติ→เร็ว after one more tap = ×1.25)', (await pg.textContent('.ai-chat-msg[data-idx="1"] [data-action="speed"]')).trim()==='เร็ว');
+ok('speed pill stays hidden after reload until listening', await pg.evaluate(()=>{const sp=document.querySelector('.ai-chat-msg[data-idx="1"] [data-action="speed"]');return !!sp&&sp.hidden&&getComputedStyle(sp).display==='none'}) && (await pg.textContent('.ai-chat-msg[data-idx="1"] [data-action="speed"]')).trim()==='เร็ว');
 await pg.evaluate(()=>{window.__v.spoken=[]}); await pg.click('.ai-chat-msg[data-idx="1"] [data-action="speak"]'); await pg.waitForTimeout(150);
 ok('after reload it reads at the saved speed', (await pg.evaluate(()=>window.__v.spoken.length>0&&window.__v.spoken.every(s=>s.rate===1.25))));
 await pg.click('.ai-chat-msg[data-idx="1"] [data-action="speak"]'); await pg.waitForTimeout(100);

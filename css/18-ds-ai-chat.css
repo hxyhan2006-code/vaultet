@@ -97,6 +97,8 @@ html body #aiAnalystOverlay .ai-chat-msg.role-model .ai-chat-actions button[data
   display: inline-flex !important; align-items: center !important; justify-content: center !important;
   transition: background .14s ease, color .14s ease, transform .12s ease;
 }
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="speed"][hidden],
+html body #aiAnalystOverlay .ai-chat-msg.role-model .ai-chat-actions button[data-action="speed"][hidden] { display: none !important; }
 html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="speed"]:active { background: var(--v-surface-2) !important; color: var(--v-fg) !important; transform: scale(.95); }
 html body .ai-chat-latency { margin-top: 4px; opacity: .78; }
 @media (prefers-reduced-motion: reduce) {
