@@ -87,7 +87,9 @@
   };
 
   let curStep = 1;
+  let cameFromStep1 = false;
   window.vaultetFormStep = () => curStep;
+  window.vaultetFormCanBackToStep1 = () => curStep === 2 && cameFromStep1;
 
   function syncAmountScale(){
     if(!amtWrap) return;
@@ -133,8 +135,10 @@
 
   window.vaultetFormGo = function(step, opts){
     const s = step === 2 ? 2 : 1;
-    curStep = s;
     const instant = !!(opts && opts.instant);
+    if(s === 2 && !instant) cameFromStep1 = true;
+    else if(s === 1) cameFromStep1 = false;
+    curStep = s;
     if(stage && instant) stage.classList.add("is-instant");
     if(pane1){ pane1.classList.toggle("is-active", s === 1); pane1.setAttribute("aria-hidden", s === 1 ? "false" : "true"); }
     if(pane2){ pane2.classList.toggle("is-active", s === 2); pane2.setAttribute("aria-hidden", s === 2 ? "false" : "true"); }
@@ -275,7 +279,7 @@
     }
   };
 
-  // ---------- บันทึกรายการใหม่แล้ว: แจ้งผลพร้อมปุ่ม "ย้อน" ----------
+  // ---------- บันทึกรายการใหม่แล้ว: สั่นเบาๆ + อัปเดตความคืบหน้าเควส (ไม่เด้งแถบย้อนแล้ว ds121) ----------
   let added = null;
   const _ce = commitEntry;
   commitEntry = function(payload){
@@ -288,20 +292,6 @@
     const en = added; added = null;
     if(!en || overlay.classList.contains("open")) return;
     if(typeof vaultetHaptic === "function") vaultetHaptic(12);
-    const prog = typeof vaultetCheckQuestProgress === "function" ? vaultetCheckQuestProgress() : null;
-    const suffix = prog && prog.levelUp
-      ? " · อัปเป็น Lv." + prog.levelUp
-      : prog && prog.newQuest
-        ? " · ผ่านเควส " + prog.newQuest
-        : (prog && prog.streak >= 2 ? " · ต่อเนื่อง " + prog.streak + " วัน" : "");
-    const what = en.type === "transfer" ? "โอนเงิน" : (en.category || "");
-    vaultetSnack("บันทึกแล้ว · " + what + " ฿" + fmt(en.amount) + suffix, {
-      action: "ย้อน",
-      onAction: async () => {
-        if(!entries.some(e => e.id === en.id)) return;
-        await deleteEntryById(en.id);
-        vaultetSnack("ย้อนแล้ว ลบรายการที่เพิ่งบันทึก", { duration: 2500 });
-      }
-    });
+    if(typeof vaultetCheckQuestProgress === "function") vaultetCheckQuestProgress();
   });
 })();

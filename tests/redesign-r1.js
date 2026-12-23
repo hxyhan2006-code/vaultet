@@ -142,7 +142,9 @@ ok('avatar opens game page', await vis('#ux-game') && await vis('#uxBackBtn'));
 await pg.click('#gameSettingsBtn'); await pg.waitForTimeout(400);
 ok('game page gear opens settings page', await vis('#ux-more') && await vis('#uxBackBtn'));
 await pg.click('#uxBackBtn'); await pg.waitForTimeout(400);
-ok('back from settings returns home', await vis('#ux-home'));
+ok('back #1 from settings returns to game page', await vis('#ux-game'));
+await pg.click('#uxBackBtn'); await pg.waitForTimeout(400);
+ok('back #2 from game returns home', await vis('#ux-home'));
 
 // ---- ไม่มีบ้านว่าง: เดือนที่ไม่มีรายการ ----
 await pg.evaluate(()=>{ const m=document.getElementById('monthSelect'); const o=[...m.options].pop(); m.value=o.value; m.dispatchEvent(new Event('change',{bubbles:true})); });

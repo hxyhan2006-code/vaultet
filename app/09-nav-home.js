@@ -115,7 +115,11 @@
   const names={home:'หน้าหลัก',analysis:'รายงาน',plan:'เงินของฉัน',chat:'ที่ปรึกษา AI',more:'ตั้งค่า',list:'รายการทั้งหมด',game:'โปรไฟล์เกม'};
   // หน้าย่อย (มีปุ่มย้อนกลับ ไม่จำเป็นแท็บล่าสุด)
   const SUB={more:1,list:1,game:1};
+  let curPage='home';
+  const subStack=[];
   window.vaultetLastTab='home';
+  window.vaultetSubDepth=()=>subStack.length;
+  window.vaultetSubRoot=()=>subStack[0]||window.vaultetLastTab||'home';
   // รูปโปรไฟล์: เก็บแยกจากข้อมูลโปรไฟล์ (ไม่ส่งให้ AI) ย่อเป็นสี่เหลี่ยมจัตุรัส 256px ก่อนเก็บ
   const PHOTO_KEY='vaultet_profile_photo_v1';
   function photoChanged(){ document.dispatchEvent(new Event('vaultet-avatar-changed')); }
@@ -146,9 +150,15 @@
     const l=a&&a.querySelector('.ux-avatar-letter'); if(l) l.textContent=letter;
   }
   document.addEventListener('vaultet-avatar-changed',syncTopbar);
-  function go(id){
+  function go(id,fromBack){
     if(!views[id]) id='home';
-    if(!SUB[id]) window.vaultetLastTab=id;
+    if(!fromBack){
+      if(SUB[id]){ if(curPage!==id && subStack[subStack.length-1]!==curPage) subStack.push(curPage); }
+      else{ subStack.length=0; window.vaultetLastTab=id; }
+    }else if(!SUB[id]){
+      subStack.length=0; window.vaultetLastTab=id;
+    }
+    curPage=id;
     Object.entries(views).forEach(([k,v])=>v.classList.toggle('active',k===id));
     document.body.classList.toggle('ux-home-active',id==='home');
     document.body.classList.toggle('ux-chat-active',id==='chat');
@@ -163,12 +173,12 @@
     document.querySelectorAll('.ux-bottom-item[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===navId));
     if(typeof flushVaultetView==='function') flushVaultetView(id);
     window.scrollTo({top:0,behavior:'smooth'});
-    history.replaceState(null,'','#'+id);
+    history.replaceState(history.state,'','#'+id);
   }
 
   window.vaultetGo=go;
   document.getElementById('uxAddBtn')?.addEventListener('click',()=>openForm(null));
-  document.getElementById('uxBackBtn')?.addEventListener('click',()=>go(window.vaultetLastTab||'home'));
+  document.getElementById('uxBackBtn')?.addEventListener('click',()=>go(subStack.pop()||window.vaultetLastTab||'home',true));
   document.getElementById('uxAvatarBtn')?.addEventListener('click',()=>go('game'));
   document.getElementById('vSeeAllBtn')?.addEventListener('click',()=>go('list'));
   document.querySelectorAll('.ux-bottom-item[data-page]').forEach(x=>x.addEventListener('click',()=>{

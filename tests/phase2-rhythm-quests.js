@@ -148,16 +148,15 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   ok('tapping a frequent chip fills amount, note, and category and jumps to step 2', filled.amt === '60' && filled.note === 'ข้าวมันไก่' && filled.cat === 'กิน' && filled.step === 2);
   await pg.click('#submitBtn');
   await pg.waitForTimeout(350);
-  const snackNow = await pg.evaluate(() => ({ snack: document.querySelector('#vSnack .v-snack-msg')?.textContent || '', hasUndo: !!document.querySelector('#vSnack .v-snack-act') }));
+  const snackShown = await pg.evaluate(() => !!document.querySelector('#vSnack.is-on'));
   await pg.evaluate(() => vaultetGo('game'));
   await pg.waitForTimeout(250);
   const afterSave = await pg.evaluate(() => ({
     noSpendToday: computeVaultetRhythm().noSpendToday,
     hasNoSpendBtn: !!document.getElementById('vNoSpendBtn'),
   }));
-  afterSave.snack = snackNow.snack; afterSave.hasUndo = snackNow.hasUndo;
   ok('saving an expense auto-clears no-spend today and hides the button', !afterSave.noSpendToday && !afterSave.hasNoSpendBtn);
-  ok('save snack keeps บันทึกแล้ว prefix, progress suffix, and ย้อน button', afterSave.snack.includes('บันทึกแล้ว · กิน ฿60') && afterSave.hasUndo);
+  ok('saving an expense shows no post-save undo snackbar', !snackShown);
 
   // Verify hidden in edit mode
   await pg.evaluate(() => openForm(entries[0]));

@@ -34,61 +34,163 @@
   });
 })();
 
-// ===== ปุ่มย้อนกลับของมือถือ (ds69) =====
-// กดย้อนกลับ 1 ครั้ง = ปิดชั้นบนสุดที่เปิดอยู่ 1 ชั้น (กล่องข้อความ → แผ่น/หน้าต่าง → แป้นตัวเลข → หน้าย่อย → กลับหน้าหลัก)
-// ถึงหน้าหลักแล้วไม่มีอะไรให้ปิด กดอีกครั้งถึงออกจากแอป
-// วิธีทำ: ใส่รายการกั้นไว้ 1 อัน (ใส่หลังแตะจอครั้งแรก เพราะ Chrome ข้ามรายการที่หน้าเว็บใส่เองโดยผู้ใช้ยังไม่ได้แตะอะไร)
-// พอกดย้อนแล้วปิดอะไรได้ ก็ใส่รายการกั้นกลับเข้าไปใหม่ ถ้าไม่มีอะไรให้ปิดก็ปล่อยให้ย้อนต่อ (ออกจากแอป)
+// ===== ปุ่ม/ปัดย้อนกลับของมือถือ (ds69 + ds121) =====
+// ปัด/กดย้อนกลับ 1 ครั้ง = ปิดชั้นบนสุดที่เปิดอยู่ 1 ชั้นเสมอ (ไม่กระโดดข้ามหน้า ไม่เด้งออกแอปก่อนถึงหน้าหลัก)
+// แก้ปัญหา Chrome Android ข้าม history entry ที่ pushState จากใน popstate โดยสร้าง/ตัด entry ตามความลึกจริงจาก gesture ของผู้ใช้
 (function(){
   const $ = s => document.querySelector(s);
   const lastOf = s => { const l = document.querySelectorAll(s); return l.length ? l[l.length - 1] : null; };
+
+  // จำลำดับการเปิด .overlay เพื่อปิดตัวที่เปิดล่าสุดก่อนเสมอ
+  let openSeq = 0;
+  try{
+    new MutationObserver(muts => {
+      for(const m of muts){
+        const t = m.target;
+        if(t && t.classList && t.classList.contains("overlay") && t.classList.contains("open")){
+          if(!t.dataset.vWasOpen){ t.dataset.vWasOpen = "1"; t.dataset.vOpenSeq = String(++openSeq); }
+        }else if(t && t.dataset && t.dataset.vWasOpen){
+          delete t.dataset.vWasOpen;
+        }
+      }
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
+  }catch(e){}
+
+  function topOverlay(){
+    const list = [...document.querySelectorAll(".overlay.open")].filter(o => o.id !== "overlay" && o.id !== "notificationOverlay");
+    if(!list.length) return null;
+    list.sort((a, b) => (Number(a.dataset.vOpenSeq || 0) - Number(b.dataset.vOpenSeq || 0)));
+    return list[list.length - 1];
+  }
+
   const steps = [
     // กล่องข้อความ/แผ่นเลือกของแอป (dialog.js) — เหมือนแตะพื้นหลัง = ยกเลิก
     () => { const d = lastOf(".v-dlg-back:not(.is-out)"); if(!d) return false; d.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); return true; },
     () => { const p = $(".v-aimenu-pop-back"); if(!p) return false; p.click(); return true; },
-    () => { const m = $("#aiMenuBack.is-open"); if(!m) return false; m.click(); return true; },
-    () => { const a = $("#advDetailOverlay:not(.is-out)"); if(!a) return false; a.click(); return true; },
-    () => { const p = $("#vaultetProfileOverlay.open"); if(!p) return false; p.classList.remove("open"); return true; },
+    () => { const s = $("#pfSellSheet.open"); if(!s) return false; s.classList.remove("open"); return true; },
     () => { const s = $("#pfOpenSheet.open"); if(!s) return false; s.classList.remove("open"); return true; },
-    () => { const p = $("#pfOverlay.open"); if(!p) return false; const b = p.querySelector("#pfClose"); if(b) b.click(); else p.classList.remove("open"); return true; },
-    // หน้าต่างแบบแผ่นจากล่างทั้งหมด
+    () => { const a = $("#advDetailOverlay:not(.is-out)"); if(!a) return false; a.click(); return true; },
+    () => { const p = $("#aiAdvisorSettingsPanel.is-open"); if(!p) return false; const c = $("#aiAdvisorCloseBtn"); if(c) c.click(); else p.classList.remove("is-open"); return true; },
+    () => { const w = $("#weeklyAuditOverlay.open"); if(!w) return false; if(typeof closeWeeklyAuditModal === "function") closeWeeklyAuditModal(); else w.classList.remove("open"); return true; },
+    () => { const p = $("#vaultetProfileOverlay.open"); if(!p) return false; p.classList.remove("open"); return true; },
+    // ฟอร์มเพิ่ม/แก้ไขรายการ: หน้าใหม่ (ไปหน้า 2 จากหน้า 1) ย้อนกลับหน้า 1 ก่อน, แก้ไขที่เปิดตรงหน้า 2 ปิดทันที
     () => {
-      const o = lastOf(".overlay.open"); if(!o) return false;
-      if(o.id === "overlay"){
-        // ฟอร์ม 2 ขั้นตอน: อยู่หน้า 2 ย้อนกลับหน้า 1, อยู่หน้า 1 ปิดฟอร์ม
-        if(typeof window.vaultetFormStep === "function" && window.vaultetFormStep() === 2){
-          window.vaultetFormGo(1);
-          return true;
-        }
-        if(typeof closeForm === "function") closeForm(); else o.classList.remove("open");
+      const o = $("#overlay.open"); if(!o) return false;
+      if(typeof window.vaultetFormCanBackToStep1 === "function" && window.vaultetFormCanBackToStep1()){
+        window.vaultetFormGo(1);
         return true;
       }
+      if(typeof closeForm === "function") closeForm(); else o.classList.remove("open");
+      return true;
+    },
+    () => { const p = $("#pfOverlay.open"); if(!p) return false; const b = p.querySelector("#pfClose"); if(b) b.click(); else p.classList.remove("open"); return true; },
+    // ศูนย์แจ้งเตือน 2 ชั้น: หน้าตั้งค่าการแจ้งเตือน → ลิสต์การแจ้งเตือน → ปิด
+    () => {
+      const n = $("#notificationOverlay.open"); if(!n) return false;
+      const p = $("#notificationSettingsPanel");
+      if(p && !p.hidden){
+        if(typeof toggleNotificationSettings === "function") toggleNotificationSettings();
+        else p.hidden = true;
+        return true;
+      }
+      if(typeof closeVaultetNotificationCenter === "function") closeVaultetNotificationCenter();
+      else n.classList.remove("open");
+      return true;
+    },
+    // แผ่นล่าง/หน้าต่างอื่นๆ ที่เปิดล่าสุด
+    () => {
+      const o = topOverlay(); if(!o) return false;
       const c = o.querySelector(".close-btn, [id^='close']");
       if(c) c.click(); else o.click();
       return true;
     },
-    // หน้าย่อย (ตั้งค่า/รายการทั้งหมด) → กลับแท็บเดิม
+    // เมนู AI (ปิดหลังจากแผ่นย่อยที่เปิดจากเมนูถูกปิดแล้ว)
+    () => { const m = $("#aiMenuBack.is-open"); if(!m) return false; m.click(); return true; },
+    // หน้าย่อย (ตั้งค่า/รายการทั้งหมด/เกม) → ย้อนตามลำดับที่เข้ามา
     () => { if(!document.body.classList.contains("ux-sub-active")) return false; $("#uxBackBtn")?.click(); return true; },
     // แท็บอื่น → หน้าหลัก
     () => { if(document.body.classList.contains("ux-home-active") || typeof vaultetGo !== "function") return false; vaultetGo("home"); return true; },
   ];
+
   function closeTop(){
     for(const s of steps){ try{ if(s()) return true; }catch(e){ console.error(e); } }
     return false;
   }
   window.vaultetBackStep = closeTop;
 
-  let armed = false;
-  const guard = () => { try{ history.pushState({ vaultetGuard: 1 }, "", location.href); }catch(e){} };
-  const arm = () => {
-    if(armed) return; armed = true; guard();
-    ["pointerdown", "touchstart", "keydown"].forEach(ev => window.removeEventListener(ev, arm, true));
-  };
-  ["pointerdown", "touchstart", "keydown"].forEach(ev => window.addEventListener(ev, arm, { capture: true, passive: true }));
+  function closableDepth(){
+    let d = 0;
+    if(document.body.classList.contains("ux-sub-active")){
+      d += (typeof window.vaultetSubDepth === "function" ? window.vaultetSubDepth() : 1);
+      if(typeof window.vaultetSubRoot === "function" && window.vaultetSubRoot() !== "home") d += 1;
+    }else if(!document.body.classList.contains("ux-home-active")){
+      d += 1;
+    }
+    d += document.querySelectorAll(".v-dlg-back:not(.is-out)").length;
+    d += document.querySelectorAll(".v-aimenu-pop-back").length;
+    if($("#pfSellSheet.open")) d += 1;
+    if($("#pfOpenSheet.open")) d += 1;
+    if($("#advDetailOverlay:not(.is-out)")) d += 1;
+    if($("#aiAdvisorSettingsPanel.is-open")) d += 1;
+    if($("#weeklyAuditOverlay.open")) d += 1;
+    if($("#vaultetProfileOverlay.open")) d += 1;
+    if($("#pfOverlay.open")) d += 1;
+    if($("#aiMenuBack.is-open") || document.body.dataset.vAimenuReturn === "1") d += 1;
+    d += document.querySelectorAll(".overlay.open").length;
+    if($("#overlay.open") && typeof window.vaultetFormCanBackToStep1 === "function" && window.vaultetFormCanBackToStep1()) d += 1;
+    const np = $("#notificationSettingsPanel");
+    if($("#notificationOverlay.open") && np && !np.hidden) d += 1;
+    return d;
+  }
+
+  try{
+    if(!history.state || typeof history.state.vg !== "number"){
+      history.replaceState({ vg: 0 }, "", location.href);
+    }
+  }catch(e){}
+  const curVg = () => (history.state && typeof history.state.vg === "number") ? history.state.vg : 0;
+  let pushedThisGesture = false, trimTimer = 0, trimming = false;
+
+  function scheduleTrim(){
+    clearTimeout(trimTimer);
+    trimTimer = setTimeout(() => {
+      if(closableDepth() === 0 && curVg() > 0){
+        trimming = true;
+        try{ history.go(-curVg()); }catch(e){ trimming = false; }
+      }
+    }, 360);
+  }
+  function syncGuard(){
+    clearTimeout(trimTimer);
+    const need = Math.min(8, closableDepth()), cur = curVg();
+    if(need > cur){
+      if(!pushedThisGesture){
+        pushedThisGesture = true;
+        try{ history.pushState({ vg: cur + 1 }, "", location.href); }catch(e){}
+      }
+    }else if(need === 0 && cur > 0){
+      scheduleTrim();
+    }
+  }
+
+  ["pointerdown", "keydown"].forEach(ev => window.addEventListener(ev, () => {
+    pushedThisGesture = false;
+    clearTimeout(trimTimer);
+  }, { capture: true, passive: true }));
+  ["click", "keydown"].forEach(ev => window.addEventListener(ev, () => {
+    queueMicrotask(syncGuard);
+    setTimeout(syncGuard, 280);
+  }, { capture: true, passive: true }));
+
   window.addEventListener("popstate", () => {
-    if(!armed) return;
-    if(closeTop()){ guard(); return; }
-    armed = false; history.back(); // ไม่มีอะไรให้ปิดแล้ว: ปล่อยให้ย้อนต่อ (ออกจากแอป)
+    clearTimeout(trimTimer);
+    if(trimming){ trimming = false; return; }
+    if(closeTop()){
+      if(closableDepth() === 0 && curVg() > 0) scheduleTrim();
+      return;
+    }
+    const rem = curVg();
+    try{ history.go(-(rem + 1)); }catch(e){}
   });
 })();
 

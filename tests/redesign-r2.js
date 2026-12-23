@@ -105,15 +105,11 @@ ok('step 2: typing a note keeps keypad absent and save ready', !(await vis('#vKe
 await pg.click('.v-chip[data-cat="กิน"]'); await pg.waitForTimeout(150);
 await pg.screenshot({path:shots+'r2-step2-details.png'});
 
-// บันทึก → แจ้งผล + ย้อน
+// บันทึก → ไม่มีแถบแจ้ง/ปุ่มย้อนเด้งหลังบันทึกแล้ว (ds121)
 await pg.click('#submitBtn'); await pg.waitForTimeout(400);
 let es=await entries();
 ok('entry saved with keypad amount, picked account and date', es.length===1 && es[0].amount===60 && es[0].accountId==='a2' && es[0].date===d15 && es[0].note==='ข้าวเที่ยง');
-ok('snack "บันทึกแล้ว" with ย้อน appears', await vis('#vSnack.is-on') && (await pg.textContent('#vSnack .v-snack-msg')).includes('บันทึกแล้ว · กิน ฿60'));
-await pg.screenshot({path:shots+'r2-snack.png'});
-await pg.click('#vSnack .v-snack-act'); await pg.waitForTimeout(300);
-ok('ย้อน removes the entry just added', (await entries()).length===0);
-await pg.waitForFunction(()=>!document.getElementById('vSnack').classList.contains('is-on'), {timeout:4000});
+ok('no post-save undo snackbar appears', !(await vis('#vSnack.is-on')));
 
 // แก้ไขรายการเดิม: เปิดตรงหน้า 2 เลย, แตะการ์ดสรุปย้อนไปแก้ยอดที่หน้า 1
 await pg.evaluate(()=>{ entries.unshift({id:'x1',type:'expense',category:'คาเฟ่',amount:45,note:'',date:new Date().toISOString().slice(0,10),accountId:'a1'}); saveEntries(); render(); });

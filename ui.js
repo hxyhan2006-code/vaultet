@@ -1,7 +1,7 @@
 // Vaultet — ui.js: พฤติกรรมเล็กๆ ของ UI ใหม่ (ซ่อนตัวเลข, ปุ่มเพิ่มเติม, พับ/กางสินทรัพย์, เลขเวอร์ชัน)
 // ไม่แตะข้อมูลหรือโลจิกการเงิน — อ่าน/เขียนเฉพาะ localStorage ที่ขึ้นต้นด้วย vaultet_ui_
 (function(){
-  const UI_VERSION = "ds120";
+  const UI_VERSION = "ds121";
   const K_HIDE = "vaultet_ui_hide_numbers_v1", K_ASSETS = "vaultet_ui_assets_open_v1";
   const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const set = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
@@ -299,11 +299,12 @@
     const isOpenEl = el => el.classList.contains("open") || el.classList.contains("is-open");
     // เปิดหน้าย่อยจากเมนูแล้วปิดออก → กลับมาที่เมนูเดิม (ไม่ใช่หลุดไปหน้าแชทเลย)
     function armReturn(){
+      document.body.dataset.vAimenuReturn = "1";
       const els = ["vaultetProfileOverlay", "settingsOverlay", "weeklyAuditOverlay", "aiAdvisorSettingsPanel"].map(id => document.getElementById(id)).filter(Boolean);
       let armed = null; const t0 = Date.now();
       const iv = setInterval(() => {
-        if(!armed){ armed = els.find(isOpenEl) || null; if(!armed && Date.now() - t0 > 1500) clearInterval(iv); return; }
-        if(!isOpenEl(armed)){ clearInterval(iv); setTimeout(() => { if(chatActive()) open(); }, 140); }
+        if(!armed){ armed = els.find(isOpenEl) || null; if(!armed && Date.now() - t0 > 1500){ clearInterval(iv); delete document.body.dataset.vAimenuReturn; } return; }
+        if(!isOpenEl(armed)){ clearInterval(iv); setTimeout(() => { delete document.body.dataset.vAimenuReturn; if(chatActive()) open(); }, 140); }
       }, 120);
     }
     const after = (fn, ret) => { close(); setTimeout(() => { fn(); if(ret) armReturn(); }, 230); };   // รอเมนูเลื่อนออกก่อนค่อยเปิดอย่างอื่น ไม่ให้กระตุก
@@ -423,10 +424,10 @@
     document.addEventListener("keydown", e => { if(e.key === "Escape" && panel.classList.contains("is-open")) close(); });
     menuBtn.addEventListener("click", open);
     newBtn.addEventListener("click", () => document.getElementById("newAiChatBtn")?.click());
-    prof.addEventListener("click", () => { fromMenu = true; after(() => window.vaultetOpenSettings && window.vaultetOpenSettings()); });
+    prof.addEventListener("click", () => { fromMenu = true; document.body.dataset.vAimenuReturn = "1"; after(() => window.vaultetOpenSettings && window.vaultetOpenSettings()); });
     // กดย้อนกลับจากหน้าตั้งค่า (ที่เปิดมาจากเมนู AI) → กลับมาที่เมนู
-    document.getElementById("uxBackBtn")?.addEventListener("click", () => { if(!fromMenu) return; fromMenu = false; setTimeout(() => { if(chatActive()) open(); }, 280); });
-    document.querySelectorAll(".ux-bottom-item, #uxAddBtn").forEach(b => b.addEventListener("click", () => { fromMenu = false; }));
+    document.getElementById("uxBackBtn")?.addEventListener("click", () => { if(!fromMenu) return; fromMenu = false; delete document.body.dataset.vAimenuReturn; setTimeout(() => { if(chatActive()) open(); }, 280); });
+    document.querySelectorAll(".ux-bottom-item, #uxAddBtn").forEach(b => b.addEventListener("click", () => { fromMenu = false; delete document.body.dataset.vAimenuReturn; }));
     // ปุ่ม ✕ + ฉากหลังของแผง "ปรับแต่ง AI"
     const adv = document.getElementById("aiAdvisorSettingsPanel");
     if(adv){
