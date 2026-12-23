@@ -61,7 +61,7 @@
 
     // บัญชี + เงินกันไว้
     const accBody = accSec.querySelector(".v-msec-body");
-    const titleEl = accSec.querySelector(".v-msec-title"); if(titleEl) titleEl.textContent = single ? "เงินพร้อมใช้" : "บัญชี";
+    const titleEl = accSec.querySelector(".v-msec-title"); if(titleEl) titleEl.textContent = single ? "เงินสดและพร้อมใช้" : "บัญชี";
     accBody.innerHTML = `<div class="v-mlist">${accounts.map(a => `<button type="button" class="v-mrow" data-acc="${escapeHtml(a.id)}"><span class="v-mrow-ic">${svg(accIcon(a.name))}</span><span class="v-mrow-main"><span class="v-mrow-t">${escapeHtml(single ? "เงินพร้อมใช้" : a.name)}</span></span><span class="v-mrow-v v-sens">${money(computeAccountBalance(a.id))}</span></button>`).join("")}
       ${reserved > 0 ? `<button type="button" class="v-mrow" id="vMoneyReservedRow"><span class="v-mrow-ic">${svg(IC.shield)}</span><span class="v-mrow-main"><span class="v-mrow-t">เงินกันไว้</span><span class="v-mrow-s">ใช้ได้จริง ${money(A.total - reserved)}</span></span><span class="v-mrow-v v-sens">${money(reserved)}</span></button>` : `<button type="button" class="v-mrow v-mrow-add" id="vMoneyReservedRow"><span class="v-mrow-ic">${svg(IC.shield)}</span><span class="v-mrow-main"><span class="v-mrow-t">เงินกันไว้</span><span class="v-mrow-s">กันเงินไว้จ่ายเรื่องที่รู้ล่วงหน้า</span></span>${svg(IC.chev, "v-mrow-chev")}</button>`}</div>`;
     accBody.querySelectorAll("[data-acc]").forEach(b => b.addEventListener("click", () => tap("manageAccountsBtn")));
@@ -76,11 +76,17 @@
     invSec.querySelector("#vMoneyPfRow").addEventListener("click", () => tap("openPortfolioBtn"));
 
     // หนี้และเงินให้ยืม
-    const nDebt = debts.filter(d => toCents(d.outstandingBalance) > 0).length;
-    const nLoan = loans.filter(l => toCents(loanOutstanding(l)) > 0).length;
+    const activeDebts = debts.filter(d => toCents(d.outstandingBalance) > 0);
+    const activeLoans = loans.filter(l => toCents(loanOutstanding(l)) > 0);
+    const debtSub = !activeDebts.length ? "ไม่มีหนี้ค้าง"
+      : activeDebts.length === 1 ? escapeHtml(activeDebts[0].name || "หนี้สิน") + (activeDebts[0].gracePeriod ? " · Grace Period" : "")
+      : escapeHtml(activeDebts[0].name || "หนี้สิน") + " และอีก " + (activeDebts.length - 1) + " รายการ";
+    const loanSub = !activeLoans.length ? "ไม่มีค้าง"
+      : activeLoans.length === 1 ? escapeHtml(activeLoans[0].person || activeLoans[0].name || "1 รายการ")
+      : escapeHtml(activeLoans[0].person || activeLoans[0].name || "1 คน") + " และอีก " + (activeLoans.length - 1) + " คน";
     owedSec.querySelector(".v-msec-body").innerHTML = `<div class="v-mtiles">
-      <button type="button" class="v-mtile" id="vMoneyDebtTile"><span class="v-mtile-k">ฉันติดคนอื่น</span><span class="v-mtile-v v-sens${debt > 0 ? " is-debt" : ""}">${money(debt)}</span><span class="v-mtile-s">${nDebt ? nDebt + " รายการ" : "ไม่มีหนี้ค้าง"}</span></button>
-      <button type="button" class="v-mtile" id="vMoneyLoanTile"><span class="v-mtile-k">คนอื่นติดฉัน</span><span class="v-mtile-v v-sens">${money(owed)}</span><span class="v-mtile-s">${nLoan ? nLoan + " คน/รายการ" : "ไม่มีค้าง"}</span></button></div>`;
+      <button type="button" class="v-mtile" id="vMoneyDebtTile"><span class="v-mtile-k">ฉันติดคนอื่น</span><span class="v-mtile-v v-sens${debt > 0 ? " is-debt" : ""}">${money(debt)}</span><span class="v-mtile-s">${debtSub}</span></button>
+      <button type="button" class="v-mtile" id="vMoneyLoanTile"><span class="v-mtile-k">คนอื่นติดฉัน</span><span class="v-mtile-v v-sens">${money(owed)}</span><span class="v-mtile-s">${loanSub}</span></button></div>`;
     owedSec.querySelector("#vMoneyDebtTile").addEventListener("click", () => tap("manageDebtsBtn"));
     owedSec.querySelector("#vMoneyLoanTile").addEventListener("click", () => tap("manageLoansBtn"));
   }

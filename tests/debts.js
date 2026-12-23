@@ -20,6 +20,7 @@ const ok=(n,c)=>console.log((c?'PASS ':'FAIL ')+n);
 const debts=()=>pg.evaluate(()=>JSON.parse(localStorage.getItem('finance_tracker_debts_v1')));
 await pg.click('#vMoneyDebtTile'); await pg.waitForTimeout(400);
 ok('two debt cards', (await pg.locator('.v-debt').count())===2);
+ok('debt action form hidden by default', !(await pg.isVisible('#debtActionForm')));
 ok('balance shown', (await pg.textContent('.v-debt >> nth=0')).includes('58,000'));
 ok('history collapsed by default', !(await pg.isVisible('.v-debt >> nth=0 >> .v-hrow')));
 await pg.click('.v-debt >> nth=0 >> summary'); await pg.waitForTimeout(200);
@@ -30,10 +31,10 @@ await pg.click('.v-debt >> nth=0 >> .v-debt-quick .v-chip-pill >> nth=0'); await
 let d=await debts(); ok('quick chip adds 3000 to กยศ. (now '+d[0].outstandingBalance+')', d[0].outstandingBalance===61000);
 // repay via the form: button points the form at the debt
 await pg.click('.v-debt >> nth=1 >> [data-act="repayment"]'); await pg.waitForTimeout(400);
-ok('repay button selects that debt in the form', (await pg.inputValue('#debtActionSelect'))==='d2' && (await pg.inputValue('#debtActionType'))==='repayment');
+ok('repay button shows form and selects that debt', await pg.isVisible('#debtActionForm') && (await pg.inputValue('#debtActionSelect'))==='d2' && (await pg.inputValue('#debtActionType'))==='repayment');
 ok('form label names the action and debt', (await pg.textContent('.debt-action-row .field-label')).includes('ผ่อนมือถือ'));
 await pg.fill('#debtActionAmount','1500'); await pg.click('#debtActionSubmitBtn'); await pg.waitForTimeout(400);
-d=await debts(); ok('repayment reduces balance (8000 -> '+d[1].outstandingBalance+')', d[1].outstandingBalance===6500);
+d=await debts(); ok('repayment reduces balance (8000 -> '+d[1].outstandingBalance+') and hides form', d[1].outstandingBalance===6500 && !(await pg.isVisible('#debtActionForm')));
 // undo
 await pg.click('.v-debt >> nth=1 >> summary'); await pg.waitForTimeout(150);
 await pg.click('.v-debt >> nth=1 >> [data-undo]'); await T.dlgOK(pg); await pg.waitForTimeout(400);
@@ -54,8 +55,10 @@ await pg.fill('#debtNewName','ยืมแม่'); await pg.fill('#debtNewAmoun
 d=await debts(); ok('new debt saved', d.some(x=>x.name==='ยืมแม่'&&x.outstandingBalance===2000));
 // delete a debt
 const before=(await debts()).length;
-await pg.click('.v-debt >> nth=1 >> summary').catch(()=>{});
-const delBtn=pg.locator('.v-debt >> nth=1 >> .delete-debt-btn'); if(!(await delBtn.isVisible())) await pg.click('.v-debt >> nth=1 >> summary');
+const delBtn=pg.locator('.v-debt >> nth=1 >> .delete-debt-btn');
+if(!(await pg.evaluate(()=>{const d=document.querySelectorAll('.v-debt')[1]?.querySelector('.v-debt-more');return !!(d&&d.open&&!d._vClosing);}))){
+  await pg.click('.v-debt >> nth=1 >> summary'); await pg.waitForTimeout(350);
+}
 await delBtn.click(); await T.dlgOK(pg); await pg.waitForTimeout(400);
 ok('delete debt', (await debts()).length===before-1);
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);

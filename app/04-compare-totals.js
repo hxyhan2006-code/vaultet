@@ -390,9 +390,9 @@ function renderAccountsSummary(){
   const total = A.total;
   const reserved = getTotalReserved();
   const vis=(id,on)=>{ const el=document.getElementById(id); const r=el&&(el.classList.contains("v-row")?el:el.parentElement); if(r) r.style.display=on?"":"none"; };
-  document.getElementById("totalMoneyNum").textContent = "฿" + fmt(A.assets);
-  // อยู่ที่นี่ (ไม่ใช่ใน render) เพื่อให้รีเฟรชพร้อมสินทรัพย์รวมทุกครั้งที่ราคาหุ้น/พอร์ตเปลี่ยน
   const rc = getTotalReceivablesOutstanding(), db = getTotalDebts();
+  document.getElementById("totalMoneyNum").textContent = "฿" + fmt(A.assets + rc);
+  // อยู่ที่นี่ (ไม่ใช่ใน render) เพื่อให้รีเฟรชพร้อมสินทรัพย์รวมทุกครั้งที่ราคาหุ้น/พอร์ตเปลี่ยน
   const netWorth = A.assets + rc - db;
   document.getElementById("netWorthNum").textContent = (netWorth<0?"-":"") + "฿" + fmt(Math.abs(netWorth));
   document.getElementById("inAccountsNum").textContent = "฿" + fmt(total);

@@ -36,7 +36,7 @@ await pg.evaluate(()=>closeForm());
 await pg.evaluate(()=>vaultetGo('plan')); await pg.waitForTimeout(150);
 await pg.click('#vAssets summary'); await pg.waitForTimeout(150);
 ok('assets detail: per-account list hidden', !(await pg.isVisible('#accountsList')));
-ok('single account: money page calls it "เงินพร้อมใช้" (no "บัญชี" / "ในบัญชี" / account name)', await pg.evaluate(()=>{const t=document.querySelector('#vMoneyAccounts .v-msec-title').textContent, row=document.querySelector('#vMoneyAccounts .v-mrow .v-mrow-t').textContent, leg=document.getElementById('vMoneyLegend').textContent, lab=document.getElementById('inAccLabel').textContent;return t==='เงินพร้อมใช้'&&row==='เงินพร้อมใช้'&&!leg.includes('ในบัญชี')&&lab==='เงินพร้อมใช้'&&!document.getElementById('vMoneyAccounts').textContent.includes('บัญชีหลัก');}));
+ok('single account: money page calls it "เงินสดและพร้อมใช้" / "เงินพร้อมใช้" (no "บัญชี" / "ในบัญชี" / account name)', await pg.evaluate(()=>{const t=document.querySelector('#vMoneyAccounts .v-msec-title').textContent, row=document.querySelector('#vMoneyAccounts .v-mrow .v-mrow-t').textContent, leg=document.getElementById('vMoneyLegend').textContent, lab=document.getElementById('inAccLabel').textContent;return t==='เงินสดและพร้อมใช้'&&row==='เงินพร้อมใช้'&&!leg.includes('ในบัญชี')&&lab==='เงินพร้อมใช้'&&!document.getElementById('vMoneyAccounts').textContent.includes('บัญชีหลัก');}));
 await pg.evaluate(()=>vaultetGo('analysis')); await pg.waitForTimeout(250);
 ok('analysis: account filters hidden', !(await pg.isVisible('#analysisAccountFilter')) && !(await pg.isVisible('#compareAccountFilter')) && !(await pg.isVisible('#vRepAccBtn')));
 // add a 2nd account -> everything comes back

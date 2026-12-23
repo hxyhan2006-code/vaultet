@@ -251,7 +251,7 @@ function renderEmergencyDashboard(){
   const card=document.getElementById("emergencyDashboardCard"); if(!card)return; const e=computeEmergencyFund();
   card.style.display="block";
   const meta=emergencyStatusMeta(e.status);
-  document.getElementById("emergencyDashboardSplit").textContent=`ออมไว้ ฿${fmt(e.emergencySaved)} + เงินสดใช้ได้ ฿${fmt(e.cashAvailable)}`;
+  document.getElementById("emergencyDashboardSplit").textContent=`แยกออมไว้ ฿${fmt(e.emergencySaved)} + เงินพร้อมใช้ ฿${fmt(e.cashAvailable)}`;
   document.getElementById("emergencyDashboardAmount").textContent="฿"+fmt(e.currentAvailableReserve);
   document.getElementById("emergencyDashboardTarget").textContent="฿"+fmt(e.recommendedEmergencyFund);
   document.getElementById("emergencyDashboardCoverage").textContent=e.monthlyEssentialExpense>0?fmt(e.reserveCoverageMonths)+" เดือน":"ยังประเมินไม่ได้";

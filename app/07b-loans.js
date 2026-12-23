@@ -123,13 +123,20 @@ function renderLoansManageList(){
   const rowHtml = l => {
     const outstanding = loanOutstanding(l);
     const paid = outstanding <= 0;
+    const grossCents = Math.max(0, toCents(l.amount) + (l.adjustments || []).reduce((s, a) => s + toCents(a.amount), 0));
+    const gross = grossCents / 100;
+    const repaid = Math.max(0, (grossCents - toCents(outstanding)) / 100);
+    const pct = grossCents > 0 ? Math.min(100, Math.round((grossCents - toCents(outstanding)) / grossCents * 100)) : 0;
     const status = paid ? "คืนครบแล้ว" : (l.dueDate && l.dueDate < todayISO() ? "เลยกำหนด" : "ค้างคืน");
     const reps = l.repayments || [];
+    const subText = paid ? `ยืม ฿${fmt(gross)}` : (repaid > 0 ? `ยืม ฿${fmt(gross)} · คืนแล้ว ฿${fmt(repaid)} · ค้าง ฿${fmt(outstanding)}` : `ยืม ฿${fmt(gross)} · ค้าง ฿${fmt(outstanding)}`);
+    const barHtml = paid ? "" : `<span class="v-bar v-bar-xs v-loan-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
     const hist = reps.length ? `<details class="v-loan-hist"><summary>ประวัติการคืน (${reps.length})</summary>${reps.map(r => `<div class="v-loan-rep"><span class="mono">฿${fmt(r.amount)} · ${escapeHtml(r.date || "")}</span><span class="v-loan-rep-acts"><button type="button" class="icon-btn edit-repayment-btn" data-loan-id="${l.id}" data-repayment-id="${r.id}" aria-label="แก้เงินคืน">${ICON_EDIT}</button><button type="button" class="icon-btn delete-repayment-btn" data-loan-id="${l.id}" data-repayment-id="${r.id}" aria-label="ลบเงินคืน">${ICON_TRASH}</button></span></div>`).join("")}</details>` : "";
     return `<div class="account-row v-loan-row${paid ? " is-paid" : ""}" style="align-items:flex-start;">
       <span class="acc-name" style="flex-direction:column; align-items:flex-start; display:flex; min-width:0; flex:1;">
         <span>${escapeHtml(l.person)} <span style="color:var(--faint)">— ${status}</span></span>
-        <span class="mono" style="font-size:12px;color:var(--faint)">${paid ? `ยืม ฿${fmt(l.amount)}` : `ยืม ฿${fmt(l.amount)} · ค้าง ฿${fmt(outstanding)}`}</span>
+        <span class="mono" style="font-size:12px;color:var(--faint)">${subText}</span>
+        ${barHtml}
         ${hist}
       </span>
       <span class="acc-actions">

@@ -25,6 +25,7 @@ ok('the fully repaid person (ลี) is not in the main list', !(await activeNam
 ok('"คืนครบแล้ว (1)" section holds ลี', (await pg.textContent('.v-loan-done > summary')).includes('(1)') && (await doneNames()).some(s=>s.startsWith('ลี')));
 ok('paid-off row has no "ค้าง ฿0" line', !(await pg.textContent('.v-loan-done .v-loan-row')).includes('ค้าง'));
 ok('paid-off row has no "รับคืน" button', (await pg.locator('.v-loan-done .repay-loan-btn').count())===0);
+ok('active partially repaid loan shows progress bar and คืนแล้ว', await pg.evaluate(()=>{const r=document.querySelector('#loansManageList > .v-loan-row');return !!r&&r.textContent.includes('คืนแล้ว')&&!!r.querySelector('.v-loan-bar i');}));
 await pg.click('.v-loan-row >> nth=0 >> .v-loan-hist summary'); await pg.waitForTimeout(200);
 const rep=await pg.evaluate(()=>{const r=document.querySelector('.v-loan-rep');const bs=[...r.querySelectorAll('button')].map(x=>x.getBoundingClientRect());const txt=r.querySelector('.mono');return {oneLineText:txt.getBoundingClientRect().height<24,h:Math.round(r.getBoundingClientRect().height),sameLine:Math.abs(bs[0].top-bs[1].top)<3,n:document.querySelectorAll('.v-loan-row')[0].querySelectorAll('.v-loan-rep').length}});
 ok('repayment history rows are one line each with the icons side by side ('+JSON.stringify(rep)+')', rep.h<=48 && rep.sameLine && rep.n===2 && rep.oneLineText);

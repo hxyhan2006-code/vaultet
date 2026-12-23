@@ -272,6 +272,7 @@ function renderDebtsManageList(){
       d.quick.push({amount:q.amt,note:q.note}); saveDebts(); done();
     }else if(btn.dataset.act){                       // เพิ่มยอด / ชำระคืน / แก้ยอด -> ชี้ฟอร์มด้านล่างมาที่หนี้นี้
       const t = btn.dataset.act;
+      const af = document.getElementById("debtActionForm"); if(af) af.hidden = false;
       document.getElementById("debtActionSelect").value = d.id;
       document.getElementById("debtActionType").value = t;
       const lb = document.querySelector(".debt-action-row .field-label");
@@ -297,6 +298,7 @@ function renderDebtsManageList(){
   });
 }
 document.getElementById("manageDebtsBtn").addEventListener("click", () => {
+  const af = document.getElementById("debtActionForm"); if(af) af.hidden = true;
   document.getElementById("debtAddForm").style.display = "none";
   renderDebtsManageList();
   document.getElementById("debtsOverlay").classList.add("open");
@@ -323,6 +325,7 @@ document.getElementById("debtActionSubmitBtn").addEventListener("click", () => {
     : addDebtHistory(debtId, actionType, amt, note);
 
   if(!ok){ showToast("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง"); return; }
+  const af = document.getElementById("debtActionForm"); if(af) af.hidden = true;
   renderDebtsManageList();
   render();
   showToast("บันทึกแล้ว");

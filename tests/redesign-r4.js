@@ -33,7 +33,7 @@ ok('composition bar has 3 parts (accounts, emergency, owed) with legend %', (awa
 ok('debt note under the number', (await tx('#vMoneyDebtNote'))==='หักหนี้แล้ว ฿58,000');
 ok('assets breakdown folded inside the card, no duplicate net-worth row or account list', await vis('#vMoneyHero #vAssets summary') && !(await vis('#netWorthNum')) && !(await vis('#accountsList')));
 await pg.click('#vAssets summary'); await pg.waitForTimeout(150);
-ok('unfolding shows where the number comes from (reserved / usable / debts)', await vis('#reservedNum') && (await tx('#availableNum'))==='฿7,240' && await vis('#totalDebtsNum'));
+ok('unfolding shows where the number comes from (reserved / usable / debts) and exact total assets ฿12,740', await vis('#reservedNum') && (await tx('#totalMoneyNum'))==='฿12,740' && (await tx('#availableNum'))==='฿7,240' && await vis('#totalDebtsNum'));
 await pg.click('#vAssets summary');
 
 // บัญชี
@@ -57,8 +57,8 @@ await closeAll(); await pg.waitForTimeout(200);
 ok('emergency and goals cards live under "เงินสำรองและเป้าหมาย"', await vis('#vMoneyKeep #emergencyDashboardCard') && await vis('#vMoneyKeep #goalsCard'));
 
 // หนี้ / ให้ยืม
-ok('debt tile: 58,000 · 1 รายการ (red)', (await tx('#vMoneyDebtTile')).includes('฿58,000') && (await tx('#vMoneyDebtTile')).includes('1 รายการ') && await pg.evaluate(()=>document.querySelector('#vMoneyDebtTile .v-mtile-v').classList.contains('is-debt')));
-ok('loan tile: 500 owed to me', (await tx('#vMoneyLoanTile')).includes('฿500'));
+ok('debt tile: 58,000 · กยศ. · Grace Period (red)', (await tx('#vMoneyDebtTile')).includes('฿58,000') && (await tx('#vMoneyDebtTile')).includes('กยศ. · Grace Period') && await pg.evaluate(()=>document.querySelector('#vMoneyDebtTile .v-mtile-v').classList.contains('is-debt')));
+ok('loan tile: 500 owed to me by เพื่อน', (await tx('#vMoneyLoanTile')).includes('฿500') && (await tx('#vMoneyLoanTile')).includes('เพื่อน'));
 await pg.click('#vMoneyDebtTile'); await pg.waitForTimeout(300);
 ok('debt tile opens the debts sheet', await pg.evaluate(()=>document.getElementById('debtsOverlay').classList.contains('open')));
 await closeAll(); await pg.waitForTimeout(150);
