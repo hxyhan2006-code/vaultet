@@ -1,53 +1,120 @@
 // Vaultet — ai/05-memory-status.js : ความจำระยะยาว, สถานะคีย์ล่าสุด, สถานะการเรียก AI ตามจริง
 // (แยกจาก ai.js เดิม — โหลดเรียงตามเลขไฟล์ ทุกไฟล์ใช้ตัวแปร/ฟังก์ชันร่วมกันแบบ global)
-// ===== Memory ระยะยาว (เหมือนระบบ Memory ของ AI ทั่วไป) — [{id,text,createdAt}] เก็บในเครื่องนี้เท่านั้น =====
+// ===== Memory ระยะยาว (Smart Memory) — [{id,text,createdAt,updatedAt?,kind,expiresAt,pinned}] เก็บในเครื่องนี้เท่านั้น =====
+function isValidMemDate(s){ return /^\d{4}-\d{2}-\d{2}$/.test(String(s || "")); }
+function normalizeMemoryKey(s){ return String(s || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+function normalizeMemoryItem(m){
+  if(!m || typeof m !== "object") return null;
+  const text = String(m.text || "").trim(); if(!text) return null;
+  const pinned = !!m.pinned, expiresAt = (!pinned && isValidMemDate(m.expiresAt)) ? String(m.expiresAt) : null;
+  const kind = pinned ? "evergreen" : (expiresAt || m.kind === "temp" ? "temp" : "evergreen");
+  const out = { id: String(m.id || makeId()), text, createdAt: m.createdAt || new Date().toISOString(), kind, expiresAt, pinned };
+  if(m.updatedAt) out.updatedAt = m.updatedAt;
+  return out;
+}
 function loadAIMemory(){
-  try{
-    const raw = localStorage.getItem(AI_MEMORY_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  }catch(e){ return []; }
+  try{ const raw = localStorage.getItem(AI_MEMORY_KEY), p = raw ? JSON.parse(raw) : []; return Array.isArray(p) ? p.map(normalizeMemoryItem).filter(Boolean) : []; }catch(e){ return []; }
 }
-function saveAIMemory(list){
-  try{ localStorage.setItem(AI_MEMORY_KEY, JSON.stringify(list)); }catch(e){}
+function saveAIMemory(list){ try{ localStorage.setItem(AI_MEMORY_KEY, JSON.stringify(list)); }catch(e){} }
+function addMemoryEntry(text, opts){
+  const t = String(text || "").trim(); if(!t) return null;
+  const o = opts && typeof opts === "object" ? opts : {}, mem = loadAIMemory(), key = normalizeMemoryKey(t);
+  const dup = mem.find(m => normalizeMemoryKey(m.text) === key); if(dup) return dup;
+  const pinned = !!o.pinned, expiresAt = (!pinned && isValidMemDate(o.expiresAt)) ? String(o.expiresAt) : null;
+  const item = { id: makeId(), text: t, createdAt: new Date().toISOString(), kind: pinned ? "evergreen" : (o.kind === "temp" || expiresAt ? "temp" : "evergreen"), expiresAt, pinned };
+  mem.push(item); saveAIMemory(mem); return item;
 }
-function addMemoryEntry(text){
-  const t = (text || "").trim();
-  if(!t) return;
-  const mem = loadAIMemory();
-  mem.push({ id: makeId(), text: t, createdAt: new Date().toISOString() });
-  saveAIMemory(mem);
+function deleteMemoryEntry(id){ saveAIMemory(loadAIMemory().filter(m => m.id !== id)); }
+function togglePinMemoryEntry(id){
+  const mem = loadAIMemory(), item = mem.find(m => m.id === id); if(!item) return null;
+  item.pinned = !item.pinned; if(item.pinned){ item.kind = "evergreen"; item.expiresAt = null; }
+  item.updatedAt = new Date().toISOString(); saveAIMemory(mem); return item;
 }
-function deleteMemoryEntry(id){
-  saveAIMemory(loadAIMemory().filter(m => m.id !== id));
+function pruneExpiredAIMemory(refDate){
+  const today = isValidMemDate(refDate) ? String(refDate) : todayISO(), mem = loadAIMemory();
+  const kept = mem.filter(m => m.pinned || !m.expiresAt || today <= m.expiresAt), removed = mem.length - kept.length;
+  // เขียนกลับเฉพาะเมื่อมีรายการถูกลบจริง เพื่อไม่ให้ watcher สั่งซิงก์ Drive โดยไม่จำเป็น
+  if(removed > 0) saveAIMemory(kept);
+  return { kept, removed };
 }
-// AI แปะ directive ท้ายคำตอบเพื่อขอเพิ่ม/ลบความจำเอง เช่น "@@MEMORY_ADD@@ ข้อความ" หรือ "@@MEMORY_DELETE@@ id"
-// ฟังก์ชันนี้ดึง directive ออกมา พร้อมคืนข้อความที่ตัด directive ออกแล้ว (สำหรับเอาไปแสดง/บันทึกในแชทจริง)
+function selectMemoryForPrompt(limit = 40){
+  const { kept } = pruneExpiredAIMemory(), ts = m => String(m.updatedAt || m.createdAt || "");
+  const pinned = kept.filter(m => m.pinned).sort((a, b) => ts(b).localeCompare(ts(a)));
+  const evergreen = kept.filter(m => !m.pinned && m.kind !== "temp").sort((a, b) => ts(b).localeCompare(ts(a)));
+  const temp = kept.filter(m => !m.pinned && m.kind === "temp").sort((a, b) => {
+    const ea = a.expiresAt || "9999-12-31", eb = b.expiresAt || "9999-12-31";
+    return ea !== eb ? ea.localeCompare(eb) : ts(b).localeCompare(ts(a));
+  });
+  return [...pinned, ...evergreen, ...temp].slice(0, limit);
+}
+function formatMemoryForPrompt(list){
+  return (Array.isArray(list) ? list : []).map(m => {
+    const o = { id: m.id, text: m.text, kind: m.kind };
+    if(m.pinned) o.pinned = true;
+    if(m.expiresAt) o.expiresAt = m.expiresAt;
+    o.date = String(m.updatedAt || m.createdAt || "").slice(0, 10);
+    return o;
+  });
+}
+function parseMemoryPayload(raw){
+  const s = String(raw || "").trim(); if(!s) return { text: "", kind: "evergreen", expiresAt: null, hasMeta: false };
+  if(s.startsWith("{")){
+    try{
+      const j = JSON.parse(s);
+      if(j && typeof j === "object" && typeof j.text === "string"){
+        const hasKind = j.kind === "temp" || j.kind === "evergreen", hasExp = isValidMemDate(j.expiresAt);
+        const expiresAt = (j.kind !== "evergreen" && hasExp) ? String(j.expiresAt) : null;
+        return { text: j.text.trim(), kind: (j.kind === "temp" || expiresAt) ? "temp" : "evergreen", expiresAt, hasMeta: hasKind || hasExp };
+      }
+    }catch(e){}
+  }
+  const bm = s.match(/^\[(evergreen|temp(?:\s*\|\s*(\d{4}-\d{2}-\d{2}))?|(\d{4}-\d{2}-\d{2}))\]\s*([\s\S]+)$/i);
+  if(bm){
+    const isEver = String(bm[1] || "").toLowerCase() === "evergreen", exp = isValidMemDate(bm[2] || bm[3]) ? String(bm[2] || bm[3]) : null;
+    return { text: String(bm[4] || "").trim(), kind: isEver ? "evergreen" : "temp", expiresAt: isEver ? null : exp, hasMeta: true };
+  }
+  return { text: s, kind: "evergreen", expiresAt: null, hasMeta: false };
+}
+// AI แปะ directive ท้ายคำตอบเพื่อเพิ่ม/อัปเดต/ลบความจำเอง เช่น "@@MEMORY_ADD@@ [temp|YYYY-MM-DD] ข้อความ", "@@MEMORY_UPDATE@@ id | [evergreen] ข้อความใหม่", "@@MEMORY_DELETE@@ id"
 function extractMemoryDirectives(text){
-  if(!text) return { cleaned: text, adds: [], dels: [] };
-  const adds = [];
-  const dels = [];
-  const addRe = /^@@MEMORY_ADD@@\s*(.+)$/gm;
-  const delRe = /^@@MEMORY_DELETE@@\s*(.+)$/gm;
-  let m;
+  if(!text) return { cleaned: text, adds: [], dels: [], updates: [] };
+  const adds = [], dels = [], updates = [];
+  let m, addRe = /^@@MEMORY_ADD@@\s*(.+)$/gm, updRe = /^@@MEMORY_UPDATE@@\s*(.+)$/gm, delRe = /^@@MEMORY_DELETE@@\s*(.+)$/gm;
   while((m = addRe.exec(text))) adds.push(m[1].trim());
+  while((m = updRe.exec(text))) updates.push(m[1].trim());
   while((m = delRe.exec(text))) dels.push(m[1].trim());
-  const cleaned = text
-    .replace(/^@@MEMORY_ADD@@.*$/gm, "")
-    .replace(/^@@MEMORY_DELETE@@.*$/gm, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  return { cleaned, adds, dels };
+  const cleaned = text.replace(/^@@MEMORY_ADD@@.*$/gm, "").replace(/^@@MEMORY_UPDATE@@.*$/gm, "").replace(/^@@MEMORY_DELETE@@.*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  return { cleaned, adds, dels, updates };
 }
-function applyMemoryDirectives(adds, dels){
-  if(!adds.length && !dels.length) return;
-  let mem = loadAIMemory();
+function applyMemoryDirectives(adds, dels, updates){
+  const uList = Array.isArray(updates) ? updates : [];
+  if(!adds.length && !dels.length && !uList.length) return;
+  let mem = loadAIMemory(); const now = new Date().toISOString(), today = todayISO();
+  uList.forEach(raw => {
+    if(!raw) return;
+    let id = "", payloadRaw = "";
+    if(String(raw).trim().startsWith("{")){
+      try{ const j = JSON.parse(raw); if(j && typeof j === "object" && j.id){ id = String(j.id).trim(); payloadRaw = JSON.stringify(j); } }catch(e){}
+    }
+    if(!id){ const sep = String(raw).indexOf("|"); if(sep < 0) return; id = String(raw).slice(0, sep).trim(); payloadRaw = String(raw).slice(sep + 1).trim(); }
+    const target = mem.find(item => item.id === id);
+    if(!target || target.pinned) return; // ข้อที่ปักหมุดห้าม AI แก้ไขเอง
+    const p = parseMemoryPayload(payloadRaw); if(!p.text) return;
+    target.text = p.text; target.updatedAt = now;
+    if(p.hasMeta){ target.kind = p.kind; target.expiresAt = p.kind === "temp" ? p.expiresAt : null; }
+  });
   dels.forEach(d => {
     if(!d) return;
-    // ลบตาม id ตรงๆ ถ้ามี หรือลบรายการที่เนื้อหาตรงกับข้อความที่ AI ส่งมา (กันกรณี AI จำ id ไม่แม่น)
-    mem = mem.filter(item => item.id !== d && item.text !== d);
+    // ลบตาม id ตรงๆ หรือเนื้อหาตรง (กันกรณี AI จำ id ไม่แม่น) แต่ห้ามลบข้อที่ปักหมุด
+    mem = mem.filter(item => item.pinned || (item.id !== d && item.text !== d));
   });
-  adds.forEach(a => { if(a) mem.push({ id: makeId(), text: a, createdAt: new Date().toISOString() }); });
+  adds.forEach(a => {
+    if(!a) return;
+    const p = parseMemoryPayload(a); if(!p.text || (p.kind === "temp" && p.expiresAt && today > p.expiresAt)) return;
+    const key = normalizeMemoryKey(p.text), dup = mem.find(item => normalizeMemoryKey(item.text) === key);
+    if(dup){ if(!dup.pinned && p.hasMeta){ dup.kind = p.kind; dup.expiresAt = p.kind === "temp" ? p.expiresAt : null; dup.updatedAt = now; } return; }
+    mem.push({ id: makeId(), text: p.text, createdAt: now, kind: p.kind, expiresAt: p.kind === "temp" ? p.expiresAt : null, pinned: false });
+  });
   saveAIMemory(mem);
 }
 // จัดการผลลัพธ์จาก AI ก่อนเอาไปแสดง/บันทึกจริง — ดึง directive ออก อัปเดต memory แล้วคืนข้อความที่สะอาดแล้ว
@@ -233,8 +300,8 @@ function isAiActionRedundant(a,history){
 }
 function processAiReplyForMemory(text,history){
   { const acts=[]; const seen=new Set(); const hist=Array.isArray(history)?history:loadAIChatHistory(); const re=/^@@ACTION@@\s*(\{.*\})\s*$/gm; let m; while((m=re.exec(text||""))){ try{ const s=sanitizeAiAction(JSON.parse(m[1])); if(s){ const sig=__aiActionSig(s); if(seen.has(sig)||isAiActionRedundant(s,hist)) continue; seen.add(sig); acts.push(s); } }catch(e){} } __pendingActions=acts.slice(0,6); text=String(text||"").replace(/^@@ACTION@@.*$/gm,""); }
-  const { cleaned, adds, dels } = extractMemoryDirectives(text);
-  applyMemoryDirectives(adds, dels);
+  const { cleaned, adds, dels, updates } = extractMemoryDirectives(text);
+  applyMemoryDirectives(adds, dels, updates);
   return cleaned;
 }
 
@@ -409,7 +476,7 @@ function buildAIChatSystemPrompt(snapshot, profile, userText){
       "- ห้ามแต่งหรือเดาตัวเลขที่ไม่มีอยู่จริง แต่สามารถบวกลบเทียบสัดส่วนจากตัวเลขจริงใน Snapshot และ queryLookup ได้เต็มที่",
       "- ย้ำกฎเหล็กเรื่อง Action: ก่อนออก @@ACTION@@ ทุกครั้งให้เทียบกับค่าปัจจุบันใน Snapshot และประวัติแชท หากค่าในระบบตรงกับที่จะเสนออยู่แล้ว หรือผู้ใช้เพิ่งกดยืนยันเรื่องนั้นไปแล้ว ห้ามออก @@ACTION@@ ซ้ำ ให้ตอบเป็นข้อความพูดคุยตามปกติ",
       "- ย้ำเรื่องงบ: ผู้ใช้มีทั้งงบรายจ่ายและงบรายออม (เป้าออมรายเดือน) ควบคู่กัน เมื่อพูดถึงงบหรือเป้าหมายต้องกล่าวถึงทั้งสองด้านเสมอ โดยอ้างตัวเลขจาก expenseBudget และ savingBudget",
-      "- ในโหมดแชทนี้ให้คุยแบบเพื่อนคู่คิดที่เป็นมืออาชีพ: ตรงประเด็น กล้าทักท้วงเมื่อแผนเสี่ยง เสนอทางออกที่ทำได้จริง และเช็ก Memory ทุกครั้งว่ามีแผน/รายรับที่เคยเล่าไว้ที่เกี่ยวข้องหรือไม่ พร้อมแปะ @@MEMORY_ADD@@ อัตโนมัติเมื่อผู้ใช้เล่าข้อมูลใหม่ที่สำคัญ (ตามกติกา Auto-Memory ด้านบน) โดยไม่ต้องรอให้ผู้ใช้สั่ง",
+      "- ในโหมดแชทนี้ให้คุยแบบเพื่อนคู่คิดที่เป็นมืออาชีพ: ตรงประเด็น กล้าทักท้วงเมื่อแผนเสี่ยง เสนอทางออกที่ทำได้จริง และเช็ก Memory ทุกครั้งว่ามีแผน/รายรับที่เคยเล่าไว้ที่เกี่ยวข้องหรือไม่ พร้อมแปะ @@MEMORY_ADD@@ / @@MEMORY_UPDATE@@ / @@MEMORY_DELETE@@ ตามกติกา Smart Memory ด้านบนเพื่อบันทึกเรื่องใหม่ ปรับปรุงข้อที่เปลี่ยน และลบข้อที่หมดเวลา/ทำเสร็จแล้ว/ซ้ำซ้อน (ยกเว้นข้อที่ pinned: true ห้ามแตะ) โดยไม่ต้องรอให้ผู้ใช้สั่ง",
       "- คำสั่งปรับแต่งจากผู้ใช้ใช้ปรับรูปแบบและน้ำเสียงได้ แต่ห้ามทำให้คำตอบไม่สมบูรณ์ ขัดกับคำถามล่าสุด หรือขัดกับข้อมูลจริง",
       loadAIAdvisorInstruction() ? "คำสั่งปรับแต่งจากผู้ใช้:\n" + loadAIAdvisorInstruction() : ""
     ].filter(Boolean).join("\n");

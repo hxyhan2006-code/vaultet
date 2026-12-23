@@ -255,38 +255,93 @@ document.getElementById("addAiGoalBtn").addEventListener("click", () => {
   refreshProactiveCard(true);
 });
 
-// ===== Memory ที่ AI จำได้ — จัดการในหน้าตั้งค่า (ดู/ลบ/เพิ่มเองได้) =====
+// ===== Memory ที่ AI จำได้ — จัดการในหน้าตั้งค่า (ดู/ปักหมุด/แก้/ลบ/จัดระเบียบด้วย AI) =====
+const ICON_PIN = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5z"/></svg>';
+function memoryExpiryLabel(iso){
+  if(!iso || !/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return "";
+  const [y, m, d] = String(iso).split("-").map(Number);
+  const ms = typeof THAI_MONTHS_SHORT !== "undefined" ? THAI_MONTHS_SHORT[m - 1] : m + "";
+  return `${d} ${ms}` + (y !== new Date().getFullYear() ? " " + String(y + 543).slice(-2) : "");
+}
 function renderAIMemoryList(){
   const el = document.getElementById("aiMemoryList");
+  const stat = document.getElementById("aiMemoryStat");
+  const tidyBtn = document.getElementById("tidyAiMemoryBtn");
+  if(typeof pruneExpiredAIMemory === "function") pruneExpiredAIMemory();
   const mem = loadAIMemory();
+  if(stat){
+    if(!mem.length) stat.textContent = "ยังไม่มีความจำ";
+    else{
+      const pinN = mem.filter(m => m.pinned).length;
+      const tmpN = mem.filter(m => !m.pinned && m.kind === "temp").length;
+      stat.textContent = `${mem.length} ข้อ` + (pinN ? ` · ปักหมุด ${pinN}` : "") + (tmpN ? ` · ชั่วคราว ${tmpN}` : "");
+    }
+  }
+  if(tidyBtn) tidyBtn.disabled = !mem.length;
   if(!mem.length){
     el.innerHTML = `<div class="empty-state">ยังไม่มีอะไรถูกจำไว้ — คุยกับ AI แล้วบอกว่า "จำไว้ด้วย" หรือเพิ่มเองด้านล่างได้เลย</div>`;
     return;
   }
-  const sorted = [...mem].sort((a,b) => (b.createdAt||"").localeCompare(a.createdAt||""));
-  el.innerHTML = sorted.map(m => `
+  const ts = m => String(m.updatedAt || m.createdAt || "");
+  const sorted = [...mem].sort((a, b) => (a.pinned !== b.pinned) ? (a.pinned ? -1 : 1) : ts(b).localeCompare(ts(a)));
+  el.innerHTML = sorted.map(m => {
+    const tagCls = m.pinned ? "v-mem-tag is-pin" : (m.kind === "temp" ? "v-mem-tag is-temp" : "v-mem-tag");
+    const tagTxt = m.pinned ? "ปักหมุดถาวร" : (m.kind === "temp" ? ("ชั่วคราว" + (m.expiresAt ? " · หมด " + memoryExpiryLabel(m.expiresAt) : "")) : "ถาวร");
+    const timeTxt = m.updatedAt ? ("อัปเดต " + chatTimeLabel(m.updatedAt)) : (m.createdAt ? chatTimeLabel(m.createdAt) : "");
+    return `
     <div class="memory-row">
-      <div>
+      <div class="v-mem-main">
         <div class="memory-row-text">${escapeHtml(m.text)}</div>
-        <div class="memory-row-meta">${m.createdAt ? chatTimeLabel(m.createdAt) : ""}</div>
+        <div class="v-mem-meta"><span class="${tagCls}">${escapeHtml(tagTxt)}</span>${timeTxt ? `<span class="v-mem-time">${escapeHtml(timeTxt)}</span>` : ""}</div>
       </div>
-      <div style="display:flex;align-items:center;gap:4px;">
-        <button class="icon-btn ai-icon-btn edit-ai-memory-btn" data-id="${m.id}" aria-label="แก้ไขความจำนี้">${ICON_EDIT}</button>
-        <button class="icon-btn ai-icon-btn delete-ai-memory-btn" data-id="${m.id}" aria-label="ลบความจำนี้"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M8 10v8M12 10v8M16 10v8M6 7l1 14h10l-1-14"/></svg></button>
+      <div class="v-mem-acts">
+        <button type="button" class="icon-btn ai-icon-btn pin-ai-memory-btn${m.pinned ? " is-pinned" : ""}" data-id="${escapeHtml(m.id)}" aria-label="${m.pinned ? "เลิกปักหมุด" : "ปักหมุดถาวร"}" aria-pressed="${m.pinned ? "true" : "false"}" title="${m.pinned ? "เลิกปักหมุด" : "ปักหมุดถาวร"}">${ICON_PIN}</button>
+        <button type="button" class="icon-btn ai-icon-btn edit-ai-memory-btn" data-id="${escapeHtml(m.id)}" aria-label="แก้ไขความจำนี้">${ICON_EDIT}</button>
+        <button type="button" class="icon-btn ai-icon-btn delete-ai-memory-btn" data-id="${escapeHtml(m.id)}" aria-label="ลบความจำนี้">${ICON_TRASH}</button>
       </div>
-    </div>
-  `).join("");
+    </div>`;
+  }).join("");
+  el.querySelectorAll(".pin-ai-memory-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const updated = typeof togglePinMemoryEntry === "function" ? togglePinMemoryEntry(btn.dataset.id) : null;
+      if(!updated){ showToast("ไม่พบความจำนี้แล้ว"); return; }
+      renderAIMemoryList();
+      showToast(updated.pinned ? "ปักหมุดถาวรแล้ว (AI จะไม่ลบข้อนี้)" : "เลิกปักหมุดแล้ว");
+    });
+  });
   el.querySelectorAll(".edit-ai-memory-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
       const list = loadAIMemory();
       const target = list.find(m => m.id === btn.dataset.id);
       if(!target){ showToast("ไม่พบความจำนี้แล้ว"); return; }
-      const mv = await vaultetForm({ title: "แก้ไขความจำของ AI", okText: "บันทึก", fields: [{ key: "text", label: "ข้อความที่ AI จำไว้", type: "textarea", rows: 5, value: target.text, required: true }] });
+      const initKind = target.pinned ? "pinned" : (target.kind === "temp" ? "temp" : "evergreen");
+      const mv = await vaultetForm({
+        title: "แก้ไขความจำของ AI",
+        okText: "บันทึก",
+        fields: [
+          { key: "text", label: "ข้อความที่ AI จำไว้", type: "textarea", rows: 4, value: target.text, required: true },
+          { key: "kind", label: "ประเภทความจำ", type: "select", value: initKind, options: [
+            { value: "evergreen", label: "ถาวร (จำตลอด)" },
+            { value: "pinned", label: "ปักหมุดถาวร (ห้าม AI ลบเอง)" },
+            { value: "temp", label: "ชั่วคราว (ตั้งวันหมดอายุ)" }
+          ] },
+          { key: "expiresAt", label: "วันหมดอายุ (ใช้เฉพาะแบบชั่วคราว)", type: "date", value: target.expiresAt || "", hint: "เว้นว่างได้ถ้าเป็นความจำถาวร" }
+        ]
+      });
       if(!mv) return;
-      const t = mv.text;
+      const t = String(mv.text || "").trim();
       if(!t){ showToast("ข้อความความจำต้องไม่ว่าง"); return; }
-      if(t === target.text) return;
+      const k = mv.kind === "pinned" || mv.kind === "temp" ? mv.kind : "evergreen";
+      const pinned = k === "pinned";
+      const kind = k === "temp" ? "temp" : "evergreen";
+      const rawExp = String(mv.expiresAt || "").trim();
+      const expiresAt = (kind === "temp" && /^\d{4}-\d{2}-\d{2}$/.test(rawExp)) ? rawExp : null;
+      if(t === target.text && pinned === !!target.pinned && kind === target.kind && expiresAt === (target.expiresAt || null)) return;
       target.text = t;
+      target.pinned = pinned;
+      target.kind = kind;
+      target.expiresAt = expiresAt;
+      target.updatedAt = new Date().toISOString();
       saveAIMemory(list);
       renderAIMemoryList();
       showToast("แก้ไขความจำแล้ว");
@@ -300,6 +355,9 @@ function renderAIMemoryList(){
     });
   });
 }
+document.getElementById("tidyAiMemoryBtn")?.addEventListener("click", (e) => {
+  if(typeof runAiMemoryTidy === "function") runAiMemoryTidy(e.currentTarget);
+});
 document.getElementById("addAiMemoryBtn").addEventListener("click", () => {
   const input = document.getElementById("aiMemoryInput");
   const text = input.value.trim();

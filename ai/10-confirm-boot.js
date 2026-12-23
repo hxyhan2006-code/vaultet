@@ -174,3 +174,4 @@ try{ initWeeklyAudit(); }catch(e){ console.error(e); }
 // Patch ที่เลเยอร์ใน app.js ลงทะเบียนไว้ เพื่อครอบฟังก์ชัน AI (openAiAnalystSheet / loadAIProfile / buildFinancialAnalystSystemPrompt)
 (window.__vaultetAiPatches||[]).forEach(function(fn){ try{ fn(); }catch(e){ console.error(e); } });
 try{pruneEmptyChats();}catch(e){}
+try{if(typeof pruneExpiredAIMemory==="function") pruneExpiredAIMemory();}catch(e){}

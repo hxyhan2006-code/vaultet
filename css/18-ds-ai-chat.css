@@ -105,3 +105,69 @@ html body .ai-chat-latency { margin-top: 4px; opacity: .78; }
   html body .ai-chat-msg.role-user .ai-chat-bubble,
   html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button { transition: none !important; }
 }
+
+/* ds115: Smart AI Memory — แถบสรุป + ปุ่มจัดระเบียบ, ป้ายถาวร/ชั่วคราว/ปักหมุด, และกล่องยืนยันจัดระเบียบ */
+html body .v-mem-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 8px; padding-bottom: 10px; border-bottom: 1px solid var(--v-line); }
+html body .v-mem-stat { font-size: 12px; color: var(--v-muted); font-variant-numeric: tabular-nums; min-width: 0; }
+html body .v-mem-tidy-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px;
+  border-radius: 999px; background: rgba(29,185,84,.14); border: 1px solid rgba(29,185,84,.32);
+  color: var(--v-accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  white-space: nowrap; transition: opacity .14s ease, transform .12s ease;
+}
+html body .v-mem-tidy-btn .v-ic { width: 15px; height: 15px; flex: none; stroke-width: 1.9; }
+html body .v-mem-tidy-btn:active { transform: scale(.96); }
+html body .v-mem-tidy-btn:disabled { opacity: .45; cursor: default; transform: none; }
+
+html body #aiMemoryList .memory-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; }
+html body .v-mem-main { flex: 1; min-width: 0; }
+html body .v-mem-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
+html body .v-mem-time { font-size: 11.5px; color: var(--v-muted); font-variant-numeric: tabular-nums; }
+html body .v-mem-tag {
+  display: inline-flex; align-items: center; min-height: 20px; padding: 0 8px; border-radius: 999px;
+  background: var(--v-surface-2); border: 1px solid var(--v-line);
+  font-size: 11px; font-weight: 500; color: var(--v-muted); line-height: 1.2; white-space: nowrap;
+}
+html body .v-mem-tag.is-pin { background: rgba(29,185,84,.14); border-color: rgba(29,185,84,.32); color: var(--v-accent); }
+html body .v-mem-tag.is-temp { background: rgba(242,201,76,.13); border-color: rgba(242,201,76,.3); color: var(--v-xfer); }
+html body .v-mem-acts { display: flex; align-items: center; gap: 5px; flex: none; }
+html body #aiMemoryList .icon-btn { width: 32px; height: 32px; border-radius: 9px !important; }
+html body #aiMemoryList .icon-btn svg { width: 15px; height: 15px; }
+html body #aiMemoryList .pin-ai-memory-btn.is-pinned {
+  background: rgba(29,185,84,.14) !important; border-color: rgba(29,185,84,.34) !important; color: var(--v-accent) !important;
+}
+
+/* กล่องยืนยันข้อเสนอจัดระเบียบความจำ */
+html body .v-tidy-dlg { max-width: 360px; width: calc(100vw - 24px); }
+html body .v-tidy-list { display: flex; flex-direction: column; gap: 8px; max-height: 54vh; overflow-y: auto; overscroll-behavior: contain; margin: 10px 0 4px; padding-right: 2px; }
+html body .v-tidy-item {
+  width: 100%; display: flex; align-items: flex-start; gap: 10px; text-align: left;
+  padding: 11px; border-radius: 14px; background: var(--v-surface); border: 1px solid var(--v-line);
+  color: var(--v-fg); font: inherit; cursor: pointer; transition: border-color .14s ease, opacity .14s ease;
+}
+html body .v-tidy-item:not(.is-on) { opacity: .55; }
+html body .v-tidy-item.is-on { border-color: color-mix(in srgb, var(--v-accent) 34%, var(--v-line)); }
+html body .v-tidy-chk {
+  flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 6px;
+  border: 1.5px solid var(--v-line); background: var(--v-surface-2);
+  display: grid; place-items: center; color: transparent;
+}
+html body .v-tidy-chk svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+html body .v-tidy-item.is-on .v-tidy-chk { background: var(--v-accent); border-color: var(--v-accent); color: var(--v-accent-ink); }
+html body .v-tidy-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+html body .v-tidy-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+html body .v-tidy-badge {
+  display: inline-flex; align-items: center; min-height: 20px; padding: 0 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap;
+}
+html body .v-tidy-badge.is-del { background: rgba(255,107,96,.14); border: 1px solid rgba(255,107,96,.3); color: var(--v-out); }
+html body .v-tidy-badge.is-upd { background: rgba(96,165,250,.14); border: 1px solid rgba(96,165,250,.32); color: #8ec5ff; }
+html body .v-tidy-badge.is-add { background: rgba(29,185,84,.14); border: 1px solid rgba(29,185,84,.32); color: var(--v-accent); }
+html body .v-tidy-old { font-size: 12.5px; color: var(--v-muted); line-height: 1.45; text-decoration: line-through; }
+html body .v-tidy-new { display: flex; align-items: flex-start; gap: 5px; font-size: 13px; color: var(--v-fg); line-height: 1.45; }
+html body .v-tidy-new .v-ic { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--v-accent); }
+html body .v-tidy-why { font-size: 11.5px; color: var(--v-muted); line-height: 1.4; }
+@media (prefers-reduced-motion: reduce) {
+  html body .v-mem-tidy-btn,
+  html body .v-tidy-item { transition: none !important; }
+}

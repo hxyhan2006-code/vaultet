@@ -56,7 +56,7 @@ function computeFinancialHealth(snapshot){
 }
 function buildFinancialBrainContext(snapshot,profile){
   const advisor=getAdvisorIntelligence(snapshot,profile||{});
-  return {financialBrain:snapshot.financialBrain,advisorIntelligence:advisor,cash:snapshot.cash,incomeContext:snapshot.incomeContext,behaviorSummary:snapshot.behaviorSummary,budgetSummary:snapshot.budgetSummary,emergencyFund:snapshot.emergencyFund,forecastToMonthEnd:snapshot.forecastToMonthEnd,forecast30d:snapshot.forecast30d,recurring:snapshot.recurringExpenses||snapshot.upcoming,debts:snapshot.debts,netWorth:snapshot.netWorth,goals:typeof goals!=='undefined'?goals:[],profile:profile||{},memory:loadAIMemory().slice(-40)};
+  return {financialBrain:snapshot.financialBrain,advisorIntelligence:advisor,cash:snapshot.cash,incomeContext:snapshot.incomeContext,behaviorSummary:snapshot.behaviorSummary,budgetSummary:snapshot.budgetSummary,emergencyFund:snapshot.emergencyFund,forecastToMonthEnd:snapshot.forecastToMonthEnd,forecast30d:snapshot.forecast30d,recurring:snapshot.recurringExpenses||snapshot.upcoming,debts:snapshot.debts,netWorth:snapshot.netWorth,goals:typeof goals!=='undefined'?goals:[],profile:profile||{},memory:selectMemoryForPrompt(40)};
 }
 
 function extractAdvisorAmount(text){
@@ -174,24 +174,31 @@ function buildFinancialAnalystSystemPrompt(snapshot, profile){
     );
   }
 
-  // ===== Memory ระยะยาว — ข้อมูลสำคัญที่ผู้ใช้เคยขอให้จำไว้ข้ามการสนทนา =====
-  const memory = (profile?.permissions?.memory === false ? [] : loadAIMemory().slice(-40)); // ผู้ใช้ควบคุมได้ว่า AI จะใช้ Memory หรือไม่
+  // ===== Memory ระยะยาว (Smart Memory) — แยกถาวร/ชั่วคราว + วันหมดอายุ + ปักหมุด =====
+  const memory = (profile?.permissions?.memory === false ? [] : formatMemoryForPrompt(selectMemoryForPrompt(40))); // ผู้ใช้ควบคุมได้ว่า AI จะใช้ Memory หรือไม่
   lines.push(
     "",
-    "ความจำระยะยาว (Memory) — ข้อมูลสำคัญที่ผู้ใช้เคยเล่าไว้ (ทั้งที่ขอให้จำและที่ระบบบันทึกอัตโนมัติ) ใช้ข้ามการสนทนา แต่ละอันมี id กำกับ:",
+    `ความจำระยะยาว (Memory) — วันนี้คือวันที่ ${todayISO()} ข้อมูลสำคัญที่ผู้ใช้เคยเล่าไว้ ใช้ข้ามการสนทนา แต่ละอันมี id, kind (evergreen=ถาวร / temp=ชั่วคราว), expiresAt (วันหมดอายุถ้ามี), pinned (true=ห้ามแก้/ลบเอง):`,
     memory.length ? JSON.stringify(memory) : "(ยังไม่มีอะไรถูกจำไว้)",
     "",
-    "กติกาการอัปเดต Memory (สำคัญ):",
-    "- Auto-Memory (บังคับ): คุณต้องตรวจจับและบันทึกข้อมูลสำคัญอัตโนมัติทุกครั้งที่ผู้ใช้เล่าในระหว่างสนทนา โดยผู้ใช้ไม่ต้องสั่งว่า \"จำไว้ด้วย\"/\"บันทึกไว้\" ข้อมูลที่ต้องจับให้ได้ ได้แก่:",
+    "กติกาการอัปเดต Memory (Smart Memory — สำคัญ):",
+    "- Auto-Memory (บังคับ): ตรวจจับและบันทึกข้อมูลสำคัญอัตโนมัติทุกครั้งโดยผู้ใช้ไม่ต้องสั่ง ได้แก่:",
     "  (ก) แผนการเงิน/ของที่ผู้ใช้วางแผนจะซื้อ (เช่น \"จะซื้อโต๊ะทำงาน\", \"จะซื้อเก้าอี้\")",
     "  (ข) รายรับ/รายได้ที่คาดว่าจะเข้า (เช่น \"เดือนนี้จะมีเงินเข้า 25k\", \"จะได้เงินพิเศษ\")",
-    "  (ค) ข้อจำกัดทางการเงิน นิสัย หรือเป้าหมายชีวิตที่ผู้ใช้เล่าให้ฟัง (รวมถึงวันเงินเดือนออกและข้อมูลอื่นที่ควรใช้ต่อในการสนทนาครั้งหน้า)",
-    "- เมื่อพบข้อมูลกลุ่มนี้ ให้เพิ่มบรรทัดต่อท้ายคำตอบเสมอ (บรรทัดใหม่ แยกจากเนื้อหา) รูปแบบ: @@MEMORY_ADD@@ ข้อความที่สรุปกระชับ (ได้ใจความ เป็นข้อความเดี่ยวๆ ไม่ต้องมีวันที่กำกับ; ถ้ามีจำนวนเงินหรือกำหนดเวลาที่ผู้ใช้บอก ให้ใส่ไว้ในข้อความด้วย) และให้ทำแม้ผู้ใช้ไม่ได้ขอ ถ้าผู้ใช้บอกตรงๆ ว่า \"จำไว้ด้วย\"/\"บันทึกไว้\" ก็ทำเช่นกัน",
-    "- ก่อนแปะ ให้เช็กรายการ Memory ด้านบน: ถ้าข้อมูลนั้นมีอยู่แล้วในความหมายเดียวกัน ห้ามแปะซ้ำ; ถ้าข้อมูลเดิมเปลี่ยนไป (เช่น เปลี่ยนแผน/ยอดใหม่) ให้ @@MEMORY_DELETE@@ id เดิมแล้ว @@MEMORY_ADD@@ ข้อมูลใหม่",
-    "- ใช้ Memory ทั้งหมดอย่างสม่ำเสมอ: นำสิ่งที่เคยจำไว้มาเชื่อมโยง ทักท้วง และอ้างอิงในคำแนะนำทุกครั้งที่เกี่ยวข้อง (เช่น ผู้ใช้เคยบอกว่าจะซื้อโต๊ะ แล้วตอนนี้ถามเรื่องเงินเหลือ ให้โยงเรื่องโต๊ะเข้ามาเอง; ถ้าแผนที่จำไว้ขัดกับสถานะการเงินปัจจุบัน ให้ทักท้วงตรงๆ)",
-    "- ถ้าผู้ใช้ขอให้ลืม/ลบความจำเรื่องใดเรื่องหนึ่ง ให้เพิ่มบรรทัด: @@MEMORY_DELETE@@ ตามด้วย id ของรายการนั้น (คัดลอก id จากรายการด้านบนให้ตรงเป๊ะ)",
+    "  (ค) ข้อจำกัดทางการเงิน นิสัย คำเรียกเฉพาะแหล่งรายได้/รายการ กติการายรับ-รายจ่ายประจำ หรือเป้าหมายระยะยาว",
+    "- รูปแบบเพิ่มความจำใหม่ (แยกบรรทัดต่อ 1 เรื่อง):",
+    "  · ความจำถาวร (นิสัย, คำเรียกเฉพาะ, กติกาประจำ, เป้าหมายระยะยาว): @@MEMORY_ADD@@ [evergreen] ข้อความสรุปกระชับ",
+    "  · ความจำชั่วคราวที่มีกรอบเวลา (แผนรายเดือน, รอเงินเข้า, เหตุการณ์กำลังจะเกิด): @@MEMORY_ADD@@ [temp|YYYY-MM-DD] ข้อความสรุปกระชับ — ใส่วันหมดอายุ YYYY-MM-DD เผื่อหลังจบเหตุการณ์เล็กน้อย (เช่น แผนเดือน ธ.ค. 2026 ให้หมดอายุ 2027-01-05)",
+    "  · ถ้าประโยคเดียวปนทั้งกฎถาวรและเรื่องเฉพาะเดือน ให้แยกเป็น 2 บรรทัด ([evergreen] กับ [temp|YYYY-MM-DD])",
+    "- รูปแบบแก้ความจำเดิม (เมื่อแนวคิด แผน หรือตัวเลขเปลี่ยนไป แก้ทับของเดิม ไม่แปะซ้ำ):",
+    "  · @@MEMORY_UPDATE@@ id | [evergreen หรือ temp|YYYY-MM-DD] ข้อความใหม่",
+    "- รูปแบบลบความจำ:",
+    "  · @@MEMORY_DELETE@@ id (คัดลอก id ให้ตรงเป๊ะ) ใช้เมื่อผู้ใช้สั่งให้ลืม หรือเมื่อตรวจพบว่าข้อนั้นเลยกำหนดเวลาไปแล้ว, เกิดขึ้น/ทำเสร็จแล้วตามข้อมูลจริงใน Snapshot (เช่น เงินที่รอเข้ามีรายการเข้าแล้ว หรือหนี้ถูกคืนครบแล้ว), หรือซ้ำซ้อนกับข้ออื่น",
+    "- กฎเหล็กเรื่องปักหมุด: รายการที่มี \"pinned\": true คือข้อที่ผู้ใช้ปักหมุดหวงไว้ ห้ามลบหรือแก้ไขเองโดยเด็ดขาด",
+    "- ก่อนแปะ @@MEMORY_ADD@@ ให้เช็ก Memory ด้านบนเสมอ: ถ้าความหมายเดียวกันมีอยู่แล้วห้ามแปะซ้ำ และทุกครั้งที่คุยให้กวาดตรวจเงียบๆ ว่ามีข้อไหนล้าสมัย/เสร็จแล้ว/ซ้ำหรือไม่ ถ้ามีให้แปะ @@MEMORY_UPDATE@@ หรือ @@MEMORY_DELETE@@ ท้ายคำตอบเงียบๆ",
+    "- ใช้ Memory ทั้งหมดอย่างสม่ำเสมอ: นำสิ่งที่เคยจำไว้มาเชื่อมโยง ทักท้วง และอ้างอิงในคำแนะนำทุกครั้งที่เกี่ยวข้อง (ถ้าแผนที่จำไว้ขัดกับสถานะการเงินปัจจุบัน ให้ทักท้วงตรงๆ)",
     "- ใส่ directive ได้หลายบรรทัดถ้ามีหลายเรื่อง แต่ห้ามจำคำถามทั่วไป คำทักทาย เรื่องชั่วคราวที่หมดความหมายภายในวัน หรือสิ่งที่ไม่เกี่ยวกับการเงิน/ชีวิตของผู้ใช้ในระยะยาว; ห้ามเดาข้อมูลที่ผู้ใช้ไม่ได้พูด",
-    "- ผู้ใช้จะไม่เห็น directive พวกนี้ (ระบบตัดออกก่อนแสดงผลให้ผู้ใช้) จึงห้ามพูดถึงมันในเนื้อหาคำตอบที่ผู้ใช้เห็น เช่น ห้ามเขียนว่า \"ผมจดไว้แล้วนะ\" ให้ตอบตามปกติแล้วแปะ directive ต่อท้ายเงียบๆ"
+    "- ผู้ใช้จะไม่เห็น directive พวกนี้ (ระบบตัดออกก่อนแสดงผลให้ผู้ใช้) จึงห้ามพูดถึงมันในเนื้อหาคำตอบที่ผู้ใช้เห็น เช่น ห้ามเขียนว่า \"ผมจดไว้แล้วนะ\" หรือ \"ผมลบความจำเก่าให้แล้ว\" ให้ตอบตามปกติแล้วแปะ directive ต่อท้ายเงียบๆ"
   );
 
   return lines.filter(l => l !== null).join("\n");
