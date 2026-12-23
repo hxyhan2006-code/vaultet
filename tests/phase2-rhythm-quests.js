@@ -138,13 +138,14 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   });
   ok('frequent-entry chips show repeated entries (ข้าวมันไก่ first, อเมริกาโน่ second)', freq1.shown && freq1.chips.length === 2 && freq1.chips[0].includes('ข้าวมันไก่') && freq1.chips[1].includes('อเมริกาโน่'));
   await pg.click('#freqRow .v-freq-chip >> nth=0');
-  await pg.waitForTimeout(150);
+  await pg.waitForTimeout(350);
   const filled = await pg.evaluate(() => ({
     amt: document.getElementById('amount').value,
     note: document.getElementById('note').value,
-    cat: selectedCategory
+    cat: selectedCategory,
+    step: vaultetFormStep()
   }));
-  ok('tapping a frequent chip fills amount, note, and category', filled.amt === '60' && filled.note === 'ข้าวมันไก่' && filled.cat === 'กิน');
+  ok('tapping a frequent chip fills amount, note, and category and jumps to step 2', filled.amt === '60' && filled.note === 'ข้าวมันไก่' && filled.cat === 'กิน' && filled.step === 2);
   await pg.click('#submitBtn');
   await pg.waitForTimeout(350);
   const snackNow = await pg.evaluate(() => ({ snack: document.querySelector('#vSnack .v-snack-msg')?.textContent || '', hasUndo: !!document.querySelector('#vSnack .v-snack-act') }));

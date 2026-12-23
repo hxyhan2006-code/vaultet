@@ -51,7 +51,7 @@ ok('repayment amount above the allowed max is rejected inside the dialog', (awai
 await T.dlgCancel(pg); await closeAll();
 
 // ===== merge categories =====
-await pg.evaluate(()=>openForm(null)); await pg.waitForTimeout(250); await pg.click('#vManageBtn'); await pg.click('#mergeCatBtn');
+await pg.evaluate(()=>openForm(null)); await pg.waitForTimeout(250); await pg.click('#vStepTab2'); await pg.waitForTimeout(300); await pg.click('#vManageBtn'); await pg.click('#mergeCatBtn');
 await pg.waitForSelector('.v-dlg'); // ds54: ช่องเลือกในกล่องข้อความเป็นปุ่มที่กางรายการในกล่องเดิม
 await pg.click('.v-dlg .v-fbtn[data-name="src"]'); await pg.click('.v-dlg .v-fpanel .v-pick-row[data-value="คาเฟ่"]'); await pg.click('.v-dlg .v-fbtn[data-name="dst"]'); await pg.click('.v-dlg .v-fpanel .v-pick-row[data-value="คาเฟ่"]'); await pg.click('.v-dlg-ok');
 ok('merge: same source and target is rejected', (await T.errShown(pg)) && (await pg.locator('.v-dlg').count())===1);
@@ -61,11 +61,12 @@ const es=await get('finance_tracker_entries_v1'); ok('merge moved the expense en
 await closeAll();
 
 // ===== template save + delete =====
-await pg.evaluate(()=>openForm(null)); await pg.waitForTimeout(250); await pg.fill('#amount','85'); await pg.click('.v-chip[data-cat="กิน"]'); await pg.click('#vManageBtn'); await pg.click('#tplSave');
+await pg.evaluate(()=>openForm(null)); await pg.waitForTimeout(250); await pg.fill('#amount','85'); await pg.click('#vStepNextBtn'); await pg.waitForTimeout(300); await pg.click('.v-chip[data-cat="กิน"]'); await pg.click('#vManageBtn'); await pg.click('#tplSave');
 await T.dlgOK(pg,{v:'ข้าวเย็น'}); await pg.waitForTimeout(250);
 let tp=await get('vaultet_templates_v1'); ok('template saved with the typed name', tp.length===1&&tp[0].name==='ข้าวเย็น'&&tp[0].amount===85);
 await pg.click('.v-chip-x[data-del="0"]'); await T.dlgOK(pg); await pg.waitForTimeout(250); tp=await get('vaultet_templates_v1'); ok('template delete (confirm) works', tp.length===0);
 // ===== quick amount add =====
+await pg.click('#vStepBackBtn'); await pg.waitForTimeout(300);
 await pg.click('#qaAdd'); await T.dlgOK(pg,{v:'40'}); await pg.waitForTimeout(250);
 const qa=await get('vaultet_quick_amounts_v1'); ok('quick amount +40 added', qa.includes(40));
 await closeAll();

@@ -310,19 +310,24 @@
 
   ensureBaseline();
 
-  // ---------- ชิป "จดบ่อย" ในหน้าเพิ่มรายการ ----------
+  // ---------- ชิป "จดบ่อย" ในหน้าเพิ่มรายการ (ขั้นที่ 1) ----------
   function ensureFreqHost(){
+    const hostWrap = document.getElementById("vFreqHost");
     let head = document.getElementById("freqHead");
     let row = document.getElementById("freqRow");
-    if(head && row) return { head, row };
-    const tplHead = document.getElementById("tplHead");
-    if(!tplHead || !tplHead.parentElement) return null;
+    if(head && row) return { hostWrap, head, row };
     head = document.createElement("div");
     head.className = "v-section-head"; head.id = "freqHead"; head.hidden = true;
     head.innerHTML = '<span class="v-label">จดบ่อย</span>';
     row = document.createElement("div");
     row.className = "v-chips"; row.id = "freqRow"; row.hidden = true;
-    tplHead.before(head, row);
+    if(hostWrap){
+      hostWrap.append(head, row);
+    }else{
+      const tplHead = document.getElementById("tplHead");
+      if(!tplHead || !tplHead.parentElement) return null;
+      tplHead.before(head, row);
+    }
     row.addEventListener("click", e => {
       const b = e.target.closest("[data-freq-i]");
       if(!b) return;
@@ -341,14 +346,16 @@
       }
       renderCatGrid();
       window.vaultetHaptic(8);
+      if(typeof window.vaultetFormGo === "function") window.vaultetFormGo(2);
     });
-    return { head, row };
+    return { hostWrap, head, row };
   }
 
   function renderFreqChips(){
     const host = ensureFreqHost();
     if(!host) return;
     if(editingId || formType === "transfer"){
+      if(host.hostWrap) host.hostWrap.hidden = true;
       host.head.hidden = true; host.row.hidden = true; host.row._items = [];
       return;
     }
@@ -382,9 +389,11 @@
 
     host.row._items = items;
     if(!items.length){
+      if(host.hostWrap) host.hostWrap.hidden = true;
       host.head.hidden = true; host.row.hidden = true; host.row.innerHTML = "";
       return;
     }
+    if(host.hostWrap) host.hostWrap.hidden = false;
     host.head.hidden = false;
     host.row.hidden = false;
     host.row.innerHTML = items.map((x, i) => `<button type="button" class="v-chip v-freq-chip" data-freq-i="${i}">${esc(x.note || x.category)} ฿${fmt(x.amount)}</button>`).join("");

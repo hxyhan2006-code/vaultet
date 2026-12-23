@@ -92,43 +92,58 @@ html body .v-search input { flex: 1; min-width: 0; height: 100%; padding: 0 !imp
 html body .v-search input::placeholder { color: var(--v-muted); }
 
 /* =====================================================================
-   ds50 รอบ 2: หน้าเพิ่ม/แก้รายการโฉมใหม่ (แป้นตัวเลขของแอป, ปุ่มเลือกบัญชี/วันที่, ไอคอนหมวด)
+   ds50 + ds118: หน้าเพิ่ม/แก้รายการ 2 ขั้นตอนแบบตู้ ATM (สไลด์นุ่ม + Style A)
    ===================================================================== */
 :root { --v-t-expense: var(--v-out); --v-t-income: var(--v-in); --v-t-saving: var(--v-save); --v-t-transfer: var(--v-xfer); }
 .v-native-hidden { display: none !important; }
+html body #overlay .v-sheet { height: min(700px, 92dvh); max-height: 92dvh; }
 
-/* แถว "พิมพ์เป็นประโยคด้วย AI" */
-html body #overlay .v-ai-entry { background: color-mix(in srgb, var(--v-accent) 9%, transparent); border: 0; border-radius: 14px; min-height: 44px; color: var(--v-muted); }
+/* หัวแผ่น: ชื่อหน้า + ย้อนกลับ + ปุ่ม AI กะทัดรัด + ปิด */
+html body #overlay .v-sheet .v-form-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 18px 6px !important; margin: 0 !important; flex: none; }
+.v-form-head-l, .v-form-head-r { display: flex; align-items: center; gap: 8px; min-width: 0; }
+html body #overlay .v-step-back { width: 36px; height: 36px; flex: none; display: grid; place-items: center; padding: 0; background: var(--v-surface-2) !important; border: 1px solid var(--v-line) !important; border-radius: 50% !important; color: var(--v-fg) !important; cursor: pointer; }
+html body #overlay .v-step-back[hidden] { display: none !important; }
+.v-step-back svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html body #overlay .v-ai-entry { width: auto; height: 32px; min-height: 32px; padding: 0 11px; margin: 0; display: inline-flex; align-items: center; gap: 5px; flex: none; white-space: nowrap; font-size: 12px; font-weight: 500; border-radius: 999px; background: rgba(29,185,84,.12) !important; border: 1px solid rgba(29,185,84,.28) !important; color: var(--v-accent) !important; cursor: pointer; }
+html body #overlay .v-ai-entry[hidden] { display: none !important; }
+html body #overlay .v-ai-entry svg { width: 13px; height: 13px; flex: none; fill: currentColor; }
+
+/* แถบบอกขั้นตอน 1 - 2 */
+.v-step-bar { display: flex; align-items: center; gap: 6px; padding: 0 18px 8px; flex: none; border-bottom: 1px solid var(--v-line); }
+html body #overlay .v-step-tab { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 6px; border-radius: 999px; background: transparent !important; border: 1px solid transparent !important; color: var(--v-muted) !important; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: background .2s, border-color .2s, color .2s; }
+html body #overlay .v-step-tab.is-on { background: var(--v-surface-2) !important; border-color: var(--v-line) !important; color: var(--v-fg) !important; font-weight: 600; }
+.v-step-num { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-family: var(--v-mono); font-size: 11px; background: rgba(255,255,255,.07); color: var(--v-muted); flex: none; }
+html body #overlay .v-step-tab.is-on .v-step-num { background: var(--v-accent); color: var(--v-accent-ink); font-weight: 700; }
+.v-step-dash { width: 14px; height: 1px; background: var(--v-line); flex: none; }
+
+/* เวทีสไลด์ 2 หน้า */
+.v-form-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.v-form-pane { position: absolute; inset: 0; display: flex; flex-direction: column; opacity: 0; visibility: hidden; pointer-events: none; }
+.v-pane-1 { transform: translateX(-28px); padding: 10px 18px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 9px; overflow-y: auto; overscroll-behavior: contain; }
+.v-pane-2 { transform: translateX(28px); }
+.v-form-pane.is-active { opacity: 1; transform: translateX(0); visibility: visible; pointer-events: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .v-form-stage:not(.is-instant) .v-form-pane { transition: transform .24s cubic-bezier(.22,.9,.3,1), opacity .2s ease, visibility 0s linear .24s; }
+  .v-form-stage:not(.is-instant) .v-form-pane.is-active { transition: transform .24s cubic-bezier(.22,.9,.3,1), opacity .2s ease, visibility 0s; }
+}
 
 /* แท็บประเภท: แถบสีเลื่อนตามประเภทที่เลือก */
-html body #overlay #typeToggle { position: relative !important; padding: 4px !important; background: var(--v-bg) !important; border: 1px solid var(--v-line) !important; border-radius: 999px !important; }
+html body #overlay #typeToggle { position: relative !important; padding: 4px !important; background: var(--v-bg) !important; border: 1px solid var(--v-line) !important; border-radius: 999px !important; flex: none; }
 html body #overlay #typeToggle .type-btn::before { background: transparent !important; }
-html body #overlay #typeToggle .type-btn { height: 40px !important; min-height: 40px !important; color: var(--v-muted) !important; transition: color .2s; z-index: 1 !important; }
+html body #overlay #typeToggle .type-btn { height: 38px !important; min-height: 38px !important; color: var(--v-muted) !important; transition: color .2s; z-index: 1 !important; }
 html body #overlay #typeToggle .type-btn[class*="active-"] { color: #0b0c0e !important; font-weight: 600; }
 .v-seg-ind { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: var(--v-t-expense); pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) { .v-seg-ind { transition: transform .25s cubic-bezier(.3,.7,.2,1), width .25s cubic-bezier(.3,.7,.2,1), background .25s; } }
 
-/* จำนวนเงิน */
-html body #overlay .v-sheet input#amount { caret-color: var(--v-accent); }
+/* หน้า 1 (ATM): ยอดเงิน + วันที่/บัญชี + จดบ่อย + ปุ่มลัด + แป้นตัวเลข */
+.v-atm-hero { flex: 1 1 auto; min-height: 88px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+html body #overlay .v-pane-1 .v-amount { padding: 2px 0; }
+html body #overlay .v-sheet input#amount { caret-color: var(--v-accent); font-size: 46px !important; }
+html body #overlay .v-sheet .v-amount.is-long input#amount { font-size: 36px !important; }
+html body #overlay .v-sheet .v-amount.is-xlong input#amount { font-size: 30px !important; }
 html body #overlay .v-sheet input#amount:read-only { cursor: default; }
 
-/* ปุ่มลัดจำนวน: กล่องเท่ากัน */
-html body #overlay #quickAmountRow { flex-wrap: nowrap; gap: 6px; }
-html body #overlay #quickAmountRow .v-chip, html body #overlay #quickAmountRow .v-chip-wrap { flex: 1 1 0; min-width: 0; }
-html body #overlay #quickAmountRow .v-chip { height: 38px; padding: 0 6px; border-radius: 12px; background: var(--v-surface-2); border: 0; font-family: var(--v-mono); font-size: 14px; text-align: center; }
-html body #overlay #quickAmountRow .v-chip-wrap { border-radius: 12px; border: 0; }
-html body #overlay #quickAmountRow .v-chip-wrap > .v-chip { width: 100%; }
-html body #overlay #quickAmountRow #quickAmountClear { flex: 0 0 auto; padding: 0 12px; font-family: inherit; color: var(--v-muted); background: none; border: 1px dashed var(--v-line); }
-
-/* หมวด: ไอคอนในชิป */
-html body #overlay #catGrid .v-chip-wrap { border-radius: 999px; }
-html body #overlay #catGrid .cat-chip-label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 8px; }
-.v-cat-ic { width: 24px; height: 24px; border-radius: 8px; flex: none; display: grid; place-items: center; background: color-mix(in srgb, var(--v-fg) 8%, transparent); color: var(--v-muted); }
-.v-cat-ic svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.v-chip-wrap.is-selected .v-cat-ic { background: rgba(0,0,0,.16); color: #0b0c0e; }
-@media (prefers-reduced-motion: no-preference) { html body #overlay #catGrid .v-chip-wrap { transition: transform .12s ease, background .2s; } html body #overlay #catGrid .v-chip-wrap:active { transform: scale(.95); } }
-
-/* ปุ่มเลือกบัญชี / วันที่ / โอนจาก-ไป */
+/* ปุ่มเลือกบัญชี / วันที่ / โอนจาก-ไป (ใช้ทั่วทั้งแอป; ย่อเป็นแถวเดียวในหน้า 1) */
 html body .v-fbtn { display: flex; flex-direction: column; justify-content: center; gap: 1px; width: 100%; min-height: 50px; padding: 6px 12px; background: var(--v-surface-2) !important; border: 1px solid var(--v-line) !important; border-radius: 14px !important; color: var(--v-fg); font: inherit; text-align: left; cursor: pointer; transition: transform .12s ease, border-color .2s; }
 html body .v-fbtn:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) { html body .v-fbtn:active { transform: scale(.97); } }
@@ -136,26 +151,75 @@ html body .v-fbtn:focus-visible { outline: 2px solid var(--v-accent); outline-of
 .v-fbtn-v { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 15px; }
 .v-fbtn-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-fbtn-chev { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--v-muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html body #overlay .v-pane-1 .v-fbtn { min-height: 40px; padding: 5px 10px; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; border-radius: 12px !important; }
+html body #overlay .v-pane-1 .v-fbtn-k { flex: none; }
+html body #overlay .v-pane-1 .v-fbtn-v { font-size: 13px; font-weight: 500; min-width: 0; gap: 3px; }
 html body #overlay #transferFieldGroup[style*="block"] { display: grid !important; grid-template-columns: minmax(0,1fr) 20px minmax(0,1fr); align-items: center; gap: 6px; }
 html body #overlay #transferFieldGroup .transfer-arrow { display: grid; place-items: center; color: var(--v-muted); }
-html body #overlay #transferFieldGroup .transfer-arrow svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html body #overlay #transferFieldGroup .transfer-arrow svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* แป้นตัวเลข (ติดล่างของแผ่น เหนือปุ่มบันทึก) */
-.v-keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
-html body .v-key { height: 44px; padding: 0; background: var(--v-surface-2) !important; border: 0 !important; border-radius: 12px !important; color: var(--v-fg); font-family: var(--v-mono); font-size: 22px; font-weight: 500; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation; transition: transform .1s ease, background .15s; }
-html body .v-key:active { background: #23272c !important; }
-@media (prefers-reduced-motion: no-preference) { html body .v-key:active { transform: scale(.95); } }
-html body .v-key:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; }
-.v-key-del svg { width: 24px; height: 24px; fill: none; stroke: var(--v-muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* ds70: แป้นเลื่อนลง/ขึ้นแบบนุ่ม (เดิม display: none = หายวาบ) */
-html body #overlay .v-sheet .v-keypad { max-height: 220px; overflow: hidden; opacity: 1; visibility: visible; }
-html body #overlay .v-sheet.v-kp-off .v-keypad { max-height: 0; margin-bottom: 0; opacity: 0; visibility: hidden; pointer-events: none; }
-@media (prefers-reduced-motion: no-preference) {
-  html body #overlay .v-sheet .v-keypad { transition: max-height .25s ease, margin-bottom .25s ease, opacity .2s ease, visibility 0s; }
-  html body #overlay .v-sheet.v-kp-off .v-keypad { transition: max-height .25s ease, margin-bottom .25s ease, opacity .2s ease, visibility 0s linear .25s; }
-}
-html body #overlay .v-sheet .v-sheet-foot { padding-top: 10px; }
+/* แถวจดบ่อย (แถวเดียวเลื่อนแนวนอน) */
+.v-freq-host { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; }
+.v-freq-host[hidden] { display: none !important; }
+.v-freq-host #freqHead { flex: none; margin: 0; }
+.v-freq-host #freqHead .v-label { font-size: 11px; white-space: nowrap; margin: 0; }
+.v-freq-host #freqRow { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; gap: 6px; scrollbar-width: none; }
+.v-freq-host #freqRow::-webkit-scrollbar { display: none; }
+html body #overlay .v-freq-chip { flex: none; height: 32px; padding: 0 11px; font-size: 12.5px; border-radius: 999px; background: var(--v-surface-2) !important; border: 1px solid rgba(29,185,84,.32) !important; color: var(--v-fg) !important; }
 
+/* ปุ่มลัดจำนวนเงิน + ปุ่มแก้ไข */
+html body #overlay #quickAmountRow { flex-wrap: nowrap; gap: 5px; align-items: center; flex: none; overflow-x: auto; scrollbar-width: none; }
+html body #overlay #quickAmountRow::-webkit-scrollbar { display: none; }
+html body #overlay #quickAmountRow .v-chip, html body #overlay #quickAmountRow .v-chip-wrap { flex: 1 1 0; min-width: 0; }
+html body #overlay .v-sheet.v-managing #quickAmountRow .v-chip-wrap, html body #overlay .v-sheet.v-managing #quickAmountRow #qaAdd { flex: 0 0 auto; }
+html body #overlay #quickAmountRow .v-chip { height: 34px; padding: 0 6px; border-radius: 10px; background: var(--v-surface-2); border: 0; font-family: var(--v-mono); font-size: 13px; text-align: center; }
+html body #overlay #quickAmountRow .v-chip-wrap { border-radius: 10px; border: 0; }
+html body #overlay #quickAmountRow .v-chip-wrap > .v-chip { width: 100%; }
+html body #overlay #quickAmountRow #quickAmountClear { flex: 0 0 auto; padding: 0 10px; font-family: inherit; color: var(--v-muted); background: none; border: 1px dashed var(--v-line); }
+html body #overlay #quickAmountRow #qaAdd { padding: 0 10px; font-family: inherit; border: 1px dashed var(--v-line); background: none; color: var(--v-muted); }
+html body #overlay .v-qa-edit { width: 34px; height: 34px; flex: none; display: grid; place-items: center; padding: 0; border-radius: 10px !important; background: var(--v-surface-2) !important; border: 1px solid var(--v-line) !important; color: var(--v-muted) !important; cursor: pointer; }
+html body #overlay .v-qa-edit.is-on { border-color: rgba(29,185,84,.45) !important; background: rgba(29,185,84,.14) !important; color: var(--v-accent) !important; }
+.v-qa-edit svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+/* แป้นตัวเลขแบบตู้ ATM (นูนมีขอบชัด) */
+.v-keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 0; flex: none; }
+html body #overlay .v-key { height: 48px; padding: 0; background: #1a1e24 !important; border: 1px solid rgba(255,255,255,.09) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.05); border-radius: 13px !important; color: var(--v-fg); font-family: var(--v-mono); font-size: 22px; font-weight: 500; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation; transition: transform .1s ease, background .15s, border-color .15s; }
+html body #overlay .v-key:active { background: #272d35 !important; border-color: rgba(255,255,255,.16) !important; }
+@media (prefers-reduced-motion: no-preference) { html body #overlay .v-key:active { transform: scale(.95); } }
+html body #overlay .v-key:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; }
+@media (max-height: 730px) { html body #overlay .v-key { height: 43px; font-size: 20px; } }
+.v-key-del svg { width: 23px; height: 23px; fill: none; stroke: var(--v-muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ปุ่มถัดไป (หน้า 1) */
+html body #overlay .v-step-next { flex: none; width: 100%; height: 50px; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; border: 0 !important; border-radius: 14px !important; background: var(--v-t-expense); color: #0b0c0e !important; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; transition: transform .12s ease, background .2s; }
+html body #overlay .v-step-next:disabled { background: var(--v-surface-2) !important; color: #6b7078 !important; cursor: not-allowed; }
+html body #overlay .v-step-next:disabled .v-step-next-ic { display: none; }
+.v-step-next-ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* หน้า 2: สรุปยอด (แตะย้อนไปแก้) + หมวดแบบ Style A + โน้ต + ปุ่มบันทึก */
+.v-pane-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+.v-pane-body > * { flex: none; }
+html body #overlay .v-form-sum { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--v-surface-2) !important; border: 1px solid var(--v-line) !important; border-radius: 14px !important; color: var(--v-fg) !important; font: inherit; text-align: left; cursor: pointer; }
+.v-form-sum-l { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.v-form-sum-badge { flex: none; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid transparent; }
+.v-form-sum-badge.v-tone-out, .v-cat-ic.v-tone-out { background: rgba(255,107,96,.14); border-color: rgba(255,107,96,.28); color: var(--v-out); }
+.v-form-sum-badge.v-tone-in, .v-cat-ic.v-tone-in { background: rgba(61,220,132,.14); border-color: rgba(61,220,132,.28); color: var(--v-in); }
+.v-form-sum-badge.v-tone-save, .v-cat-ic.v-tone-save { background: rgba(138,180,255,.14); border-color: rgba(138,180,255,.28); color: var(--v-save); }
+.v-form-sum-badge.v-tone-xfer { background: rgba(242,201,76,.14); border-color: rgba(242,201,76,.28); color: var(--v-xfer); }
+.v-form-sum-amt { font-family: var(--v-mono); font-size: 20px; font-weight: 600; color: var(--v-fg); white-space: nowrap; }
+.v-form-sum-r { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--v-muted); font-size: 12.5px; }
+.v-form-sum-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 145px; }
+.v-form-sum-ic { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+
+/* หมวด: ไอคอน Style A ในชิป */
+html body #overlay #catGrid .v-chip-wrap { border-radius: 999px; }
+html body #overlay #catGrid .cat-chip-label { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px 0 7px; }
+.v-cat-ic { width: 26px; height: 26px; border-radius: 8px; flex: none; display: grid; place-items: center; border: 1px solid transparent; background: color-mix(in srgb, var(--v-fg) 8%, transparent); color: var(--v-muted); }
+.v-cat-ic svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.v-chip-wrap.is-selected .v-cat-ic { background: rgba(0,0,0,.16) !important; border-color: transparent !important; color: #0b0c0e !important; }
+@media (prefers-reduced-motion: no-preference) { html body #overlay #catGrid .v-chip-wrap { transition: transform .12s ease, background .2s; } html body #overlay #catGrid .v-chip-wrap:active { transform: scale(.95); } }
+
+html body #overlay .v-sheet .v-sheet-foot { padding: 10px 18px calc(12px + env(safe-area-inset-bottom, 0px)); }
 /* ปุ่มบันทึก: ยังกดไม่ได้ = เทาเรียบ (ไม่ใช่สีจางๆ) */
 html body #overlay .v-sheet #submitBtn:disabled { opacity: 1; background: var(--v-surface-2) !important; color: #6b7078 !important; }
 

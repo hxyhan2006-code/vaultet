@@ -25,24 +25,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds117">
-<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds117">
-<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds117">
-<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds117">
-<link rel="stylesheet" href="css/05-old-themes.css?v=ds117">
-<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds117">
-<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds117">
-<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds117">
-<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds117">
-<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds117">
-<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds117">
-<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds117">
-<link rel="stylesheet" href="css/13-ds-base.css?v=ds117">
-<link rel="stylesheet" href="css/14-ds-pages.css?v=ds117">
-<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds117">
-<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds117">
-<link rel="stylesheet" href="css/17-ds-features.css?v=ds117">
-<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds117">
+<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds118">
+<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds118">
+<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds118">
+<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds118">
+<link rel="stylesheet" href="css/05-old-themes.css?v=ds118">
+<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds118">
+<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds118">
+<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds118">
+<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds118">
+<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds118">
+<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds118">
+<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds118">
+<link rel="stylesheet" href="css/13-ds-base.css?v=ds118">
+<link rel="stylesheet" href="css/14-ds-pages.css?v=ds118">
+<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds118">
+<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds118">
+<link rel="stylesheet" href="css/17-ds-features.css?v=ds118">
+<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds118">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 </head>
@@ -258,69 +258,105 @@
 <div class="overlay" id="overlay">
   <div class="sheet-modal v-sheet" onclick="event.stopPropagation()">
     <div class="v-sheet-grip" aria-hidden="true"></div>
-    <div class="modal-header">
-      <span class="modal-title" id="modalTitle">เพิ่มรายการ</span>
-      <button class="close-btn" id="closeBtn" type="button" aria-label="ปิด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </div>
-    <div class="v-sheet-body">
-      <button type="button" class="v-ai-entry" id="vAiEntryBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3Q12.5 11.5 21 12Q12.5 12.5 12 21Q11.5 12.5 3 12Q11.5 11.5 12 3Z"/></svg>พิมพ์เป็นประโยคด้วย AI เช่น "ข้าว 60 กาแฟ 45"</button>
-      <div class="type-toggle" id="typeToggle">
-        <button class="type-btn" data-type="expense" type="button"><span class="type-btn-label">รายจ่าย</span></button>
-        <button class="type-btn" data-type="income" type="button"><span class="type-btn-label">รายรับ</span></button>
-        <button class="type-btn" data-type="saving" type="button"><span class="type-btn-label">ออม/ลงทุน</span></button>
-        <button class="type-btn" data-type="transfer" type="button"><span class="type-btn-label">โอนเงิน</span></button>
+    <div class="modal-header v-form-head">
+      <div class="v-form-head-l">
+        <button type="button" class="v-step-back" id="vStepBackBtn" aria-label="ย้อนกลับไปใส่จำนวนเงิน" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <span class="modal-title" id="modalTitle">เพิ่มรายการ</span>
       </div>
-
-      <div class="v-amount">
-        <span class="v-amount-cur">฿</span>
-        <input id="amount" type="number" inputmode="decimal" step="any" min="0" placeholder="0" autocomplete="off" aria-label="จำนวนเงิน (บาท)" />
-      </div>
-      <div class="v-chips v-chips-center" id="quickAmountRow">
-        <span id="qaChips" style="display:contents"></span>
-        <button type="button" class="v-chip v-chip-ghost" id="quickAmountClear">ล้าง</button>
-      </div>
-
-      <div class="v-section-head" id="tplHead"><span class="v-label">เทมเพลต</span></div>
-      <div id="tplRow" class="v-chips"></div>
-
-      <div id="categoryFieldGroup">
-        <div class="v-section-head">
-          <span class="v-label">หมวด</span>
-          <button type="button" class="v-link" id="vManageBtn" aria-pressed="false">จัดการ</button>
-        </div>
-        <div class="v-chips" id="catGrid"></div>
-      </div>
-
-      <div id="transferFieldGroup" style="display:none">
-        <span class="v-label">จากบัญชี</span>
-        <select class="field-select v-field" id="fromAccount"></select>
-        <div class="transfer-arrow">↓</div>
-        <span class="v-label">ไปบัญชี</span>
-        <select class="field-select v-field" id="toAccount"></select>
-      </div>
-
-      <div class="v-two">
-        <div id="entryAccountWrap">
-          <label class="v-label" for="entryAccount">บัญชี</label>
-          <select class="field-select v-field" id="entryAccount"></select>
-        </div>
-        <div>
-          <label class="v-label" for="date">วันที่</label>
-          <input class="v-field" id="date" type="date" autocomplete="off" />
-        </div>
-      </div>
-      <div id="goalPickWrap" style="display:none">
-        <span class="v-label">เก็บเข้าเป้าหมายไหน</span>
-        <div class="v-chips" id="goalPickRow"></div>
-      </div>
-      <div>
-        <label class="v-label" for="note">โน้ต (ไม่บังคับ)</label>
-        <input class="v-field" id="note" type="text" placeholder="เช่น ค่าข้าวเที่ยง" autocomplete="off" />
+      <div class="v-form-head-r">
+        <button type="button" class="v-ai-entry" id="vAiEntryBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3Q12.5 11.5 21 12Q12.5 12.5 12 21Q11.5 12.5 3 12Q11.5 11.5 12 3Z"/></svg>พิมพ์ด้วย AI</button>
+        <button class="close-btn" id="closeBtn" type="button" aria-label="ปิด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
     </div>
-    <div class="v-sheet-foot">
-      <button id="submitBtn" type="button">บันทึก</button>
-      <button type="button" class="v-del-link" id="vDeleteEntryBtn" hidden>ลบรายการนี้</button>
+    <div class="v-step-bar" id="vStepBar" role="tablist" aria-label="ขั้นตอนการบันทึกรายการ">
+      <button type="button" class="v-step-tab is-on" id="vStepTab1" data-step="1" role="tab" aria-selected="true"><span class="v-step-num">1</span><span>จำนวนเงิน</span></button>
+      <span class="v-step-dash" aria-hidden="true"></span>
+      <button type="button" class="v-step-tab" id="vStepTab2" data-step="2" role="tab" aria-selected="false"><span class="v-step-num">2</span><span id="vStepTab2Text">หมวดและโน้ต</span></button>
+    </div>
+    <div class="v-form-stage" id="vFormStage">
+      <div class="v-form-pane v-pane-1 is-active" data-pane="1" aria-hidden="false">
+        <div class="type-toggle" id="typeToggle">
+          <button class="type-btn" data-type="expense" type="button"><span class="type-btn-label">รายจ่าย</span></button>
+          <button class="type-btn" data-type="income" type="button"><span class="type-btn-label">รายรับ</span></button>
+          <button class="type-btn" data-type="saving" type="button"><span class="type-btn-label">ออม/ลงทุน</span></button>
+          <button class="type-btn" data-type="transfer" type="button"><span class="type-btn-label">โอนเงิน</span></button>
+        </div>
+
+        <div class="v-atm-hero">
+          <div class="v-amount">
+            <span class="v-amount-cur">฿</span>
+            <input id="amount" type="number" inputmode="decimal" step="any" min="0" placeholder="0" autocomplete="off" aria-label="จำนวนเงิน (บาท)" />
+          </div>
+          <div id="transferFieldGroup" style="display:none">
+            <span class="v-label">จากบัญชี</span>
+            <select class="field-select v-field" id="fromAccount"></select>
+            <div class="transfer-arrow">↓</div>
+            <span class="v-label">ไปบัญชี</span>
+            <select class="field-select v-field" id="toAccount"></select>
+          </div>
+          <div class="v-two">
+            <div id="entryAccountWrap">
+              <label class="v-label" for="entryAccount">บัญชี</label>
+              <select class="field-select v-field" id="entryAccount"></select>
+            </div>
+            <div>
+              <label class="v-label" for="date">วันที่</label>
+              <input class="v-field" id="date" type="date" autocomplete="off" />
+            </div>
+          </div>
+        </div>
+
+        <div class="v-freq-host" id="vFreqHost" hidden></div>
+
+        <div class="v-chips v-chips-center" id="quickAmountRow">
+          <span id="qaChips" style="display:contents"></span>
+          <button type="button" class="v-chip v-chip-ghost" id="quickAmountClear">ล้าง</button>
+          <button type="button" class="v-qa-edit" id="vQaManageBtn" aria-label="แก้ไขปุ่มลัดจำนวนเงิน" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        </div>
+
+        <div class="v-keypad" id="vKeypad" role="group" aria-label="แป้นตัวเลข"></div>
+
+        <button type="button" class="v-step-next" id="vStepNextBtn" disabled><span class="v-step-next-t">ใส่จำนวนเงิน</span><svg class="v-step-next-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+
+      <div class="v-form-pane v-pane-2" data-pane="2" aria-hidden="true">
+        <div class="v-pane-body">
+          <button type="button" class="v-form-sum" id="vFormSummary" aria-label="แก้ไขจำนวนเงิน วันที่ หรือบัญชี">
+            <span class="v-form-sum-l">
+              <span class="v-form-sum-badge v-tone-out" id="vSumBadge">รายจ่าย</span>
+              <span class="v-form-sum-amt" id="vSumAmt">฿0</span>
+            </span>
+            <span class="v-form-sum-r">
+              <span class="v-form-sum-meta" id="vSumMeta">วันนี้</span>
+              <svg class="v-form-sum-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </span>
+          </button>
+
+          <div class="v-section-head" id="tplHead"><span class="v-label">เทมเพลต</span></div>
+          <div id="tplRow" class="v-chips"></div>
+
+          <div id="categoryFieldGroup">
+            <div class="v-section-head">
+              <span class="v-label">หมวด</span>
+              <button type="button" class="v-link" id="vManageBtn" aria-pressed="false">จัดการ</button>
+            </div>
+            <div class="v-chips" id="catGrid"></div>
+          </div>
+
+          <div id="goalPickWrap" style="display:none">
+            <span class="v-label">เก็บเข้าเป้าหมายไหน</span>
+            <div class="v-chips" id="goalPickRow"></div>
+          </div>
+          <div>
+            <label class="v-label" for="note">โน้ต (ไม่บังคับ)</label>
+            <input class="v-field" id="note" type="text" placeholder="เช่น ค่าข้าวเที่ยง" autocomplete="off" />
+          </div>
+        </div>
+        <div class="v-sheet-foot">
+          <button id="submitBtn" type="button">บันทึก</button>
+          <button type="button" class="v-del-link" id="vDeleteEntryBtn" hidden>ลบรายการนี้</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -793,44 +829,44 @@
 
 <!-- Final patch: restore AI top actions + guarantee first-message arrow -->
 
-<script src="dialog.js?v=ds117"></script>
-<script src="app/01-base.js?v=ds117"></script>
-<script src="app/02-state.js?v=ds117"></script>
-<script src="app/03-calc.js?v=ds117"></script>
-<script src="app/04-compare-totals.js?v=ds117"></script>
-<script src="app/05-render-form.js?v=ds117"></script>
-<script src="app/06-backup-ui.js?v=ds117"></script>
-<script src="app/07-boot-money.js?v=ds117"></script>
-<script src="app/07b-loans.js?v=ds117"></script>
-<script src="app/08-plans-ui.js?v=ds117"></script>
-<script src="app/09-nav-home.js?v=ds117"></script>
-<script src="app/09b-profile.js?v=ds117"></script>
-<script src="app/10-ai-ui-lock.js?v=ds117"></script>
-<script src="app/11-tools.js?v=ds117"></script>
-<script src="app/12-portfolio.js?v=ds117"></script>
-<script src="app/13-form-v2.js?v=ds117"></script>
-<script src="app/14-report.js?v=ds117"></script>
-<script src="app/14b-report-sheet.js?v=ds117"></script>
-<script src="app/15-money.js?v=ds117"></script>
-<script src="app/16-polish.js?v=ds117"></script>
-<script src="app/17-rhythm.js?v=ds117"></script>
-<script src="app/17b-game.js?v=ds117"></script>
-<script src="openrouter.js?v=ds117"></script>
-<script src="ai/01-settings.js?v=ds117"></script>
-<script src="ai/02-gemini.js?v=ds117"></script>
-<script src="ai/03-snapshot.js?v=ds117"></script>
-<script src="ai/04-brain-chat.js?v=ds117"></script>
-<script src="ai/04b-lookup.js?v=ds117"></script>
-<script src="ai/05-memory-status.js?v=ds117"></script>
-<script src="ai/05b-memory-tidy.js?v=ds117"></script>
-<script src="ai/06-stream-proactive.js?v=ds117"></script>
-<script src="ai/07-weekly.js?v=ds117"></script>
-<script src="ai/07b-weekly-ui.js?v=ds117"></script>
-<script src="ai/08-notify-chat.js?v=ds117"></script>
-<script src="ai/09-chat-ui.js?v=ds117"></script>
-<script src="ai/10-confirm-boot.js?v=ds117"></script>
-<script src="ai/11-chat-look.js?v=ds117"></script>
-<script src="ai/12-voice.js?v=ds117"></script>
-<script src="ui.js?v=ds117"></script>
+<script src="dialog.js?v=ds118"></script>
+<script src="app/01-base.js?v=ds118"></script>
+<script src="app/02-state.js?v=ds118"></script>
+<script src="app/03-calc.js?v=ds118"></script>
+<script src="app/04-compare-totals.js?v=ds118"></script>
+<script src="app/05-render-form.js?v=ds118"></script>
+<script src="app/06-backup-ui.js?v=ds118"></script>
+<script src="app/07-boot-money.js?v=ds118"></script>
+<script src="app/07b-loans.js?v=ds118"></script>
+<script src="app/08-plans-ui.js?v=ds118"></script>
+<script src="app/09-nav-home.js?v=ds118"></script>
+<script src="app/09b-profile.js?v=ds118"></script>
+<script src="app/10-ai-ui-lock.js?v=ds118"></script>
+<script src="app/11-tools.js?v=ds118"></script>
+<script src="app/12-portfolio.js?v=ds118"></script>
+<script src="app/13-form-v2.js?v=ds118"></script>
+<script src="app/14-report.js?v=ds118"></script>
+<script src="app/14b-report-sheet.js?v=ds118"></script>
+<script src="app/15-money.js?v=ds118"></script>
+<script src="app/16-polish.js?v=ds118"></script>
+<script src="app/17-rhythm.js?v=ds118"></script>
+<script src="app/17b-game.js?v=ds118"></script>
+<script src="openrouter.js?v=ds118"></script>
+<script src="ai/01-settings.js?v=ds118"></script>
+<script src="ai/02-gemini.js?v=ds118"></script>
+<script src="ai/03-snapshot.js?v=ds118"></script>
+<script src="ai/04-brain-chat.js?v=ds118"></script>
+<script src="ai/04b-lookup.js?v=ds118"></script>
+<script src="ai/05-memory-status.js?v=ds118"></script>
+<script src="ai/05b-memory-tidy.js?v=ds118"></script>
+<script src="ai/06-stream-proactive.js?v=ds118"></script>
+<script src="ai/07-weekly.js?v=ds118"></script>
+<script src="ai/07b-weekly-ui.js?v=ds118"></script>
+<script src="ai/08-notify-chat.js?v=ds118"></script>
+<script src="ai/09-chat-ui.js?v=ds118"></script>
+<script src="ai/10-confirm-boot.js?v=ds118"></script>
+<script src="ai/11-chat-look.js?v=ds118"></script>
+<script src="ai/12-voice.js?v=ds118"></script>
+<script src="ui.js?v=ds118"></script>
 </body>
 </html>

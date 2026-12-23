@@ -19,17 +19,16 @@ const back=async()=>{await pg.evaluate(()=>history.back());await pg.waitForTimeo
 const q=(f)=>pg.evaluate(f);
 await pg.mouse.click(190,400); await pg.waitForTimeout(100); // แตะครั้งแรก = ใส่รายการกั้น
 
-// 1) ฟอร์ม: ย้อนครั้งแรกปิดแป้น ครั้งที่สองปิดฟอร์ม
+// 1) ฟอร์ม 2 ขั้นตอน: ย้อนครั้งแรกกลับจากหน้า 2 ไปหน้า 1, ครั้งที่สองปิดฟอร์ม
 await pg.evaluate(()=>openForm(null)); await pg.waitForTimeout(300);
-ok('form open, keypad visible', await q(()=>document.getElementById('overlay').classList.contains('open')) && await pg.isVisible('#vKeypad'));
-await pg.evaluate(()=>history.back()); const hs=[]; for(let i=0;i<5;i++){ await pg.waitForTimeout(50); hs.push(await q(()=>Math.round(document.getElementById('vKeypad').getBoundingClientRect().height)));} await pg.waitForTimeout(350);
-ok('keypad slides down smoothly (heights '+hs.join(',')+')', hs[0]>0 && hs[hs.length-1]<hs[0] && new Set(hs).size>=3);
-ok('back #1: keypad closes, form stays', await q(()=>document.getElementById('overlay').classList.contains('open')) && !(await pg.isVisible('#vKeypad')));
+ok('form open on step 1 with keypad visible', await q(()=>document.getElementById('overlay').classList.contains('open') && vaultetFormStep()===1) && await pg.isVisible('#vKeypad'));
+await pg.fill('#amount','50'); await pg.click('#vStepNextBtn'); await pg.waitForTimeout(350);
+ok('step 2 open, back button visible and keypad hidden', await q(()=>vaultetFormStep()===2) && await pg.isVisible('#vStepBackBtn') && !(await pg.isVisible('#vKeypad')));
+await back();
+ok('back #1: returns to step 1, form stays open', await q(()=>document.getElementById('overlay').classList.contains('open') && vaultetFormStep()===1) && await pg.isVisible('#vKeypad') && !(await pg.isVisible('#vStepBackBtn')));
 ok('still inside the app', pg.url().includes('localhost:8161'));
-await pg.click('#overlay .v-amount'); await pg.waitForTimeout(150);
-ok('tapping the amount brings the keypad back', await pg.isVisible('#vKeypad'));
-await back(); await back();
-ok('back #2 (after hiding again): form closes', !(await q(()=>document.getElementById('overlay').classList.contains('open'))));
+await back();
+ok('back #2: form closes', !(await q(()=>document.getElementById('overlay').classList.contains('open'))));
 ok('still inside the app after closing the form', pg.url().includes('localhost:8161'));
 
 // 2) กล่องข้อความของแอป

@@ -32,15 +32,19 @@
     if(c !== amount.value) amount.value = c;
   }, true);
 
-  // ---------- แป้นตัวเลข ----------
+  // ---------- แป้นตัวเลข (ฝังในหน้า 1 แบบตู้ ATM) ----------
   const foot = sheet.querySelector(".v-sheet-foot");
-  const pad = document.createElement("div");
-  pad.className = "v-keypad"; pad.id = "vKeypad"; pad.setAttribute("role", "group"); pad.setAttribute("aria-label", "แป้นตัวเลข");
+  let pad = document.getElementById("vKeypad");
+  if(!pad){
+    pad = document.createElement("div");
+    pad.className = "v-keypad"; pad.id = "vKeypad";
+    pad.setAttribute("role", "group"); pad.setAttribute("aria-label", "แป้นตัวเลข");
+    foot.insertBefore(pad, foot.firstChild);
+  }
   const KEYS = ["1","2","3","4","5","6","7","8","9",".","0","del"];
   pad.innerHTML = KEYS.map(k => k === "del"
     ? '<button type="button" class="v-key v-key-del" data-k="del" aria-label="ลบตัวเลข"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11v14H9l-6-7z"/><path d="M12 9l6 6M18 9l-6 6"/></svg></button>'
     : '<button type="button" class="v-key" data-k="' + k + '">' + k + "</button>").join("");
-  foot.insertBefore(pad, foot.firstChild);
   function press(k){
     let s = amount.value || "";
     if(k === "del") s = s.slice(0, -1);
@@ -48,6 +52,7 @@
     else s = s + k;
     amount.value = clean(s);
     amount.dispatchEvent(new Event("input", { bubbles: true }));
+    if(typeof vaultetHaptic === "function") vaultetHaptic(4);
   }
   pad.addEventListener("click", e => { const b = e.target.closest(".v-key"); if(b) press(b.dataset.k); });
   // กดค้างปุ่มลบ = ล้างทั้งหมด
@@ -56,16 +61,110 @@
   del.addEventListener("pointerdown", () => { holdT = setTimeout(() => { amount.value = ""; amount.dispatchEvent(new Event("input", { bubbles: true })); holdT = -1; }, 550); });
   ["pointerup", "pointerleave", "pointercancel"].forEach(ev => del.addEventListener(ev, () => { if(holdT > 0) clearTimeout(holdT); }));
   del.addEventListener("click", e => { if(holdT === -1){ e.stopPropagation(); holdT = 0; } }, true);
-  // พิมพ์โน้ต (คีย์บอร์ดมือถือขึ้น) → ซ่อนแป้นชั่วคราว
-  sheet.addEventListener("focusin", e => { if(e.target.matches("input, textarea") && e.target !== amount) sheet.classList.add("v-kp-off"); });
-  sheet.addEventListener("focusout", e => { if(e.target.matches("input, textarea") && e.target !== amount) sheet.classList.remove("v-kp-off"); });
 
-  // ---------- ปุ่มบันทึกบอกยอด ----------
-  function syncSave(){
+  // ---------- คุมสไลด์ 2 ขั้นตอน ----------
+  const stage = document.getElementById("vFormStage");
+  const pane1 = stage && stage.querySelector(".v-pane-1");
+  const pane2 = stage && stage.querySelector(".v-pane-2");
+  const pane2Body = pane2 && pane2.querySelector(".v-pane-body");
+  const backBtn = document.getElementById("vStepBackBtn");
+  const nextBtn = document.getElementById("vStepNextBtn");
+  const nextText = nextBtn && nextBtn.querySelector(".v-step-next-t");
+  const tab1 = document.getElementById("vStepTab1");
+  const tab2 = document.getElementById("vStepTab2");
+  const tab2Text = document.getElementById("vStepTab2Text");
+  const sumBtn = document.getElementById("vFormSummary");
+  const sumBadge = document.getElementById("vSumBadge");
+  const sumAmt = document.getElementById("vSumAmt");
+  const sumMeta = document.getElementById("vSumMeta");
+  const amtWrap = sheet.querySelector(".v-amount");
+  const qaManageBtn = document.getElementById("vQaManageBtn");
+  const TYPE_INFO = {
+    expense: { label: "รายจ่าย", tone: "v-tone-out" },
+    income: { label: "รายรับ", tone: "v-tone-in" },
+    saving: { label: "ออม/ลงทุน", tone: "v-tone-save" },
+    transfer: { label: "โอนเงิน", tone: "v-tone-xfer" }
+  };
+
+  let curStep = 1;
+  window.vaultetFormStep = () => curStep;
+
+  function syncAmountScale(){
+    if(!amtWrap) return;
+    const len = String(amount.value || "").length;
+    amtWrap.classList.toggle("is-long", len >= 7 && len < 10);
+    amtWrap.classList.toggle("is-xlong", len >= 10);
+  }
+
+  function accLabel(sel){ return sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : "เลือกบัญชี"; }
+
+  function syncSummary(){
+    if(!sumBadge || !sumAmt || !sumMeta) return;
+    const v = parseFloat(amount.value);
+    const info = TYPE_INFO[formType] || TYPE_INFO.expense;
+    sumBadge.className = "v-form-sum-badge " + info.tone;
+    sumBadge.textContent = info.label;
+    sumAmt.textContent = v > 0 ? "฿" + fmt(v) : "฿0";
+    const dateEl = document.getElementById("date");
+    const dateTxt = vaultetDateLabel((dateEl && dateEl.value) || todayISO());
+    if(formType === "transfer"){
+      sumMeta.textContent = accLabel(document.getElementById("fromAccount")) + " → " + accLabel(document.getElementById("toAccount")) + " · " + dateTxt;
+    }else if(!document.body.classList.contains("v-single-account") && accounts.length > 1){
+      sumMeta.textContent = dateTxt + " · " + accLabel(document.getElementById("entryAccount"));
+    }else{
+      sumMeta.textContent = dateTxt;
+    }
+  }
+
+  function syncFormUI(){
+    syncAmountScale();
     const v = parseFloat(amount.value);
     submit.textContent = v > 0 ? "บันทึก ฿" + fmt(v) : "ใส่จำนวนเงิน";
+    if(nextBtn){
+      nextBtn.disabled = !(v > 0);
+      if(nextText) nextText.textContent = v > 0 ? "ถัดไป · ฿" + fmt(v) : "ใส่จำนวนเงิน";
+      nextBtn.style.background = v > 0 ? ("var(--v-t-" + formType + ")") : "";
+    }
+    if(tab2Text) tab2Text.textContent = formType === "transfer" ? "โน้ตและยืนยัน" : "หมวดและโน้ต";
+    syncSummary();
   }
-  amount.addEventListener("input", syncSave);
+  amount.addEventListener("input", syncFormUI);
+
+  window.vaultetFormGo = function(step, opts){
+    const s = step === 2 ? 2 : 1;
+    curStep = s;
+    const instant = !!(opts && opts.instant);
+    if(stage && instant) stage.classList.add("is-instant");
+    if(pane1){ pane1.classList.toggle("is-active", s === 1); pane1.setAttribute("aria-hidden", s === 1 ? "false" : "true"); }
+    if(pane2){ pane2.classList.toggle("is-active", s === 2); pane2.setAttribute("aria-hidden", s === 2 ? "false" : "true"); }
+    if(stage && instant){ void stage.offsetWidth; stage.classList.remove("is-instant"); }
+    if(backBtn) backBtn.hidden = (s !== 2);
+    if(tab1){ tab1.classList.toggle("is-on", s === 1); tab1.setAttribute("aria-selected", s === 1 ? "true" : "false"); }
+    if(tab2){ tab2.classList.toggle("is-on", s === 2); tab2.setAttribute("aria-selected", s === 2 ? "true" : "false"); }
+    const active = document.activeElement;
+    if(s === 2){
+      if(active === amount) amount.blur();
+      if(pane2Body) pane2Body.scrollTop = 0;
+      syncSummary();
+    }else{
+      const noteEl = document.getElementById("note");
+      if(active === noteEl) noteEl.blur();
+      requestAnimationFrame(syncType);
+    }
+  };
+
+  if(nextBtn) nextBtn.addEventListener("click", () => { if(parseFloat(amount.value) > 0) window.vaultetFormGo(2); });
+  if(backBtn) backBtn.addEventListener("click", () => window.vaultetFormGo(1));
+  if(sumBtn) sumBtn.addEventListener("click", () => window.vaultetFormGo(1));
+  if(tab1) tab1.addEventListener("click", () => window.vaultetFormGo(1));
+  if(tab2) tab2.addEventListener("click", () => window.vaultetFormGo(2));
+  amount.addEventListener("keydown", e => {
+    if(e.key === "Enter" && curStep === 1 && parseFloat(amount.value) > 0){
+      e.preventDefault();
+      window.vaultetFormGo(2);
+    }
+  });
+  if(qaManageBtn) qaManageBtn.addEventListener("click", () => setFormManaging(!sheet.classList.contains("v-managing")));
 
   // ---------- แท็บประเภท: แถบสีเลื่อนตาม ----------
   const toggle = document.getElementById("typeToggle");
@@ -91,7 +190,6 @@
     b.querySelector(".v-fbtn-k").textContent = label;
     return b;
   }
-  function accLabel(sel){ return sel.selectedOptions[0]?.textContent || "เลือกบัญชี"; }
   function accOptions(sel){
     return [...sel.options].map(o => {
       let sub = "";
@@ -106,7 +204,7 @@
     sel.classList.add("v-native-hidden"); sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
     const lab = sel.id && sel.parentElement.querySelector('label[for="' + sel.id + '"]'); if(lab) lab.classList.add("v-native-hidden");
     sel.after(b);
-    const sync = () => { b.querySelector(".v-fbtn-t").textContent = accLabel(sel); };
+    const sync = () => { b.querySelector(".v-fbtn-t").textContent = accLabel(sel); syncSummary(); };
     b.addEventListener("click", async () => {
       const v = await vaultetPick({ title, value: sel.value, options: accOptions(sel) });
       if(v == null || v === sel.value) return;
@@ -118,16 +216,20 @@
   enhanceSelect(document.getElementById("entryAccount"), "vAccBtn", "บัญชี", "เลือกบัญชี");
   // โอนเงิน: ปุ่ม "จาก" → "ไป" (ป้ายในปุ่มแทนหัวข้อเดิม)
   const tg = document.getElementById("transferFieldGroup");
-  if(tg){ tg.querySelectorAll(":scope > .v-label").forEach(l => l.classList.add("v-native-hidden")); }
-  enhanceSelect(document.getElementById("fromAccount"), "vFromBtn", "จากบัญชี", "โอนจากบัญชี");
-  enhanceSelect(document.getElementById("toAccount"), "vToBtn", "ไปบัญชี", "โอนไปบัญชี");
+  if(tg){
+    tg.querySelectorAll(":scope > .v-label").forEach(l => l.classList.add("v-native-hidden"));
+    const arrow = tg.querySelector(".transfer-arrow");
+    if(arrow){ arrow.textContent = ""; arrow.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'; }
+  }
+  enhanceSelect(document.getElementById("fromAccount"), "vFromBtn", "จาก", "โอนจากบัญชี");
+  enhanceSelect(document.getElementById("toAccount"), "vToBtn", "ไป", "โอนไปบัญชี");
   const date = document.getElementById("date");
   if(date){
     const b = fieldBtn("vDateBtn", "วันที่");
     date.classList.add("v-native-hidden"); date.tabIndex = -1; date.setAttribute("aria-hidden", "true");
     const lab = date.parentElement.querySelector('label[for="date"]'); if(lab) lab.classList.add("v-native-hidden");
     date.after(b);
-    const sync = () => { b.querySelector(".v-fbtn-t").textContent = vaultetDateLabel(date.value || todayISO()); };
+    const sync = () => { b.querySelector(".v-fbtn-t").textContent = vaultetDateLabel(date.value || todayISO()); syncSummary(); };
     b.addEventListener("click", async () => {
       const v = await vaultetPickDate({ value: date.value || todayISO() });
       if(v == null) return;
@@ -137,21 +239,26 @@
     enhanced.push(sync); sync();
   }
   const syncFields = () => enhanced.forEach(f => f());
-  // จัดลำดับใหม่: จำนวนเงิน → ปุ่มลัด → (โอน: จาก→ไป) → บัญชี/วันที่ → เทมเพลต → หมวด → โน้ต
-  const qa = document.getElementById("quickAmountRow"), two = sheet.querySelector(".v-two");
-  if(qa && two){ qa.after(two); if(tg){ two.before(tg); const arrow = tg.querySelector(".transfer-arrow"); if(arrow){ arrow.textContent = ""; arrow.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'; } } }
 
-  // ---------- ไอคอนหมวด (ใช้ชุดเดียวกับหน้ารายการจาก app/04-compare-totals.js) ----------
+  // ---------- ไอคอนหมวดแบบ Style A (กล่องสีจางตามประเภท + ขอบบาง) ----------
   function decorateCats(){
     const fn = window.vaultetCatIcon;
     if(typeof fn !== "function") return;
+    const tone = (TYPE_INFO[formType] || TYPE_INFO.expense).tone;
     document.querySelectorAll("#catGrid .cat-chip-label").forEach(b => {
-      if(b.querySelector(".v-cat-ic")) return;
-      b.insertAdjacentHTML("afterbegin", '<span class="v-cat-ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + fn(b.dataset.cat || "", formType) + "</svg></span>");
+      const old = b.querySelector(".v-cat-ic");
+      if(old){ old.className = "v-cat-ic " + tone; return; }
+      b.insertAdjacentHTML("afterbegin", '<span class="v-cat-ic ' + tone + '" aria-hidden="true"><svg viewBox="0 0 24 24">' + fn(b.dataset.cat || "", formType) + "</svg></span>");
     });
   }
 
   // ---------- ผูกกับฟังก์ชันเดิม ----------
+  const _sfm = setFormManaging;
+  setFormManaging = function(on){
+    const r = _sfm.apply(this, arguments);
+    if(qaManageBtn){ qaManageBtn.classList.toggle("is-on", !!on); qaManageBtn.setAttribute("aria-pressed", on ? "true" : "false"); }
+    return r;
+  };
   const _rcg = renderCatGrid;
   renderCatGrid = function(){ _rcg.apply(this, arguments); decorateCats(); };
   const _sft = setFormType;
@@ -160,14 +267,18 @@
     const accSel = document.getElementById("entryAccount"), keep = isInit ? null : accSel && accSel.value;
     const r = _sft.apply(this, arguments);
     if(keep && accSel && [...accSel.options].some(o => o.value === keep)) accSel.value = keep;
-    syncFields(); requestAnimationFrame(syncType); return r;
+    syncFields(); syncFormUI(); requestAnimationFrame(syncType); return r;
   };
   const _of = openForm;
   openForm = function(entry){
     _of.apply(this, arguments);
-    sheet.classList.remove("v-kp-off");
-    syncFields(); syncSave(); decorateCats();
-    requestAnimationFrame(syncType);
+    syncFields(); syncFormUI(); decorateCats();
+    if(entry){
+      window.vaultetFormGo(2, { instant: true });
+    }else{
+      window.vaultetFormGo(1, { instant: true });
+      requestAnimationFrame(syncType);
+    }
   };
 
   // ---------- บันทึกรายการใหม่แล้ว: แจ้งผลพร้อมปุ่ม "ย้อน" ----------

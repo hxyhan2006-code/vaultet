@@ -24,7 +24,8 @@ const entries=()=>pg.evaluate(()=>JSON.parse(localStorage.getItem('finance_track
 const iso=n=>pg.evaluate(n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},n);
 
 await pg.click('#uxAddBtn'); await pg.waitForTimeout(350);
-ok('keypad with 12 keys shows in the add sheet', await vis('#vKeypad') && (await pg.locator('#vKeypad .v-key').count())===12);
+ok('step 1: keypad with 12 keys shows in the add sheet', await vis('#vKeypad') && (await pg.locator('#vKeypad .v-key').count())===12);
+ok('step 1: next button says "ใส่จำนวนเงิน" and is disabled when empty', (await pg.textContent('#vStepNextBtn .v-step-next-t')).trim()==='ใส่จำนวนเงิน' && await pg.isDisabled('#vStepNextBtn'));
 ok('save button says "ใส่จำนวนเงิน" and is disabled when empty', (await pg.textContent('#submitBtn')).trim()==='ใส่จำนวนเงิน' && await pg.isDisabled('#submitBtn'));
 for(const k of ['1','2','5','.','5','0','9']) await key(k);
 ok('keys type an amount (max 2 decimals): 125.50', (await amt())==='125.50');
@@ -32,7 +33,7 @@ await key('del'); await key('del'); await key('del');
 ok('backspace deletes one char at a time', (await amt())==='125');
 await key('.'); await key('.'); await key('del');
 ok('a second dot is ignored', (await amt())==='125');
-ok('save button shows the amount', (await pg.textContent('#submitBtn')).trim()==='บันทึก ฿125' && !(await pg.isDisabled('#submitBtn')));
+ok('next and save buttons show the amount', (await pg.textContent('#vStepNextBtn .v-step-next-t')).trim()==='ถัดไป · ฿125' && !(await pg.isDisabled('#vStepNextBtn')) && (await pg.textContent('#submitBtn')).trim()==='บันทึก ฿125');
 await pg.fill('#amount','12a3'); await pg.waitForTimeout(100);
 ok('typed letters are stripped (desktop keyboard)', (await amt())==='123');
 await pg.fill('#amount',''); await key('0'); await key('0'); await key('7');
@@ -48,9 +49,6 @@ await pg.click('.type-btn[data-type="saving"]'); await pg.waitForTimeout(400);
 const x1=await indX();
 ok('type indicator slides to the chosen type ('+x0+' → '+x1+')', x1>x0+40 && await pg.evaluate(()=>document.querySelector('.type-btn[data-type="saving"]').getAttribute('aria-pressed')==='true'));
 await pg.click('.type-btn[data-type="expense"]'); await pg.waitForTimeout(300);
-
-// ไอคอนหมวด
-ok('every category chip has an icon', await pg.evaluate(()=>{const c=[...document.querySelectorAll('#catGrid .cat-chip-label')];return c.length>0&&c.every(b=>b.querySelector('.v-cat-ic svg'))}));
 
 // บัญชี: แผ่นเลือกจากล่าง
 ok('native account select and date input are hidden, buttons shown', !(await vis('#entryAccount')) && !(await vis('#date')) && await vis('#vAccBtn') && await vis('#vDateBtn'));
@@ -77,16 +75,24 @@ ok('previous month + day 15 picks the 15th of last month ('+d15+')', /-15$/.test
 await pg.click('#vDateBtn'); await pg.waitForTimeout(250); await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
 ok('Escape closes the date sheet without change', !(await vis('.v-date-sheet')) && (await pg.inputValue('#date'))===d15);
 
-// โน้ต: คีย์บอร์ดมือถือขึ้นแทน → ซ่อนแป้น
-await pg.click('#note'); await pg.waitForTimeout(450);
-ok('typing a note hides the keypad', !(await vis('#vKeypad')));
-await pg.fill('#note','ข้าวเที่ยง'); await pg.click('#vDateBtn'); await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
-ok('keypad returns after leaving the note', await vis('#vKeypad'));
-await pg.screenshot({path:shots+'r2-form.png'});
+// ใส่จำนวนเงิน 60 บนหน้า 1 (ต้องพอดีจอเดียวไม่ต้องเลื่อน)
+for(const k of ['6','0']) await key(k);
+await pg.waitForTimeout(150);
+const pane1Fit=await pg.evaluate(()=>{const p=document.querySelector('#overlay .v-pane-1');return p.scrollHeight<=p.clientHeight+2});
+ok('step 1 ATM screen fits cleanly without vertical scroll', pane1Fit);
+await pg.screenshot({path:shots+'r2-step1-atm.png'});
+
+// กดถัดไป -> หน้า 2: ไม่มีแป้นตัวเลข, การ์ดสรุปตรงยอด, ไอคอนหมวดแบบ Style A
+await pg.click('#vStepNextBtn'); await pg.waitForTimeout(350);
+ok('step 2: keypad hidden, summary card and note visible', !(await vis('#vKeypad')) && await vis('#vFormSummary') && await vis('#note') && await vis('#vStepBackBtn'));
+ok('step 2: summary shows type, amount, account and date', (await pg.textContent('#vSumBadge')).trim()==='รายจ่าย' && (await pg.textContent('#vSumAmt')).trim()==='฿60' && (await pg.textContent('#vSumMeta')).includes('เงินสด'));
+ok('every category chip has a Style A tinted icon', await pg.evaluate(()=>{const c=[...document.querySelectorAll('#catGrid .cat-chip-label')];return c.length>0&&c.every(b=>b.querySelector('.v-cat-ic.v-tone-out svg'))}));
+await pg.click('#note'); await pg.fill('#note','ข้าวเที่ยง'); await pg.waitForTimeout(150);
+ok('step 2: typing a note keeps keypad absent and save ready', !(await vis('#vKeypad')) && (await pg.textContent('#submitBtn')).trim()==='บันทึก ฿60');
+await pg.click('.v-chip[data-cat="กิน"]'); await pg.waitForTimeout(150);
+await pg.screenshot({path:shots+'r2-step2-details.png'});
 
 // บันทึก → แจ้งผล + ย้อน
-for(const k of ['6','0']) await key(k);
-await pg.click('.v-chip[data-cat="กิน"]'); await pg.waitForTimeout(100);
 await pg.click('#submitBtn'); await pg.waitForTimeout(400);
 let es=await entries();
 ok('entry saved with keypad amount, picked account and date', es.length===1 && es[0].amount===60 && es[0].accountId==='a2' && es[0].date===d15 && es[0].note==='ข้าวเที่ยง');
@@ -94,12 +100,17 @@ ok('snack "บันทึกแล้ว" with ย้อน appears', await vis
 await pg.screenshot({path:shots+'r2-snack.png'});
 await pg.click('#vSnack .v-snack-act'); await pg.waitForTimeout(300);
 ok('ย้อน removes the entry just added', (await entries()).length===0);
+await pg.waitForFunction(()=>!document.getElementById('vSnack').classList.contains('is-on'), {timeout:4000});
 
-// แก้ไขรายการเดิม: ไม่มีแจ้งย้อน, ปุ่มบอกค่าเดิม
+// แก้ไขรายการเดิม: เปิดตรงหน้า 2 เลย, แตะการ์ดสรุปย้อนไปแก้ยอดที่หน้า 1
 await pg.evaluate(()=>{ entries.unshift({id:'x1',type:'expense',category:'คาเฟ่',amount:45,note:'',date:new Date().toISOString().slice(0,10),accountId:'a1'}); saveEntries(); render(); });
 await pg.waitForTimeout(300); await pg.evaluate(()=>openForm(entries.find(e=>e.id==='x1'))); await pg.waitForTimeout(300);
-ok('edit form shows its amount, account and date on the buttons', (await amt())==='45' && (await pg.textContent('#vAccBtn .v-fbtn-t')).trim()==='กสิกร' && (await pg.textContent('#submitBtn')).trim()==='บันทึก ฿45');
-await key('0'); await pg.click('#submitBtn'); await pg.waitForTimeout(400);
+ok('edit form opens directly on step 2 with summary, amount and save button', (await pg.evaluate(()=>vaultetFormStep()))===2 && !(await vis('#vKeypad')) && (await amt())==='45' && (await pg.textContent('#vSumMeta')).includes('กสิกร') && (await pg.textContent('#submitBtn')).trim()==='บันทึก ฿45');
+await pg.screenshot({path:shots+'r2-edit-step2.png'});
+await pg.click('#vFormSummary'); await pg.waitForTimeout(350);
+ok('tapping summary card slides back to step 1', (await pg.evaluate(()=>vaultetFormStep()))===1 && await vis('#vKeypad'));
+await key('0'); await pg.click('#vStepNextBtn'); await pg.waitForTimeout(300);
+await pg.click('#submitBtn'); await pg.waitForTimeout(400);
 ok('editing saves 450 and shows no undo snack', (await entries()).find(e=>e.id==='x1').amount===450 && !(await vis('#vSnack.is-on')));
 
 ok('no check marks in the sheet', !/[✓✔]/.test(await pg.evaluate(()=>document.getElementById('overlay').innerText)));

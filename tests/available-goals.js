@@ -58,12 +58,14 @@ await pg.screenshot({path:shots+'goals-linked.png'});
 // ===== ฟอร์มเพิ่มรายการ: เลือกเป้าหมายแทนพิมพ์โน้ต =====
 await pg.evaluate(()=>{ entries=entries.filter(x=>x.goalId!=='g1'); saveEntries(); render(); });
 await pg.evaluate(()=>openForm(null)); await pg.waitForTimeout(250);
+await pg.click('#vStepTab2'); await pg.waitForTimeout(300);
 ok('goal picker hidden for expense', !(await pg.isVisible('#goalPickWrap')));
-await pg.click('.type-btn[data-type="saving"]'); await pg.waitForTimeout(150);
+await pg.click('#vStepTab1'); await pg.waitForTimeout(250);
+await pg.click('.type-btn[data-type="saving"]'); await pg.fill('#amount','300'); await pg.click('#vStepNextBtn'); await pg.waitForTimeout(300);
 ok('goal picker hidden on other saving categories (เงินออม)', !(await pg.isVisible('#goalPickWrap')));
 await pg.click('.cat-chip-label[data-cat="ลงทุนหุ้น"]'); await pg.waitForTimeout(100);
 ok('goal picker hidden on ลงทุนหุ้น too', !(await pg.isVisible('#goalPickWrap')));
-await pg.fill('#amount','300'); await pg.click('.cat-chip-label[data-cat="เป้าหมาย"]'); await pg.waitForTimeout(100);
+await pg.click('.cat-chip-label[data-cat="เป้าหมาย"]'); await pg.waitForTimeout(100);
 ok('picker shows only under category เป้าหมาย, first goal preselected', await pg.isVisible('#goalPickWrap') && (await pg.locator('#goalPickRow [data-goal]').count())===1 && await pg.evaluate(()=>selectedGoalId==='g1'));
 await pg.click('#submitBtn'); await pg.waitForTimeout(300);
 const f=await pg.evaluate(()=>entries.find(x=>x.goalId==='g1'&&x.amount===300));
@@ -75,7 +77,7 @@ await pg.click('.cat-chip-label[data-cat="เงินออม"]'); await pg.wa
 ok('switching to another category hides picker and clears the goal', !(await pg.isVisible('#goalPickWrap')) && await pg.evaluate(()=>selectedGoalId===''));
 await pg.click('#submitBtn'); await pg.waitForTimeout(300);
 ok('goal link removed after edit', await pg.evaluate(()=>!entries.some(x=>x.goalId==='g1'&&x.amount===300)));
-await pg.evaluate(()=>openForm(null)); await pg.click('.type-btn[data-type="saving"]'); await pg.waitForTimeout(100);
+await pg.evaluate(()=>openForm(null)); await pg.click('.type-btn[data-type="saving"]'); await pg.click('#vStepTab2'); await pg.waitForTimeout(250);
 ok('new saving form does not preselect เป้าหมาย', await pg.evaluate(()=>selectedCategory!=='เป้าหมาย'&&selectedGoalId===''));
 await pg.screenshot({path:shots+'form-goal-pick.png'});
 await pg.evaluate(()=>closeForm());

@@ -19,8 +19,9 @@ const ok=(n,c)=>console.log((c?'PASS ':'FAIL ')+n);
 const entries=()=>pg.evaluate(()=>JSON.parse(localStorage.getItem('finance_tracker_entries_v1')));
 const open=()=>pg.evaluate(()=>openForm(null));
 // 1 add expense
-await open(); await pg.fill('#amount','123'); 
-ok('save enabled after amount', await pg.isEnabled('#submitBtn'));
+await open(); await pg.fill('#amount','123');
+ok('next and save enabled after amount', await pg.isEnabled('#vStepNextBtn') && await pg.isEnabled('#submitBtn'));
+await pg.click('#vStepNextBtn'); await pg.waitForTimeout(300);
 await pg.click('.v-chip[data-cat="คาเฟ่"]'); await pg.fill('#note','ลาเต้');
 await pg.screenshot({path:shots+'f-filled.png'});
 await pg.click('#submitBtn'); await pg.waitForTimeout(300);
@@ -31,14 +32,15 @@ ok('sheet closes after save', !(await pg.evaluate(()=>document.getElementById('o
 await open(); await pg.click('[data-qa="50"]'); await pg.click('[data-qa="100"]');
 ok('quick amounts add (150)', (await pg.inputValue('#amount'))==='150');
 await pg.click('#quickAmountClear'); ok('clear empties', (await pg.inputValue('#amount'))==='');
-ok('save disabled when empty', await pg.isDisabled('#submitBtn'));
-// 3 template
-await pg.click('[data-use="0"]'); 
-ok('template fills amount+note', (await pg.inputValue('#amount'))==='60'&&(await pg.inputValue('#note'))==='เที่ยง');
+ok('next and save disabled when empty', await pg.isDisabled('#vStepNextBtn') && await pg.isDisabled('#submitBtn'));
+// 3 template (jump via step tab 2)
+await pg.click('#vStepTab2'); await pg.waitForTimeout(300);
+await pg.click('[data-use="0"]');
+ok('template fills amount+note+summary', (await pg.inputValue('#amount'))==='60'&&(await pg.inputValue('#note'))==='เที่ยง'&&(await pg.textContent('#vSumAmt')).trim()==='฿60');
 // 4 manage mode
-ok('x hidden by default', !(await pg.isVisible('.v-chip-x >> nth=0')));
+ok('x hidden by default', !(await pg.isVisible('#catGrid .v-chip-x >> nth=0')));
 await pg.click('#vManageBtn');
-ok('x visible in manage mode', await pg.isVisible('.v-chip-x >> nth=0'));
+ok('x visible in manage mode', await pg.isVisible('#catGrid .v-chip-x >> nth=0'));
 ok('add category visible in manage mode', await pg.isVisible('#addCatBtn'));
 await pg.screenshot({path:shots+'f-manage.png'});
 await pg.click('#addCatBtn'); await T.dlgOK(pg,{v:'ของเล่น'}); await pg.waitForTimeout(200);
@@ -52,22 +54,28 @@ await open(); await pg.click('.type-btn[data-type="transfer"]'); await pg.fill('
 ok('account picker hidden in transfer', !(await pg.isVisible('#vAccBtn')) && await pg.isVisible('#vFromBtn') && await pg.isVisible('#vToBtn'));
 // เลือกบัญชีผ่านแผ่นเลือกจากล่าง (ds50) แทนช่องเลือกของเบราว์เซอร์
 await pg.click('#vFromBtn'); await pg.click('.v-dlg-sheet .v-pick-row[data-value="a1"]'); await pg.waitForTimeout(150);
-await pg.click('#vToBtn'); await pg.click('.v-dlg-sheet .v-pick-row[data-value="a2"]'); await pg.waitForTimeout(150); await pg.click('#submitBtn'); await pg.waitForTimeout(300);
+await pg.click('#vToBtn'); await pg.click('.v-dlg-sheet .v-pick-row[data-value="a2"]'); await pg.waitForTimeout(150);
+await pg.click('#vStepNextBtn'); await pg.waitForTimeout(300); await pg.click('#submitBtn'); await pg.waitForTimeout(300);
 es=await entries(); ok('transfer saved', es.some(e=>e.type==='transfer'&&e.amount===200&&e.fromAccountId==='a1'&&e.toAccountId==='a2'));
 // 6 income + saving invest fields
-await open(); await pg.click('.type-btn[data-type="income"]'); await pg.fill('#amount','999'); await pg.click('.v-chip[data-cat="ยูทูป"]'); await pg.click('#submitBtn'); await pg.waitForTimeout(300);
+await open(); await pg.click('.type-btn[data-type="income"]'); await pg.fill('#amount','999');
+await pg.click('#vStepNextBtn'); await pg.waitForTimeout(300); await pg.click('.v-chip[data-cat="ยูทูป"]'); await pg.click('#submitBtn'); await pg.waitForTimeout(300);
 es=await entries(); ok('income saved', es.some(e=>e.type==='income'&&e.category==='ยูทูป'&&e.amount===999));
-await open(); await pg.click('.type-btn[data-type="saving"]'); await pg.click('#vManageBtn'); await pg.click('#addCatBtn'); await T.dlgOK(pg,{v:'ลงทุน'}); await pg.waitForTimeout(200);
+await open(); await pg.click('.type-btn[data-type="saving"]'); await pg.click('#vStepTab2'); await pg.waitForTimeout(300); await pg.click('#vManageBtn'); await pg.click('#addCatBtn'); await T.dlgOK(pg,{v:'ลงทุน'}); await pg.waitForTimeout(200);
 ok('invest fields appear for category ลงทุน', await pg.isVisible('#investTicker'));
 await pg.screenshot({path:shots+'f-invest.png'}); await pg.evaluate(()=>closeForm());
-// 7 edit
-await pg.evaluate(()=>{const e=JSON.parse(localStorage.getItem('finance_tracker_entries_v1')).find(x=>x.id==='e1');openForm(e)});
-ok('edit prefilled', (await pg.inputValue('#amount'))==='60'&&(await pg.textContent('#modalTitle'))==='แก้ไขรายการ');
-await pg.fill('#amount','75'); await pg.click('#submitBtn'); await pg.waitForTimeout(300);
+// 7 edit (opens directly on step 2)
+await pg.evaluate(()=>{const e=JSON.parse(localStorage.getItem('finance_tracker_entries_v1')).find(x=>x.id==='e1');openForm(e)}); await pg.waitForTimeout(250);
+ok('edit prefilled on step 2', (await pg.evaluate(()=>vaultetFormStep()))===2 && (await pg.inputValue('#amount'))==='60'&&(await pg.textContent('#modalTitle'))==='แก้ไขรายการ');
+await pg.click('#vFormSummary'); await pg.waitForTimeout(300);
+await pg.fill('#amount','75'); await pg.click('#vStepNextBtn'); await pg.waitForTimeout(300); await pg.click('#submitBtn'); await pg.waitForTimeout(300);
 es=await entries(); ok('edit saved', es.find(e=>e.id==='e1').amount===75);
-// 8 overflow check
-await open(); const ov=await pg.evaluate(()=>{const s=document.querySelector('#overlay .v-sheet');return [s.scrollWidth>s.clientWidth, document.documentElement.scrollWidth>window.innerWidth]});
-ok('no horizontal overflow', !ov[0]&&!ov[1]);
+// 8 overflow check on both steps
+await open(); await pg.waitForTimeout(200);
+const ov1=await pg.evaluate(()=>{const s=document.querySelector('#overlay .v-sheet'),p=s.querySelector('.v-pane-1');return [s.scrollWidth>s.clientWidth, p.scrollWidth>p.clientWidth, document.documentElement.scrollWidth>window.innerWidth]});
+await pg.click('#vStepTab2'); await pg.waitForTimeout(300);
+const ov2=await pg.evaluate(()=>{const s=document.querySelector('#overlay .v-sheet'),p=s.querySelector('.v-pane-2 .v-pane-body');return [s.scrollWidth>s.clientWidth, p.scrollWidth>p.clientWidth, document.documentElement.scrollWidth>window.innerWidth]});
+ok('no horizontal overflow (step 1 & step 2)', [...ov1,...ov2].every(x=>!x));
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

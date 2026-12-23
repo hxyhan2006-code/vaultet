@@ -55,9 +55,11 @@
     () => {
       const o = lastOf(".overlay.open"); if(!o) return false;
       if(o.id === "overlay"){
-        // ฟอร์มเพิ่มรายการ: ย้อนครั้งแรกปิดแป้นตัวเลข ครั้งที่สองปิดฟอร์ม
-        const sheet = o.querySelector(".v-sheet");
-        if(sheet && !sheet.classList.contains("v-kp-off")){ sheet.classList.add("v-kp-off"); return true; }
+        // ฟอร์ม 2 ขั้นตอน: อยู่หน้า 2 ย้อนกลับหน้า 1, อยู่หน้า 1 ปิดฟอร์ม
+        if(typeof window.vaultetFormStep === "function" && window.vaultetFormStep() === 2){
+          window.vaultetFormGo(1);
+          return true;
+        }
         if(typeof closeForm === "function") closeForm(); else o.classList.remove("open");
         return true;
       }
@@ -75,14 +77,6 @@
     return false;
   }
   window.vaultetBackStep = closeTop;
-
-  // แตะที่ยอดเงินเพื่อเปิดแป้นตัวเลขกลับมา (หลังปิดด้วยปุ่มย้อนกลับ)
-  document.addEventListener("click", e => {
-    const a = e.target.closest && e.target.closest("#overlay .v-amount"); if(!a) return;
-    const sheet = a.closest(".v-sheet"); if(!sheet || !sheet.classList.contains("v-kp-off")) return;
-    if(document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-    sheet.classList.remove("v-kp-off");
-  }, true); // ใช้ capture เพราะแผ่นฟอร์มหยุดการส่งต่อคลิกไว้ (stopPropagation)
 
   let armed = false;
   const guard = () => { try{ history.pushState({ vaultetGuard: 1 }, "", location.href); }catch(e){} };

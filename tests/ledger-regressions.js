@@ -22,6 +22,8 @@ const { chromium } = require('playwright');
     await page.goto(origin + '/index.html');
     await page.evaluate(() => { openForm(null); window.failLedgerWrite = true; });
     await page.fill('#amount', '123');
+    await page.click('#vStepNextBtn');
+    await page.waitForTimeout(250);
     await page.fill('#note', 'retry fixture');
     await page.click('#submitBtn');
     assert.equal(await page.locator('#overlay').evaluate(el => el.classList.contains('open')), true);
