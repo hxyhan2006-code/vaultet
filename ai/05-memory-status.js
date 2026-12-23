@@ -148,7 +148,7 @@ function undoAiAction(u){
   else if(u.kind==="emergency"){ emergencyFundConfig=normalizeEmergencyConfig({targetMonths:u.prev,essentialCategories:emergencyFundConfig.essentialCategories}); saveEmergencyFundConfig(); }
 }
 function __aiShortDate(d){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d||"")); if(!m) return String(d||""); const mo=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."]; return Number(m[3])+" "+mo[Number(m[2])-1]; }
-const AI_ACT_SVG={del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',add:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>'};
+const AI_ACT_SVG={del:'<path d="M4.5 7h15M9.5 7V5a1.2 1.2 0 0 1 1.2-1.2h2.6A1.2 1.2 0 0 1 14.5 5v2M10 11v6M14 11v6M6.5 7l.9 12a1.8 1.8 0 0 0 1.8 1.6h5.6a1.8 1.8 0 0 0 1.8-1.6l.9-12"/>',add:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="M4.5 19.5h3.8L18.8 9a1.8 1.8 0 0 0 0-2.6l-1.2-1.2a1.8 1.8 0 0 0-2.6 0L4.5 15.7z"/><path d="M13.5 6.8l3.7 3.7"/>'};
 function aiActionParts(a){
   const ml=monthLabel(a.month), nm=a.name||(a.categories||[]).join(" + ");
   const row=e=>e?`${e.category} ฿${fmt(e.amount)} · ${__aiShortDate(e.date)}`:"ไม่พบรายการแล้ว";
@@ -167,7 +167,7 @@ function renderAiActionCard(m,idx){
   const btn=(op,ai,t,cls)=>`<button type="button" class="v-act-btn ${cls||""}" data-aiact="${op}" data-mi="${idx}" data-ai="${ai}">${t}</button>`;
   return `<div class="v-act-list">${m.actions.map((a,ai)=>{
     const p=aiActionParts(a); a.__k=p.k;
-    const ic=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${AI_ACT_SVG[p.k]||AI_ACT_SVG.edit}</svg>`;
+    const ic=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${AI_ACT_SVG[p.k]||AI_ACT_SVG.edit}</svg>`;
     const status=st[a.status]?st[a.status](a):"";
     return `<div class="v-act-card ${a.status!=="pending"?"is-"+a.status:""}"><div class="v-act-head"><span class="v-act-ic ${p.k}">${ic}</span><div class="v-act-txt"><div class="v-act-title">${escapeHtml(p.title)}</div><div class="v-act-detail">${escapeHtml(p.detail)}</div></div></div>${a.msg?`<div class="v-act-msg">${escapeHtml(a.msg)}</div>`:""}${a.status==="pending"?`<div class="v-act-row">${btn("ok",ai,p.k==="del"?"ลบ":"ยืนยัน",p.k==="del"?"danger":"primary")}${btn("no",ai,"ยกเลิก","")}${btn("rev",ai,"เสนอแก้","link")}</div>`:`<div class="v-act-row"><span class="v-act-status">${status}</span>${a.status==="done"?btn("undo",ai,"ย้อนกลับ","link"):""}</div>`}</div>`;}).join("")}</div>`;
 }
@@ -244,9 +244,9 @@ function renderAiChatBubbles(){
     const bubbleCls = isUser ? "ai-chat-user" : "ai-chat-model";
     const inner = isUser ? escapeHtml(m.text) : simpleMarkdownToHtml(m.text);
     const icons={
-      edit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V20h3.5L18.8 8.7l-3.5-3.5L4 16.5Zm11.8-9.9 1.6-1.6a1 1 0 0 1 1.4 0l.2.2a1 1 0 0 1 0 1.4l-1.6 1.6-1.6-1.6Z"/></svg>',
-      copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
-      refresh:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.7-4L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.7 4L20 15"/><path d="M20 19v-4h-4"/></svg>'
+      edit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5h3.8L18.8 9a1.8 1.8 0 0 0 0-2.6l-1.2-1.2a1.8 1.8 0 0 0-2.6 0L4.5 15.7z"/><path d="M13.5 6.8l3.7 3.7"/></svg>',
+      copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.4"/><path d="M15.5 8.5V6.6a2.1 2.1 0 0 0-2.1-2.1H6.6a2.1 2.1 0 0 0-2.1 2.1v6.8a2.1 2.1 0 0 0 2.1 2.1h1.9"/></svg>',
+      refresh:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11a7.6 7.6 0 0 0-13.9-4.1L4 9"/><path d="M4 4.8V9h4.2"/><path d="M4.5 13a7.6 7.6 0 0 0 13.9 4.1L20 15"/><path d="M20 19.2V15h-4.2"/></svg>'
     };
     const actions = isUser
       ? `<div class="ai-chat-actions"><button type="button" data-action="edit" data-idx="${idx}">${icons.edit}<span>แก้ไข</span></button></div>`
@@ -254,6 +254,8 @@ function renderAiChatBubbles(){
     return `<div class="ai-chat-msg role-${m.role}" data-idx="${idx}"><div class="ai-chat-bubble ${bubbleCls}">${inner}</div>${renderAiActionCard(m,idx)}${actions}${(!isUser&&m.timing&&idx===lastModelIdx)?`<div class="ai-chat-latency">${escapeHtml(m.timing)}</div>`:""}</div>`;
   }).join("");
   body.scrollTop = body.scrollHeight;
+  if(typeof aiChatEditingIndex !== "undefined" && aiChatEditingIndex !== null && aiChatEditingIndex >= history.length) aiChatEditingIndex = null;
+  if(window.__vaultetSyncChatChrome) window.__vaultetSyncChatChrome();
   const activeChatId=loadAllChats().activeId;
   if(aiRequestState?.status==='pending' && aiRequestState.chatId===activeChatId){
     showAiChatTyping();

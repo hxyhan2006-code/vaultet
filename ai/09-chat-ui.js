@@ -53,6 +53,7 @@ document.getElementById("aiChatListOverlay").addEventListener("click", () => {
 document.getElementById("newAiChatBtn").addEventListener("click", () => {
   if(aiChatAbortController) aiChatAbortController.abort();
   aiChatEditingIndex = null;
+  if(window.__vaultetSyncChatChrome) window.__vaultetSyncChatChrome();
   createNewChat();
   renderAiChatBubbles();
   document.getElementById("aiChatListOverlay").classList.remove("open");
@@ -78,10 +79,12 @@ document.getElementById("aiAnalystBody").addEventListener("click", (e) => {
     return;
   }
   if(action === "edit"){
-    document.getElementById("aiChatInput").value = msg.text;
-    document.getElementById("aiChatInput").focus();
+    const inp = document.getElementById("aiChatInput");
+    inp.value = msg.text;
+    inp.dispatchEvent(new Event("input", { bubbles: true }));
     aiChatEditingIndex = idx; // ตอนกดส่ง จะตัดประวัติตั้งแต่ข้อความนี้ (รวมคำตอบเดิมหลังจากนี้) ออกก่อนส่งใหม่
-    showToast("แก้ไขข้อความแล้วกดส่งได้เลย — คำตอบเดิมหลังจากนี้จะถูกแทนที่");
+    if(window.__vaultetSyncChatChrome) window.__vaultetSyncChatChrome();
+    inp.focus();
     return;
   }
   if(action === "regenerate"){
@@ -180,6 +183,7 @@ document.getElementById("aiChatSendBtn").addEventListener("click", async () => {
   if(aiChatEditingIndex !== null){
     priorHistory = priorHistory.slice(0, aiChatEditingIndex); // ตัดตั้งแต่ข้อความที่แก้ไข (รวมคำตอบเดิม) ออกทั้งหมด
     aiChatEditingIndex = null;
+    if(window.__vaultetSyncChatChrome) window.__vaultetSyncChatChrome();
   }
 
   const historyWithUserMsg = priorHistory.concat([{ role:"user", text }]);
@@ -249,6 +253,40 @@ document.getElementById("aiChatInput").addEventListener("keydown", (e) => {
   }
 });
 syncAiChatSendBtnVisibility();
+
+function syncAiEditBar(){
+  const bar = document.getElementById("aiEditBar"), txt = document.getElementById("aiEditBarTxt");
+  if(!bar) return;
+  const active = typeof aiChatEditingIndex !== "undefined" && aiChatEditingIndex !== null;
+  bar.hidden = !active;
+  if(active && txt){
+    const msg = loadAIChatHistory()[aiChatEditingIndex];
+    const snip = String((msg && msg.text) || "").replace(/\s+/g, " ").trim();
+    txt.textContent = snip ? "กำลังแก้ไข: " + (snip.length > 36 ? snip.slice(0, 36) + "…" : snip) : "กำลังแก้ไขข้อความก่อนหน้า";
+  }
+}
+function syncAiScrollBtn(){
+  const btn = document.getElementById("aiScrollBottomBtn"), body = document.getElementById("aiAnalystBody");
+  if(!btn || !body) return;
+  const empty = !!body.querySelector(".ai-chat-empty");
+  btn.hidden = empty || (body.scrollHeight - body.scrollTop - body.clientHeight <= 120);
+}
+window.__vaultetSyncChatChrome = () => { syncAiEditBar(); syncAiScrollBtn(); };
+document.getElementById("aiEditCancelBtn")?.addEventListener("click", () => {
+  aiChatEditingIndex = null;
+  const inp = document.getElementById("aiChatInput");
+  if(inp){ inp.value = ""; inp.dispatchEvent(new Event("input", { bubbles: true })); }
+  syncAiEditBar();
+});
+document.getElementById("aiAnalystBody")?.addEventListener("scroll", syncAiScrollBtn, { passive: true });
+document.getElementById("aiScrollBottomBtn")?.addEventListener("click", () => {
+  const body = document.getElementById("aiAnalystBody");
+  if(!body) return;
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  body.scrollTo({ top: body.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+  setTimeout(syncAiScrollBtn, reduce ? 0 : 250);
+});
+window.__vaultetSyncChatChrome();
 
 // ใช้ตอนกด "ตอบใหม่" — ตัดคำตอบ AI อันเดิมทิ้ง แล้วยิงคำถามเดิมซ้ำ
 async function regenerateLastReply(priorHistory, userText){

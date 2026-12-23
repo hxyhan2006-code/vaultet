@@ -27,7 +27,9 @@ function createAiStreamUI(chatId){
       if(shown < full.length) shown = Math.min(full.length, shown + Math.max(1, Math.ceil((full.length - shown) / 10)));
       const body = bodyEl();
       const stick = body.scrollHeight - body.scrollTop - body.clientHeight < 90;
-      node.firstChild.innerHTML = simpleMarkdownToHtml(full.slice(0, shown)) + '<span class="ai-stream-caret"></span>';
+      const html = simpleMarkdownToHtml(full.slice(0, shown));
+      const caret = '<span class="ai-stream-caret"></span>';
+      node.firstChild.innerHTML = /(<\/p>|<\/li>)$/.test(html) ? html.replace(/(<\/p>|<\/li>)$/, caret + "$1") : (html + caret);
       if(stick) body.scrollTop = body.scrollHeight;
     }
     if(shown < full.length) raf = requestAnimationFrame(paint);
@@ -175,11 +177,60 @@ function aiRoundMoneyText(text){
     .replace(/(฿\s?)([-−]?)(\d[\d,]*)\.(\d{1,2})(?!\d)/g, (m, pre, sg, num, dec) => pre + rnd(sg, num + "." + dec))
     .replace(/([-−]?)(\d[\d,]*)\.(\d{1,2})(?!\d)(?=(?:\*\*)?\s*บาท)/g, (m, sg, num, dec) => rnd(sg, num + "." + dec));
 }
+function mdInline(s){
+  const codes = [];
+  let out = String(s || "").replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
+  out = out.replace(/\*\*([^*\n]+?)\*\*/g, (_, t) => `<strong class="${/[฿\d]/.test(t) ? "v-md-num" : "v-md-b"}">${t}</strong>`);
+  out = out.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
+  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code class="v-md-code">${codes[Number(i)]}</code>`);
+}
 function simpleMarkdownToHtml(text){
-  const escaped = escapeHtml(aiRoundMoneyText(text));
-  return escaped
-    .replace(/\*\*(.+?)\*\*/g, '<strong style="color:var(--accent1)">$1</strong>')
-    .replace(/\n/g, "<br>");
+  const escaped = escapeHtml(aiRoundMoneyText(text)).replace(/\r\n?/g, "\n");
+  if(!escaped) return "";
+  const lines = escaped.split("\n"), out = [];
+  const isSep = l => { const t = l.trim(); if(!t.includes("|")) return false; const cs = t.replace(/^\||\|$/g, "").split("|"); return cs.length >= 2 && cs.every(c => /^\s*:?-{2,}:?\s*$/.test(c)); };
+  const splitRow = l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+  const isNumCell = c => /^[+\-−]?\s*฿?\s*[\d,]+(?:\.\d+)?\s*(?:%|บาท|บ\.|เดือน|วัน|รายการ)?$/.test(c.replace(/\*\*/g, "").trim());
+  let para = [];
+  const flushPara = () => { if(para.length){ out.push('<p class="v-md-p">' + para.map(mdInline).join("<br>") + "</p>"); para = []; } };
+  for(let i = 0; i < lines.length; i++){
+    const line = lines[i], tr = line.trim();
+    if(!tr){ flushPara(); continue; }
+    if(tr.includes("|") && i + 1 < lines.length && isSep(lines[i + 1])){
+      flushPara();
+      const head = splitRow(line), sep = splitRow(lines[i + 1]); i += 2;
+      const rows = [];
+      while(i < lines.length && lines[i].trim() && lines[i].includes("|")){ rows.push(splitRow(lines[i])); i++; }
+      i--;
+      const numCol = head.map((_, c) => {
+        if(/:\s*$/.test(sep[c] || "") && !/^\s*:/.test(sep[c] || "")) return true;
+        const vals = rows.map(r => (r[c] || "").trim()).filter(Boolean);
+        return vals.length > 0 && vals.every(isNumCell);
+      });
+      const th = head.map((h, c) => `<th${numCol[c] ? ' class="is-num"' : ""}>${mdInline(h)}</th>`).join("");
+      const tb = rows.map(r => "<tr>" + head.map((_, c) => `<td${numCol[c] ? ' class="is-num"' : ""}>${mdInline(r[c] || "")}</td>`).join("") + "</tr>").join("");
+      out.push(`<div class="v-md-tbl-wrap"><table class="v-md-tbl"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table></div>`);
+      continue;
+    }
+    const hm = /^#{1,4}\s+(.+)$/.exec(tr);
+    if(hm){ flushPara(); out.push(`<div class="v-md-h">${mdInline(hm[1])}</div>`); continue; }
+    if(/^(?:---|\*\*\*|___)$/.test(tr)){ flushPara(); out.push('<hr class="v-md-hr">'); continue; }
+    if(/^[-*•]\s+/.test(tr)){
+      flushPara();
+      const items = [];
+      while(i < lines.length){ const lm = /^\s*[-*•]\s+(.+)$/.exec(lines[i]); if(!lm) break; items.push(`<li>${mdInline(lm[1])}</li>`); i++; }
+      i--; out.push(`<ul class="v-md-ul">${items.join("")}</ul>`); continue;
+    }
+    if(/^\d+[.)]\s+/.test(tr)){
+      flushPara();
+      const items = [];
+      while(i < lines.length){ const lm = /^\s*\d+[.)]\s+(.+)$/.exec(lines[i]); if(!lm) break; items.push(`<li>${mdInline(lm[1])}</li>`); i++; }
+      i--; out.push(`<ol class="v-md-ol">${items.join("")}</ol>`); continue;
+    }
+    para.push(line);
+  }
+  flushPara();
+  return out.join("");
 }
 
 // ===== AI Layer (Milestone 4): Proactive Financial Advisor =====

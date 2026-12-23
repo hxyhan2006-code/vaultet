@@ -1,7 +1,7 @@
 // Vaultet — ui.js: พฤติกรรมเล็กๆ ของ UI ใหม่ (ซ่อนตัวเลข, ปุ่มเพิ่มเติม, พับ/กางสินทรัพย์, เลขเวอร์ชัน)
 // ไม่แตะข้อมูลหรือโลจิกการเงิน — อ่าน/เขียนเฉพาะ localStorage ที่ขึ้นต้นด้วย vaultet_ui_
 (function(){
-  const UI_VERSION = "ds109";
+  const UI_VERSION = "ds110";
   const K_HIDE = "vaultet_ui_hide_numbers_v1", K_ASSETS = "vaultet_ui_assets_open_v1";
   const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const set = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
@@ -343,6 +343,16 @@
       pop.style.top = Math.max(12, Math.min(r.bottom - 6, window.innerHeight - h - 12)) + "px";
       if(navigator.vibrate) try{ navigator.vibrate(12); }catch(e){}
     }
+    const shortChatTime = iso => {
+      if(!iso) return "";
+      const d = new Date(iso); if(!isFinite(d.getTime())) return "";
+      const now = new Date(), dayStart = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+      const diff = Math.round((dayStart(now) - dayStart(d)) / 86400000);
+      if(diff === 0) return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      if(diff === 1) return "เมื่อวาน";
+      const mo = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[d.getMonth()]) || (d.getMonth() + 1) + "";
+      return d.getFullYear() === now.getFullYear() ? d.getDate() + " " + mo : d.getDate() + " " + mo + " " + String(d.getFullYear() + 543).slice(-2);
+    };
     const renderHist = () => {
       const q = (document.getElementById("aiMenuSearch").value || "").trim().toLowerCase();
       const data = chatsData();
@@ -353,8 +363,10 @@
       if(!rows.length){ const e = document.createElement("div"); e.className = "v-aimenu-empty"; e.textContent = q ? "ไม่พบแชทที่ค้นหา" : "ยังไม่มีแชท"; hist.append(e); return; }
       rows.forEach(({ c, title }) => {
         const b = document.createElement("div"); b.className = "v-aimenu-chat" + (c.id === data.activeId ? " is-active" : "");
-        b.innerHTML = '<button type="button" class="v-aimenu-chat-main"><span></span></button>';
-        b.querySelector("span").textContent = title;
+        const tm = shortChatTime(c.updatedAt);
+        b.innerHTML = '<button type="button" class="v-aimenu-chat-main"><span class="v-aimenu-chat-t"></span>' + (tm ? '<span class="v-aimenu-chat-m"></span>' : "") + '</button>';
+        b.querySelector(".v-aimenu-chat-t").textContent = title;
+        if(tm) b.querySelector(".v-aimenu-chat-m").textContent = tm;
         const main = b.querySelector(".v-aimenu-chat-main");
         let held = false;
         main.addEventListener("click", () => {

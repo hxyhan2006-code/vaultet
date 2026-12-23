@@ -13,10 +13,10 @@
 ## Tech Stack และโครงสร้างไฟล์สำคัญ
 - **Stack**: Vanilla HTML/CSS/ES6+ JS บน global scope เดียวกัน ไม่มี bundler · Google Fonts (`IBM Plex Sans Thai`, `IBM Plex Mono`) · Google Identity Services (`drive.file`) สำหรับสำรอง Drive · Gemini API + OpenRouter fallback · Twelve Data + `open.er-api.com` สำหรับราคาหุ้น/อัตราแลกเปลี่ยน · `package.json` ใช้เฉพาะรันเทสต์ Playwright
 - **ไฟล์ราก**:
-  - `index.html` (826 บรรทัด) — โครงหน้าทั้งหมด, สคริปต์กันแวบตอนเปิดแอปเมื่อเปิดล็อก (`vlock_v1`), แท็ก `<link>` 17 ตัว + `<script>` 37 ตัว = 54 แท็กแบบ `?v=dsN` (ปัจจุบัน `ds109`)
+  - `index.html` (829 บรรทัด) — โครงหน้าทั้งหมด, สคริปต์กันแวบตอนเปิดแอปเมื่อเปิดล็อก (`vlock_v1`), แท็ก `<link>` 18 ตัว + `<script>` 37 ตัว = 55 แท็กแบบ `?v=dsN` (ปัจจุบัน `ds110`)
   - `dialog.js` — กล่องโต้ตอบในแอป (`vaultetConfirm/Ask/Alert/Form/Prompt/Choice`), แผ่นล่าง (`vaultetPick`/`vaultetPickDate`/`vaultetCalendar`/`vaultetSnack`), `vaultetDateLabel`, `vaultetIcon`, และ `vaultetEnhanceField`
   - `openrouter.js` (`window.vaultetOR`) — ตัวสำรอง OpenRouter, แปลงฟอร์แมต, เพดานค่าใช้จ่าย, เลือกโมเดล
-  - `ui.js` — `UI_VERSION` (`"ds109"`), หน้าตั้งค่า (`#ux-more`; ไม่มีสวิตช์เควสแล้ว), เมนู AI (`#aiMenu` + ประวัติแชท `#aiMenuHist`), ศูนย์แจ้งเตือน, ล็อกการเลื่อนหน้า, แถบเช็กรุ่นใหม่ (`index.html?chk=...`)
+  - `ui.js` — `UI_VERSION` (`"ds110"`), หน้าตั้งค่า (`#ux-more`; ไม่มีสวิตช์เควสแล้ว), เมนู AI (`#aiMenu` + ประวัติแชท `#aiMenuHist`), ศูนย์แจ้งเตือน, ล็อกการเลื่อนหน้า, แถบเช็กรุ่นใหม่ (`index.html?chk=...`)
   - `sw.js` — Service Worker (`CACHE = 'vaultet-shell-v8'`, `HTML_WAIT = 1200`): ไฟล์ `?v=dsN` ใช้ cache-first, `index.html` แข่งเน็ตไม่เกิน 1.2 วิแล้วถอยใช้ cache, ข้าม `?chk=`, ติดตั้งแล้วแคชไฟล์ `?v=dsN` ทุกตัวที่อยู่ใน `index.html`
   - `manifest.webmanifest`, `icon-d-{180,192,512}.png`, `_config.yml` (รายการ exclude ของ GitHub Pages)
 - **ลำดับโหลดสคริปต์ใน `index.html` (สำคัญ ห้ามสลับ)**:
@@ -27,7 +27,7 @@
   4. `ai/01..12-*.js` (`07b` หลัง `07`, รวม 13 ไฟล์):
      - `01-settings.js` (คีย์ Gemini ≤10 อัน, สวิตช์ปิดคีย์รายตัว `vaultet_ai_keyoff_local`, สวิตช์ใช้ Gemini กับแชท `vaultet_ai_chat_gemini_local`), `02-gemini.js` (`gemini-3.8-flash` → `gemini-3.6-flash` เมื่อ 404, หมุนคีย์ 429/503, `fetchGeminiWithRetry` สลับไป OpenRouter เงียบๆ), `03-snapshot.js` (snapshot การเงิน, Advisor Intelligence — ลบ Twin snapshot แล้วใน `ds98`), `04-brain-chat.js` (prompt: snapshot + ~60 รายการ + ความจำ ≤40 + ประวัติแชท ≤16), `05-memory-status.js` (`@@ACTION@@`/`@@MEMORY_ADD@@`/`@@MEMORY_DELETE@@`, การ์ดยืนยัน `renderAiActionCard`/`executeAiAction`/`undoAiAction`, `vaultet_ai_keystate_local`, คำสั่งปรับแต่งรายข้อ `vaultet_ai_instructions_v1`), `06-stream-proactive.js` (SSE stream, `maxOutputTokens: 8192`, `acceptOrKeep()` เก็บคำตอบถูกตัด ≥40 ตัวอักษร, `aiRoundMoneyText`, proactive rules), `07-weekly.js` + `07b-weekly-ui.js` (สรุปรายสัปดาห์), `08-notify-chat.js` (ศูนย์แจ้งเตือน `vaultet_notifications_v1`, ช่วงเงียบ 23:00–07:00, proactive card แคชวันละครั้ง), `09-chat-ui.js`, `10-confirm-boot.js` (แผ่นยืนยัน + บูต AI + รัน `window.__vaultetAiPatches`), `11-chat-look.js` (หน้าแชทว่าง + 4 คำถามแนะนำ), `12-voice.js` (ไมค์ `#aiChatMicBtn` → Gemini ถอดข้อความ, ปุ่มอ่าน `speechSynthesis` + สลับความเร็ว 4 ระดับ `vaultet_ai_speak_rate_local` เริ่มที่ `×1.25`)
   5. `ui.js`
-- **CSS (`css/`, 17 ไฟล์ เรียงลำดับใน `index.html`)**: `01..12-old-*.css` (ของเก่า ~5.0k บรรทัดหลังล้างรอบแรก) → `13..17-ds-*.css` (ดีไซน์ใหม่โหลดทับทีหลัง; แยก `17-ds-features.css` ออกจาก `16-ds-redesign.css` ใน `ds98`)
+- **CSS (`css/`, 18 ไฟล์ เรียงลำดับใน `index.html`)**: `01..12-old-*.css` (ของเก่า ~5.0k บรรทัดหลังล้างรอบแรก) → `13..18-ds-*.css` (ดีไซน์ใหม่โหลดทับทีหลัง; แยก `17-ds-features.css` ใน `ds98` และ `18-ds-ai-chat.css` ใน `ds110`)
 
 ## กฎเหล็ก สไตล์โค้ด และข้อห้าม
 ### สถาปัตยกรรมและ CSS

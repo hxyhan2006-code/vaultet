@@ -314,12 +314,14 @@ function clearAIChatHistory(){
   const data = loadAllChats();
   const chat = data.chats.find(c => c.id === data.activeId);
   if(chat){ chat.messages = []; chat.title = null; chat.updatedAt = new Date().toISOString(); saveAllChats(data); }
+  if(typeof aiChatEditingIndex !== "undefined") aiChatEditingIndex = null;
 }
 // เริ่มแชทใหม่ทั้งหมด (ว่างเปล่า) แล้วสลับไปเป็นแชทที่เปิดอยู่
 function createNewChat(){
   const data = loadAllChats();
   // ถ้าแชทที่เปิดอยู่ยังว่าง ใช้อันเดิมต่อ ไม่สร้างแชทว่างซ้อน
   const cur = data.chats.find(c => c.id === data.activeId);
+  if(typeof aiChatEditingIndex !== "undefined") aiChatEditingIndex = null;
   if(cur && (!cur.messages || cur.messages.length === 0)) return cur;
   const now = new Date().toISOString();
   const chat = { id: makeId(), title: null, messages: [], createdAt: now, updatedAt: now };
@@ -338,6 +340,7 @@ function switchToChat(id){
       data.chats = data.chats.filter(c => c.id !== prev.id);
     }
     data.activeId = id; saveAllChats(data);
+    if(typeof aiChatEditingIndex !== "undefined") aiChatEditingIndex = null;
   }
 }
 // เคลียร์แชทว่างเก่าที่ค้างอยู่ (เก็บแชทที่เปิดอยู่ไว้เสมอ แม้ว่าง)
@@ -360,5 +363,6 @@ function deleteChat(id){
     const sorted = [...data.chats].sort((a,b) => (b.updatedAt||"").localeCompare(a.updatedAt||""));
     data.activeId = sorted[0].id;
   }
+  if(typeof aiChatEditingIndex !== "undefined") aiChatEditingIndex = null;
   saveAllChats(data);
 }

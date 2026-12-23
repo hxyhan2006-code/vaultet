@@ -37,8 +37,43 @@ ok('my message is a green bubble', await pg.evaluate(()=>getComputedStyle(docume
 ok('AI message is plain full-width text (no leading icon, ds56)', await pg.evaluate(()=>{const m=document.querySelector('.ai-chat-msg.role-model');return getComputedStyle(m,'::after').content==='none'&&parseFloat(getComputedStyle(m).paddingLeft)===0;}));
 ok('suggestions gone once there is a conversation', (await pg.locator('.v-chat-sug').count())===0);
 await pg.screenshot({path:shots+'r5-chat.png'});
-await pg.evaluate(()=>{ saveAIChatHistory([]); renderAiChatBubbles(); }); await pg.waitForTimeout(200);
+// ds110: rich Markdown, edit-mode cancel bar, scroll-to-bottom button
+await pg.evaluate(()=>{
+  saveAIChatHistory([
+    {role:'user',text:'เทียบเดือนนี้กับเดือนก่อน'},
+    {role:'model',text:'### สรุปสั้นๆ\n**ภาพรวมปกติ**\n- ค่ากิน **฿1,200**\n- ค่ารถ **฿450**\n\n| หมวด | เดือนนี้ |\n|---|---|\n| ค่ากิน | ฿1,200 |\n| ค่ารถ | ฿450 |'}
+  ]);
+  renderAiChatBubbles();
+});
+await pg.waitForTimeout(200);
+ok('ds110: rich markdown renders heading, bullets, table, bold text & money', await pg.evaluate(()=>!!document.querySelector('.v-md-h') && document.querySelectorAll('.v-md-ul li').length===2 && !!document.querySelector('.v-md-tbl td.is-num') && !!document.querySelector('.v-md-b') && !!document.querySelector('.v-md-num')));
+await pg.click('.ai-chat-msg.role-user [data-action="edit"]'); await pg.waitForTimeout(150);
+ok('ds110: edit button opens edit bar with cancel button', await vis('#aiEditBar') && (await pg.inputValue('#aiChatInput'))==='เทียบเดือนนี้กับเดือนก่อน');
+await pg.click('#aiEditCancelBtn'); await pg.waitForTimeout(150);
+ok('ds110: cancel edit hides bar, clears input, keeps messages', !(await vis('#aiEditBar')) && (await pg.inputValue('#aiChatInput'))==='' && (await pg.locator('.ai-chat-msg').count())===2);
+await pg.evaluate(()=>{
+  const h=[];
+  for(let i=0;i<10;i++){ h.push({role:'user',text:'คำถามที่ '+i}); h.push({role:'model',text:'คำตอบยาวข้อ '+i+'\n\nบรรทัดที่หนึ่ง\nบรรทัดที่สอง\nบรรทัดที่สาม'}); }
+  saveAIChatHistory(h); renderAiChatBubbles();
+  const b=document.getElementById('aiAnalystBody'); b.scrollTop=0; b.dispatchEvent(new Event('scroll'));
+});
+await pg.waitForTimeout(200);
+ok('ds110: scrolling up shows scroll-to-bottom button', await vis('#aiScrollBottomBtn'));
+await pg.click('#aiScrollBottomBtn');
+await pg.waitForFunction(()=>{const b=document.getElementById('aiAnalystBody');return b&&b.scrollHeight-b.scrollTop-b.clientHeight<=10;},null,{timeout:2000});
+ok('ds110: clicking scroll-to-bottom returns to bottom and hides button', !(await vis('#aiScrollBottomBtn')) && await pg.evaluate(()=>{const b=document.getElementById('aiAnalystBody');return b.scrollHeight-b.scrollTop-b.clientHeight<=10;}));
+// ds110: context-aware suggestion when a budget is over
+await pg.evaluate(()=>{
+  const mk=monthKey(todayISO()), now=new Date().toISOString();
+  budgets.push({id:'bt1',kind:'expense',category:'กิน',categories:['กิน'],name:'กิน',amount:500,period:'monthly',month:mk,enabled:true,createdAt:now,updatedAt:now});
+  saveBudgets();
+  entries.push({id:'be1',type:'expense',category:'กิน',amount:750,date:todayISO(),accountId:'a1',note:''});
+  saveEntries();
+  saveAIChatHistory([]); renderAiChatBubbles();
+});
+await pg.waitForTimeout(200);
 ok('suggestions come back for a fresh chat', (await pg.locator('.v-chat-sug').count())===4);
+ok('ds110: over-budget category surfaces in suggested prompts while slot 1 stays default', await pg.evaluate(()=>{const tx=[...document.querySelectorAll('.v-chat-sug')].map(x=>x.textContent.trim());return tx[0]==='สรุปการเงินเดือนนี้ให้หน่อย'&&tx.slice(1).some(t=>t.includes('กิน')&&t.includes('เกินแล้ว'));}));
 
 // ---- ตั้งค่า ----
 await pg.evaluate(()=>vaultetOpenSettings()); await pg.waitForTimeout(500);

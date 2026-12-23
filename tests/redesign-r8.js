@@ -17,6 +17,7 @@ await pg.evaluate(()=>{const d=loadAllChats();const now=new Date().toISOString()
 await pg.evaluate(()=>vaultetGo('chat')); await pg.waitForTimeout(300);
 await pg.click('#uxChatMenuBtn'); await pg.waitForTimeout(400);
 ok('no X buttons in history rows', (await pg.locator('#aiMenuHist .v-aimenu-chat-del').count())===0 && (await pg.locator('#aiMenuHist .v-aimenu-chat').count())===2);
+ok('ds110: history rows show compact timestamps', (await pg.locator('#aiMenuHist .v-aimenu-chat-m').count())===2 && (await pg.evaluate(()=>[...document.querySelectorAll('#aiMenuHist .v-aimenu-chat-m')].every(e=>e.textContent.trim().length>0))));
 // แตะสั้น = เปิดแชท (ไม่เปิดเมนูย่อย)
 const row=pg.locator('#aiMenuHist .v-aimenu-chat-main').nth(1);
 await row.click(); await pg.waitForTimeout(600);
