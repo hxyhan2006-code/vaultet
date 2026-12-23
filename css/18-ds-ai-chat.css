@@ -32,13 +32,14 @@ html body .v-chat-jump[hidden] { display: none !important; }
 html body .v-chat-jump .v-ic { width: 18px; height: 18px; stroke-width: 2; }
 html body .v-chat-jump:active { transform: scale(.92); }
 
-/* แถบสถานะกำลังแก้ไขข้อความ + ปุ่มยกเลิก */
-html body .v-chat-editbar { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; margin: 4px 0 2px; background: var(--v-surface); border: 1px solid color-mix(in srgb, var(--v-accent) 34%, var(--v-line)); border-radius: 14px; font-size: 13px; color: var(--v-fg); }
+/* แถบสถานะกำลังแก้ไขข้อความ + ปุ่มยกเลิก (ds113: เรียบ เบา ไม่ซ้อนกรอบ) */
+html body .v-chat-editbar { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 13px; margin: 4px 0 6px; min-height: 38px; background: var(--v-surface); border: 1px solid var(--v-line); border-radius: 999px; font-size: 12.5px; color: var(--v-fg); }
 html body .v-chat-editbar[hidden] { display: none !important; }
-html body .v-chat-editbar-ic { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: rgba(29,185,84,.14); border: 1px solid rgba(29,185,84,.28); color: var(--v-accent); }
-html body .v-chat-editbar-ic .v-ic { width: 14px; height: 14px; }
-html body .v-chat-editbar-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--v-muted); }
-html body .v-chat-editbar-x { flex: none; min-height: 28px; padding: 0 11px; border-radius: 999px; background: var(--v-surface-2); border: 1px solid var(--v-line); color: var(--v-fg); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+html body .v-chat-editbar-ic { flex: none; width: 18px; height: 18px; border-radius: 0; display: grid; place-items: center; background: none; border: 0; color: var(--v-accent); }
+html body .v-chat-editbar-ic .v-ic { width: 15px; height: 15px; stroke-width: 1.9; }
+html body .v-chat-editbar-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--v-muted); line-height: 1.3; }
+html body .v-chat-editbar-x { flex: none; min-height: 26px; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--v-surface-2); border: 0; color: var(--v-fg); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: opacity .12s ease, transform .12s ease; }
+html body .v-chat-editbar-x:active { opacity: .75; transform: scale(.95); }
 
 /* การ์ดยืนยันคำสั่ง AI ให้เข้าชุด Style A (ds107/ds109) */
 html body .v-act-card { border-radius: 16px; background: var(--v-surface); border: 1px solid var(--v-line); padding: 13px; }
