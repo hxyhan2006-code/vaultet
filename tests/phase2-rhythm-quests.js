@@ -148,7 +148,21 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   ok('tapping a frequent chip fills amount, note, and category and jumps to step 2', filled.amt === '60' && filled.note === 'ข้าวมันไก่' && filled.cat === 'กิน' && filled.step === 2);
   await pg.click('#submitBtn');
   await pg.waitForTimeout(350);
-  const snackShown = await pg.evaluate(() => !!document.querySelector('#vSnack.is-on'));
+  const saveToast = await pg.evaluate(() => {
+    const el = document.getElementById('vSnack');
+    if(!el) return null;
+    const r = el.getBoundingClientRect();
+    const act = el.querySelector('.v-snack-act');
+    return { on: el.classList.contains('is-on'), compact: el.classList.contains('is-compact'), txt: el.querySelector('.v-snack-msg')?.textContent.trim() || '', actHidden: !!(act && act.hidden), cx: r.left + r.width/2, cy: r.top + r.height/2 };
+  });
+  if(saveToast && saveToast.on){
+    await pg.mouse.move(saveToast.cx, saveToast.cy);
+    await pg.mouse.down();
+    await pg.mouse.move(saveToast.cx, saveToast.cy + 50, { steps: 6 });
+    await pg.mouse.up();
+    await pg.waitForTimeout(250);
+  }
+  const toastGone = await pg.evaluate(() => !document.querySelector('#vSnack.is-on'));
   await pg.evaluate(() => vaultetGo('game'));
   await pg.waitForTimeout(250);
   const afterSave = await pg.evaluate(() => ({
@@ -156,7 +170,7 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
     hasNoSpendBtn: !!document.getElementById('vNoSpendBtn'),
   }));
   ok('saving an expense auto-clears no-spend today and hides the button', !afterSave.noSpendToday && !afterSave.hasNoSpendBtn);
-  ok('saving an expense shows no post-save undo snackbar', !snackShown);
+  ok('saving an expense shows compact toast without undo and swipes down to dismiss', !!saveToast && saveToast.on && saveToast.compact && saveToast.txt === 'บันทึกเรียบร้อยแล้ว' && saveToast.actHidden && toastGone);
 
   // Verify hidden in edit mode
   await pg.evaluate(() => openForm(entries[0]));

@@ -13,10 +13,10 @@
 ## Tech Stack และโครงสร้างไฟล์สำคัญ
 - **Stack**: Vanilla HTML/CSS/ES6+ JS บน global scope เดียวกัน ไม่มี bundler · Google Fonts (`IBM Plex Sans Thai`, `IBM Plex Mono`) · Google Identity Services (`drive.file`) สำหรับสำรอง Drive · Gemini API + OpenRouter fallback · Twelve Data + `open.er-api.com` สำหรับราคาหุ้น/อัตราแลกเปลี่ยน · `package.json` ใช้เฉพาะรันเทสต์ Playwright
 - **ไฟล์ราก**:
-  - `index.html` (864 บรรทัด) — โครงหน้าทั้งหมด, สคริปต์กันแวบตอนเปิดแอปเมื่อเปิดล็อก (`vlock_v1`), แท็ก `<link>` 18 ตัว + `<script>` 39 ตัว = 57 แท็กแบบ `?v=dsN` (ปัจจุบัน `ds121`)
+  - `index.html` (864 บรรทัด) — โครงหน้าทั้งหมด, สคริปต์กันแวบตอนเปิดแอปเมื่อเปิดล็อก (`vlock_v1`), แท็ก `<link>` 18 ตัว + `<script>` 39 ตัว = 57 แท็กแบบ `?v=dsN` (ปัจจุบัน `ds122`)
   - `dialog.js` — กล่องโต้ตอบในแอป (`vaultetConfirm/Ask/Alert/Form/Prompt/Choice`), แผ่นล่าง (`vaultetPick`/`vaultetPickDate`/`vaultetCalendar`/`vaultetSnack`), `vaultetDateLabel`, `vaultetIcon`, และ `vaultetEnhanceField`
   - `openrouter.js` (`window.vaultetOR`) — ตัวสำรอง OpenRouter, แปลงฟอร์แมต, เพดานค่าใช้จ่าย, เลือกโมเดล
-  - `ui.js` — `UI_VERSION` (`"ds121"`), หน้าตั้งค่า (`#ux-more`; ไม่มีสวิตช์เควสแล้ว), เมนู AI (`#aiMenu` + ประวัติแชท `#aiMenuHist`), ศูนย์แจ้งเตือน, ล็อกการเลื่อนหน้า, แถบเช็กรุ่นใหม่ (`index.html?chk=...`)
+  - `ui.js` — `UI_VERSION` (`"ds122"`), หน้าตั้งค่า (`#ux-more`; ไม่มีสวิตช์เควสแล้ว), เมนู AI (`#aiMenu` + ประวัติแชท `#aiMenuHist`), ศูนย์แจ้งเตือน, ล็อกการเลื่อนหน้า, แถบเช็กรุ่นใหม่ (`index.html?chk=...`)
   - `sw.js` — Service Worker (`CACHE = 'vaultet-shell-v8'`, `HTML_WAIT = 1200`): ไฟล์ `?v=dsN` ใช้ cache-first, `index.html` แข่งเน็ตไม่เกิน 1.2 วิแล้วถอยใช้ cache, ข้าม `?chk=`, ติดตั้งแล้วแคชไฟล์ `?v=dsN` ทุกตัวที่อยู่ใน `index.html`
   - `manifest.webmanifest`, `icon-d-{180,192,512}.png`, `_config.yml` (รายการ exclude ของ GitHub Pages)
 - **ลำดับโหลดสคริปต์ใน `index.html` (สำคัญ ห้ามสลับ)**:
@@ -43,7 +43,7 @@
 - ธีมมืดแบบแอปธนาคาร เรียบ นิ่ง ไม่กระโดด ออกแบบสำหรับจอกว้าง ~380px จัดกึ่งกลาง · ไอคอนแอปตัว V สีเขียวบนพื้นดำสนิท
 - **ห้ามใช้ `alert`/`confirm`/`prompt` ของเบราว์เซอร์** ใช้ API ใน `dialog.js` เท่านั้น (`vaultetEnhanceField` เปลี่ยน `<select>`/`input[type=date|month]` ที่ไม่มี `data-native` เป็นปุ่ม `.v-fbtn-auto` อัตโนมัติ)
 - **ห้ามใช้เครื่องหมาย `✓` / `✗` บน UI** (ใช้คำไทยธรรมดา เช่น "ลบแล้ว" "ยืนยัน") · **ห้ามใช้อีโมจิเป็นไอคอน** (ใช้ SVG / `window.vaultetIcon`)
-- ประวัติแชทอยู่ในเมนู AI (`#aiMenuHist`: แตะเปิด กดค้างเปลี่ยนชื่อ/ลบ ไม่มีปุ่มกากบาทต่อแถว) · **ห้ามนำของที่เคยตัดออกกลับมา**: ปุ่มประวัติแชทแยกบนหัวแชท (`#aiChatHistoryBtn`), ปุ่มเทียบโมเดล, ระบบลากจัดเรียงทางลัด, ตัวนับการใช้งานจำลอง, การ์ดคะแนน Financial Brain, หน้า Forecast, ปุ่มลูกตาซ่อนตัวเลข (`#vEyeBtn`), ปุ่มลอย FAB, แท็บตั้งค่าที่แถบล่าง, แถบเพิ่มยอดหนี้ กยศ., ฟอร์มเป้าหมายซ้ำในหน้าโปรไฟล์, โค้ดสรุป Twin snapshot (`vaultet_twin_snapshot_v1`), ปุ่มพิมพ์ด้วย AI ในฟอร์ม (`#vAiEntryBtn`), แถวปุ่มลัดจำนวนเงิน (`#quickAmountRow`), และแถบแจ้งบันทึกแล้วพร้อมปุ่มย้อนหลังบันทึกรายการ (`#vSnack`)
+- ประวัติแชทอยู่ในเมนู AI (`#aiMenuHist`: แตะเปิด กดค้างเปลี่ยนชื่อ/ลบ ไม่มีปุ่มกากบาทต่อแถว) · **ห้ามนำของที่เคยตัดออกกลับมา**: ปุ่มประวัติแชทแยกบนหัวแชท (`#aiChatHistoryBtn`), ปุ่มเทียบโมเดล, ระบบลากจัดเรียงทางลัด, ตัวนับการใช้งานจำลอง, การ์ดคะแนน Financial Brain, หน้า Forecast, ปุ่มลูกตาซ่อนตัวเลข (`#vEyeBtn`), ปุ่มลอย FAB, แท็บตั้งค่าที่แถบล่าง, แถบเพิ่มยอดหนี้ กยศ., ฟอร์มเป้าหมายซ้ำในหน้าโปรไฟล์, โค้ดสรุป Twin snapshot (`vaultet_twin_snapshot_v1`), ปุ่มพิมพ์ด้วย AI ในฟอร์ม (`#vAiEntryBtn`), แถวปุ่มลัดจำนวนเงิน (`#quickAmountRow`), และแถบแจ้งบันทึกแบบยาวพร้อมปุ่มย้อนหลังบันทึกรายการ (ใช้เฉพาะ toast สั้นๆ แบบปัดปิดได้ "บันทึกเรียบร้อยแล้ว" ไม่มีปุ่มย้อน)
 
 ### ความปลอดภัย การเงิน และ AI
 - **ห้ามใส่คีย์ API/ความลับในโค้ด ไฟล์สำรอง หรือ commit**: `collectVaultetLocalStorage()` (`app/01-base.js`) สำรองทุกคีย์ที่ขึ้นต้น `finance_tracker_` หรือ `vaultet_` อัตโนมัติ → **ถ้าเพิ่มคีย์ความลับหรือคีย์เฉพาะเครื่องต้องเพิ่มใน `VAULTET_BACKUP_EXCLUDED_KEYS` เสมอ** (กำหนดใน `app/01-base.js`, `openrouter.js`, `app/12-portfolio.js`)

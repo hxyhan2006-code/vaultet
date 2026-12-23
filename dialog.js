@@ -433,24 +433,103 @@ window.vaultetPick = function(opts){
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 
-// ---------- แจ้งผลลอยล่างจอ พร้อมปุ่มทำต่อ (เช่น "ย้อน") ----------
-// vaultetSnack("บันทึกแล้ว · กิน ฿60", { action:"ย้อน", onAction(){ ... } })
+// ---------- แจ้งผลลอยล่างจอ (รองรับ toast สั้นแบบปัด/แตะปิดได้ และปุ่มทำต่อ) ----------
+// vaultetSnack("บันทึกเรียบร้อยแล้ว", { duration:2200, compact:true, dot:true })
 window.vaultetSnack = function(message, opts){
   const o = opts || {};
   let el = document.getElementById("vSnack");
   if(!el){
     el = document.createElement("div"); el.id = "vSnack"; el.className = "v-snack"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
-    el.innerHTML = '<span class="v-snack-msg"></span><button type="button" class="v-snack-act"></button>';
+    el.innerHTML = '<span class="v-snack-dot" aria-hidden="true" hidden></span><span class="v-snack-msg"></span><button type="button" class="v-snack-act"></button>';
     document.body.append(el);
   }
+  const compact = o.compact != null ? !!o.compact : !o.action;
+  const dot = el.querySelector(".v-snack-dot");
   const msg = el.querySelector(".v-snack-msg"), act = el.querySelector(".v-snack-act");
+  el.classList.toggle("is-compact", compact);
+  if(dot) dot.hidden = !o.dot;
   msg.textContent = message;
   act.hidden = !o.action; act.textContent = o.action || "";
   act.onclick = () => { hide(); if(o.onAction) o.onAction(); };
-  function hide(){ el.classList.remove("is-on"); }
+  function hide(dir){
+    clearTimeout(window.vaultetSnack._t);
+    clearTimeout(window.vaultetSnack._ct);
+    el.classList.remove("is-dragging");
+    if(dir === "left" || dir === "right" || dir === "down"){
+      el.style.transition = "transform .18s ease-out, opacity .18s ease-out";
+      el.style.transform = dir === "down" ? "translate3d(0, 56px, 0)" : (dir === "right" ? "translate3d(160px, 0, 0)" : "translate3d(-160px, 0, 0)");
+      el.style.opacity = "0";
+      el.classList.remove("is-on");
+      window.vaultetSnack._ct = setTimeout(() => {
+        if(!el.classList.contains("is-on")){ el.style.transform = ""; el.style.opacity = ""; el.style.transition = ""; }
+      }, 220);
+    }else{
+      el.style.transform = ""; el.style.opacity = ""; el.style.transition = "";
+      el.classList.remove("is-on");
+    }
+  }
+  if(!el._vSwipeBound){
+    el._vSwipeBound = true;
+    let active = false, pid = null, sx = 0, sy = 0, dx = 0, dy = 0, st = 0, axis = null, moved = false;
+    el.addEventListener("pointerdown", e => {
+      if(!el.classList.contains("is-on") || e.button > 0 || e.target.closest(".v-snack-act")) return;
+      active = true; pid = e.pointerId; sx = e.clientX; sy = e.clientY; dx = 0; dy = 0; st = Date.now(); axis = null; moved = false;
+      clearTimeout(window.vaultetSnack._t);
+      try{ el.setPointerCapture(pid); }catch(err){}
+    });
+    window.addEventListener("pointermove", e => {
+      if(!active || e.pointerId !== pid) return;
+      dx = e.clientX - sx; dy = e.clientY - sy;
+      if(!axis && Math.hypot(dx, dy) >= 7){
+        axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+        moved = true;
+        el.classList.add("is-dragging");
+      }
+      if(!axis) return;
+      if(axis === "x"){
+        const p = Math.min(1, Math.abs(dx) / 110);
+        el.style.transform = `translate3d(${dx}px, 0, 0)`;
+        el.style.opacity = String(Math.max(0.15, 1 - p * 0.85));
+      }else{
+        const ty = dy > 0 ? dy : dy * 0.18;
+        const p = Math.min(1, Math.max(0, dy) / 56);
+        el.style.transform = `translate3d(0, ${ty}px, 0)`;
+        el.style.opacity = String(Math.max(0.15, 1 - p * 0.85));
+      }
+    });
+    const finish = e => {
+      if(!active || e.pointerId !== pid) return;
+      active = false;
+      try{ el.releasePointerCapture(pid); }catch(err){}
+      const dt = Math.max(1, Date.now() - st);
+      if(e.type !== "pointercancel"){
+        if(axis === "x" && (Math.abs(dx) >= 44 || (Math.abs(dx) >= 20 && Math.abs(dx) / dt > 0.3))){
+          if(el._vHide) el._vHide(dx >= 0 ? "right" : "left");
+          return;
+        }
+        if(axis === "y" && (dy >= 26 || (dy >= 12 && dy / dt > 0.22))){
+          if(el._vHide) el._vHide("down");
+          return;
+        }
+        if(!moved && Math.hypot(dx, dy) < 8 && el.classList.contains("is-compact")){
+          if(el._vHide) el._vHide();
+          return;
+        }
+      }
+      el.classList.remove("is-dragging");
+      el.style.transform = ""; el.style.opacity = ""; el.style.transition = "";
+      window.vaultetSnack._t = setTimeout(() => { if(el._vHide) el._vHide(); }, Math.min(el._vDur || 2200, 2000));
+    };
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+  }
   clearTimeout(window.vaultetSnack._t);
-  el.classList.remove("is-on"); void el.offsetWidth; el.classList.add("is-on");
-  window.vaultetSnack._t = setTimeout(hide, o.duration || 5000);
+  clearTimeout(window.vaultetSnack._ct);
+  el.style.transform = ""; el.style.opacity = ""; el.style.transition = "";
+  el.classList.remove("is-dragging", "is-on"); void el.offsetWidth; el.classList.add("is-on");
+  el._vHide = hide;
+  el._vDur = o.duration || (compact ? 2400 : 5000);
+  window.vaultetSnack._t = setTimeout(hide, el._vDur);
   return hide;
 };
 

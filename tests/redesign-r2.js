@@ -105,11 +105,28 @@ ok('step 2: typing a note keeps keypad absent and save ready', !(await vis('#vKe
 await pg.click('.v-chip[data-cat="กิน"]'); await pg.waitForTimeout(150);
 await pg.screenshot({path:shots+'r2-step2-details.png'});
 
-// บันทึก → ไม่มีแถบแจ้ง/ปุ่มย้อนเด้งหลังบันทึกแล้ว (ds121)
-await pg.click('#submitBtn'); await pg.waitForTimeout(400);
+// บันทึก → toast สั้น "บันทึกเรียบร้อยแล้ว" ไม่มีปุ่มย้อน ปัดขวาปิดได้
+await pg.click('#submitBtn'); await pg.waitForTimeout(300);
 let es=await entries();
 ok('entry saved with keypad amount, picked account and date', es.length===1 && es[0].amount===60 && es[0].accountId==='a2' && es[0].date===d15 && es[0].note==='ข้าวเที่ยง');
-ok('no post-save undo snackbar appears', !(await vis('#vSnack.is-on')));
+const toastInfo = await pg.evaluate(() => {
+  const el = document.querySelector('#vSnack');
+  if(!el) return null;
+  const r = el.getBoundingClientRect();
+  const dot = el.querySelector('.v-snack-dot');
+  const act = el.querySelector('.v-snack-act');
+  return { on: el.classList.contains('is-on'), compact: el.classList.contains('is-compact'), txt: el.querySelector('.v-snack-msg')?.textContent.trim() || '', dotVis: !!(dot && !dot.hidden), actHidden: !!(act && act.hidden), w: Math.round(r.width), hasCheck: /[✓✔✗✘]/.test(el.innerText), cx: r.left + r.width/2, cy: r.top + r.height/2 };
+});
+ok('compact save toast shows short message, dot, no undo button, no check marks', !!toastInfo && toastInfo.on && toastInfo.compact && toastInfo.txt==='บันทึกเรียบร้อยแล้ว' && toastInfo.dotVis && toastInfo.actHidden && toastInfo.w < 260 && !toastInfo.hasCheck);
+await pg.screenshot({path:shots+'r2-save-toast.png'});
+if(toastInfo){
+  await pg.mouse.move(toastInfo.cx, toastInfo.cy);
+  await pg.mouse.down();
+  await pg.mouse.move(toastInfo.cx + 90, toastInfo.cy, { steps: 6 });
+  await pg.mouse.up();
+  await pg.waitForTimeout(250);
+}
+ok('horizontal swipe dismisses save toast', !(await vis('#vSnack.is-on')));
 
 // แก้ไขรายการเดิม: เปิดตรงหน้า 2 เลย, แตะการ์ดสรุปย้อนไปแก้ยอดที่หน้า 1
 await pg.evaluate(()=>{ entries.unshift({id:'x1',type:'expense',category:'คาเฟ่',amount:45,note:'',date:new Date().toISOString().slice(0,10),accountId:'a1'}); saveEntries(); render(); });
@@ -119,8 +136,15 @@ await pg.screenshot({path:shots+'r2-edit-step2.png'});
 await pg.click('#vFormSummary'); await pg.waitForTimeout(350);
 ok('tapping summary card slides back to step 1', (await pg.evaluate(()=>vaultetFormStep()))===1 && await vis('#vKeypad'));
 await key('0'); await pg.click('#vStepNextBtn'); await pg.waitForTimeout(300);
-await pg.click('#submitBtn'); await pg.waitForTimeout(400);
-ok('editing saves 450 and shows no undo snack', (await entries()).find(e=>e.id==='x1').amount===450 && !(await vis('#vSnack.is-on')));
+await pg.click('#submitBtn'); await pg.waitForTimeout(300);
+const editToast = await pg.evaluate(() => {
+  const el = document.querySelector('#vSnack');
+  const act = el && el.querySelector('.v-snack-act');
+  return { on: !!(el && el.classList.contains('is-on') && el.classList.contains('is-compact')), txt: el?.querySelector('.v-snack-msg')?.textContent.trim() || '', actHidden: !!(act && act.hidden) };
+});
+ok('editing saves 450 and shows compact toast with no undo button', (await entries()).find(e=>e.id==='x1').amount===450 && editToast.on && editToast.txt==='บันทึกเรียบร้อยแล้ว' && editToast.actHidden);
+await pg.click('#vSnack'); await pg.waitForTimeout(250);
+ok('tapping compact save toast dismisses it', !(await vis('#vSnack.is-on')));
 
 ok('no check marks in the sheet', !/[✓✔]/.test(await pg.evaluate(()=>document.getElementById('overlay').innerText)));
 ok('no native dialogs', native.n===0);

@@ -279,19 +279,20 @@
     }
   };
 
-  // ---------- บันทึกรายการใหม่แล้ว: สั่นเบาๆ + อัปเดตความคืบหน้าเควส (ไม่เด้งแถบย้อนแล้ว ds121) ----------
-  let added = null;
+  // ---------- บันทึกรายการแล้ว: สั่นเบาๆ + แจ้ง toast สั้นๆ แบบปัดปิดได้ (ไม่มีปุ่มย้อน) ----------
+  let saved = null;
   const _ce = commitEntry;
   commitEntry = function(payload){
     const res = _ce.apply(this, arguments);
-    if(res && res.ok && res.entry && payload && !payload.editingId) added = res.entry;
+    if(res && res.ok && res.entry) saved = { entry: res.entry, isEdit: !!(payload && payload.editingId) };
     return res;
   };
-  submit.addEventListener("click", () => { added = null; }, true);
+  submit.addEventListener("click", () => { saved = null; }, true);
   submit.addEventListener("click", () => {
-    const en = added; added = null;
-    if(!en || overlay.classList.contains("open")) return;
+    const sv = saved; saved = null;
+    if(!sv || overlay.classList.contains("open")) return;
     if(typeof vaultetHaptic === "function") vaultetHaptic(12);
-    if(typeof vaultetCheckQuestProgress === "function") vaultetCheckQuestProgress();
+    if(!sv.isEdit && typeof vaultetCheckQuestProgress === "function") vaultetCheckQuestProgress();
+    if(typeof vaultetSnack === "function") vaultetSnack("บันทึกเรียบร้อยแล้ว", { duration: 2200, compact: true, dot: true });
   });
 })();

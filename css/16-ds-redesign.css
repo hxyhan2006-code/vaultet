@@ -236,10 +236,15 @@ html body .v-date-day.is-today { box-shadow: inset 0 0 0 1px var(--v-accent); }
 html body .v-date-day.is-on { background: var(--v-accent) !important; color: var(--v-accent-ink); font-weight: 600; box-shadow: none; }
 html body .v-date-day:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 1px; }
 
-/* แจ้งผลลอยล่างจอ + ปุ่มย้อน */
-.v-snack { position: fixed; left: 16px; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 100001; max-width: 448px; margin: 0 auto; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; background: var(--v-fg); color: var(--v-bg); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.45); font-family: var(--v-font); font-size: 14px; opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .2s ease, transform .2s ease; }
+/* แจ้งผลลอยล่างจอ (toast สั้นปัดปิดได้ + แถบพร้อมปุ่มทำต่อ) */
+.v-snack { position: fixed; left: 16px; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 100001; max-width: 448px; margin: 0 auto; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; background: var(--v-fg); color: var(--v-bg); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.45); font-family: var(--v-font); font-size: 14px; opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .2s ease, transform .2s ease; touch-action: none; user-select: none; -webkit-user-select: none; }
 .v-snack.is-on { opacity: 1; transform: none; pointer-events: auto; }
+.v-snack.is-dragging { transition: none !important; }
+.v-snack.is-compact { left: 0; right: 0; width: fit-content; max-width: min(320px, calc(100vw - 32px)); bottom: calc(92px + env(safe-area-inset-bottom, 0px)); min-height: 38px; gap: 8px; padding: 8px 16px; background: var(--v-surface-2); color: var(--v-fg); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; box-shadow: 0 10px 26px rgba(0,0,0,.52); font-size: 13px; font-weight: 500; cursor: pointer; }
+.v-snack-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--v-accent); }
+.v-snack-dot[hidden] { display: none; }
 .v-snack-msg { flex: 1; min-width: 0; }
+.v-snack.is-compact .v-snack-msg { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100vw - 76px); }
 html body .v-snack-act { flex: none; min-height: 40px; padding: 0 14px; background: none !important; border: 0 !important; color: #128a3e; font: inherit; font-weight: 600; cursor: pointer; }
 .v-snack-act[hidden] { display: none; }
 
