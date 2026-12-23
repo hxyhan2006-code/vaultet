@@ -72,6 +72,9 @@ await pg.click('#vRepCats .v-rcat-btn >> nth=0'); await pg.waitForTimeout(300);
 ok('tapping category opens bottom sheet with full name, mini chart, and 2 entries', await pg.evaluate(()=>{
   const ov=document.getElementById('reportCatOverlay');
   const mbars=[...ov.querySelectorAll('button.v-rsheet-mbar')];
+  const sh=ov.querySelector('.v-rsheet').getBoundingClientRect();
+  const mini=ov.querySelector('#vRepSheetMini').getBoundingClientRect();
+  window.__rsheetGeo={ h: Math.round(sh.height), miniTop: Math.round(mini.top) };
   return !!ov && ov.classList.contains('open')
     && document.getElementById('vRepSheetTitle').textContent==='กิน'
     && ov.innerText.includes('฿500')
@@ -88,11 +91,16 @@ ok('peeking last month mini bar updates only sheet (฿1,000, 1 entry), leaving 
     && document.getElementById('vRepNext').disabled;
 }));
 await pg.click('#reportCatOverlay button.v-rsheet-mbar[data-slot="0"]'); await pg.waitForTimeout(220);
-ok('peeking an empty month mini bar shows ฿0 and empty message cleanly', await pg.evaluate(()=>{
+ok('peeking an empty month mini bar shows ฿0, empty message, and keeps sheet/chart position fixed', await pg.evaluate(()=>{
   const ov=document.getElementById('reportCatOverlay');
+  const sh=ov.querySelector('.v-rsheet').getBoundingClientRect();
+  const mini=ov.querySelector('#vRepSheetMini').getBoundingClientRect();
+  const g=window.__rsheetGeo||{h:0,miniTop:0};
   return document.getElementById('vRepSheetTop').textContent.includes('฿0')
     && ov.querySelectorAll('button.v-rsheet-row').length===0
-    && ov.innerText.includes('ไม่มีรายการในหมวดนี้');
+    && ov.innerText.includes('ไม่มีรายการในหมวดนี้')
+    && Math.abs(Math.round(sh.height)-g.h)<=1
+    && Math.abs(Math.round(mini.top)-g.miniTop)<=1;
 }));
 await pg.click('#reportCatOverlay button.v-rsheet-mbar[data-slot="5"]'); await pg.waitForTimeout(220);
 await pg.click('#reportCatOverlay button.v-rsheet-row >> nth=0'); await pg.waitForTimeout(250);

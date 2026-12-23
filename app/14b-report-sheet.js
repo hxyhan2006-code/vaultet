@@ -62,28 +62,33 @@
       if(entry && typeof openForm === "function") openForm(entry);
     });
 
-    // ปัดลงเพื่อปิดแผ่น (ลากจากขีดจับ/หัวข้อ หรือตอนเลื่อนเนื้อหาอยู่บนสุด)
+    // ปัดลงเพื่อปิดแผ่น (ลากจากขีดจับ/หัวข้อ หรือตอนเลื่อนลิสต์อยู่บนสุด; ไม่จับการแตะแท่งกราฟจิ๋ว)
     const sheet = ov.querySelector(".v-rsheet");
     if(sheet){
-      let dragging = false, startY = 0, startT = 0, curDy = 0;
+      let dragging = false, startX = 0, startY = 0, startT = 0, curDy = 0;
       const canStart = target => {
-        if(target.closest(".v-rsheet-grip, .modal-header")) return true;
-        return !bodyEl || bodyEl.scrollTop <= 0;
+        if(target.closest("button.v-rsheet-mbar")) return false;
+        if(target.closest(".v-rsheet-grip, .modal-header, .v-rsheet-top, .v-rsheet-lhead")) return true;
+        const listWrap = ov.querySelector("#vRepSheetListWrap");
+        return !listWrap || listWrap.scrollTop <= 0;
       };
       sheet.addEventListener("touchstart", e => {
         if(!ov.classList.contains("open") || e.touches.length !== 1) return;
         if(!canStart(e.target)) return;
         dragging = false;
+        startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         startT = Date.now();
         curDy = 0;
       }, { passive: true });
       sheet.addEventListener("touchmove", e => {
         if(!startT || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - startX;
         const dy = e.touches[0].clientY - startY;
         if(!dragging){
-          if(dy < 6) return;
-          if(bodyEl && bodyEl.scrollTop > 0 && !e.target.closest(".v-rsheet-grip, .modal-header")){
+          if(dy < 14 || Math.abs(dy) < Math.abs(dx) * 1.2) return;
+          const listWrap = ov.querySelector("#vRepSheetListWrap");
+          if(listWrap && listWrap.scrollTop > 0 && !e.target.closest(".v-rsheet-grip, .modal-header, .v-rsheet-top, .v-rsheet-lhead")){
             startT = 0; return;
           }
           dragging = true;
@@ -118,11 +123,20 @@
     if(ov) ov.classList.remove("open");
   }
 
-  function swapAnim(el){
+  let listAnim = null;
+  function swapListAnim(el){
     if(!el) return;
+    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if(typeof el.animate === "function"){
+      try{ if(listAnim) listAnim.cancel(); }catch(e){}
+      listAnim = el.animate(
+        [{ opacity: 0.45, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
+        { duration: 180, easing: "cubic-bezier(.22, 1, .36, 1)" }
+      );
+      return;
+    }
     el.classList.remove("is-swap");
-    void el.offsetWidth;
-    el.classList.add("is-swap");
+    requestAnimationFrame(() => el.classList.add("is-swap"));
   }
 
   function buildCmpHtml(info, amount, prevAmount, prevLabel, moneyFn){
@@ -162,11 +176,14 @@
     const subEl = ov.querySelector("#vRepSheetSub");
     if(subEl) subEl.textContent = [periodLabel, curInfo.accLabel, pct + "%"].filter(Boolean).join(" · ");
 
-    const topEl = ov.querySelector("#vRepSheetTop");
-    if(topEl){
-      const amtColor = curInfo.type === "income" ? "var(--v-in)" : curInfo.type === "saving" ? "var(--v-save)" : "var(--v-fg)";
-      topEl.innerHTML = `<div class="v-rsheet-amt v-sens" style="color:${amtColor}">${esc(moneyFn(amount))}</div>`
-        + buildCmpHtml(curInfo, amount, prevAmount, prevLabel, moneyFn);
+    const amtEl = ov.querySelector("#vRepSheetAmt");
+    if(amtEl){
+      amtEl.style.color = curInfo.type === "income" ? "var(--v-in)" : curInfo.type === "saving" ? "var(--v-save)" : "var(--v-fg)";
+      amtEl.textContent = moneyFn(amount);
+    }
+    const cmpEl = ov.querySelector("#vRepSheetCmp");
+    if(cmpEl){
+      cmpEl.innerHTML = buildCmpHtml(curInfo, amount, prevAmount, prevLabel, moneyFn);
     }
 
     // อัปเดตแท่งกราฟจิ๋วบน DOM เดิม (ไม่ลบสร้างใหม่ เพื่อให้สี/สถานะไหลสมูท)
@@ -178,6 +195,9 @@
       const fill = btn.querySelector(".v-rsheet-mcol i");
       if(fill) fill.style.background = isOn ? col : "";
     });
+
+    const lheadEl = ov.querySelector("#vRepSheetLhead");
+    if(lheadEl) lheadEl.textContent = `รายการทั้งหมด (${list.length})`;
 
     const wrapEl = ov.querySelector("#vRepSheetListWrap");
     if(wrapEl){
@@ -196,12 +216,9 @@
           }).join("")
           + (list.length > 60 ? `<div class="v-rsheet-more">และอีก ${list.length - 60} รายการ</div>` : "")
         : `<div class="v-rempty">ไม่มีรายการในหมวดนี้</div>`;
-      wrapEl.innerHTML = `<div class="v-rsheet-lhead">รายการทั้งหมด (${list.length})</div><div class="v-rsheet-list">${listHtml}</div>`;
-    }
-
-    if(animate){
-      swapAnim(topEl);
-      swapAnim(wrapEl);
+      wrapEl.scrollTop = 0;
+      wrapEl.innerHTML = `<div class="v-rsheet-list" id="vRepSheetList">${listHtml}</div>`;
+      if(animate) swapListAnim(wrapEl.querySelector("#vRepSheetList"));
     }
   }
 
@@ -249,7 +266,7 @@
 
     if(bodyEl){
       bodyEl.scrollTop = 0;
-      bodyEl.innerHTML = `<div class="v-rsheet-top" id="vRepSheetTop"></div>${miniHtml}<div class="v-rsheet-lwrap" id="vRepSheetListWrap"></div>`;
+      bodyEl.innerHTML = `<div class="v-rsheet-top" id="vRepSheetTop"><div class="v-rsheet-amt v-sens" id="vRepSheetAmt"></div><div class="v-rsheet-cmp-slot" id="vRepSheetCmp"></div></div>${miniHtml}<div class="v-rsheet-lhead" id="vRepSheetLhead"></div><div class="v-rsheet-lwrap" id="vRepSheetListWrap"></div>`;
     }
     renderSlot(false);
     // บังคับ layout รอบแรกหลังเพิ่มเข้า DOM เพื่อให้สไลด์ขึ้นนุ่มตั้งแต่แตะครั้งแรก
