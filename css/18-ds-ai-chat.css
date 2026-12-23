@@ -107,10 +107,12 @@ html body .ai-chat-latency { margin-top: 4px; opacity: .78; }
 }
 
 /* ds115: Smart AI Memory — แถบสรุป + ปุ่มจัดระเบียบ, ป้ายถาวร/ชั่วคราว/ปักหมุด, และกล่องยืนยันจัดระเบียบ */
+html body #toast.toast { z-index: 100002 !important; }
 html body .v-mem-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 8px; padding-bottom: 10px; border-bottom: 1px solid var(--v-line); }
-html body .v-mem-stat { font-size: 12px; color: var(--v-muted); font-variant-numeric: tabular-nums; min-width: 0; }
+html body .v-mem-stat { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--v-muted); font-variant-numeric: tabular-nums; min-width: 0; line-height: 1.3; }
+html body .v-mem-last { font-size: 11px; color: var(--v-muted); opacity: .82; }
 html body .v-mem-tidy-btn {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px;
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px;
   border-radius: 999px; background: rgba(29,185,84,.14); border: 1px solid rgba(29,185,84,.32);
   color: var(--v-accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
   white-space: nowrap; transition: opacity .14s ease, transform .12s ease;
@@ -118,6 +120,35 @@ html body .v-mem-tidy-btn {
 html body .v-mem-tidy-btn .v-ic { width: 15px; height: 15px; flex: none; stroke-width: 1.9; }
 html body .v-mem-tidy-btn:active { transform: scale(.96); }
 html body .v-mem-tidy-btn:disabled { opacity: .45; cursor: default; transform: none; }
+html body .v-mem-tidy-btn.is-busy { opacity: .9; }
+html body .v-mem-tidy-btn.is-busy .v-ic { animation: vMemSpin .9s linear infinite; }
+html body .v-mem-tidy-btn.is-due::after {
+  content: ""; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--v-accent); border: 1.5px solid var(--v-surface);
+}
+@keyframes vMemSpin { to { transform: rotate(360deg); } }
+
+html body .v-mem-note {
+  padding: 8px 11px; margin: 0 0 8px; border-radius: 12px;
+  background: var(--v-surface-2); border: 1px solid var(--v-line);
+  font-size: 12px; line-height: 1.45; color: var(--v-muted);
+}
+html body .v-mem-note[hidden] { display: none !important; }
+html body .v-mem-note.is-busy {
+  display: flex; align-items: center; gap: 8px; color: var(--v-fg);
+  border-color: color-mix(in srgb, var(--v-accent) 34%, var(--v-line));
+}
+html body .v-mem-spin {
+  flex: none; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid rgba(29,185,84,.25); border-top-color: var(--v-accent);
+  animation: vMemSpin .75s linear infinite;
+}
+html body .v-mem-note.is-ok {
+  background: rgba(29,185,84,.12); border-color: rgba(29,185,84,.28); color: var(--v-accent);
+}
+html body .v-mem-note.is-err {
+  background: rgba(255,107,96,.12); border-color: rgba(255,107,96,.3); color: var(--v-out);
+}
 
 html body #aiMemoryList .memory-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; }
 html body .v-mem-main { flex: 1; min-width: 0; }
@@ -170,4 +201,6 @@ html body .v-tidy-why { font-size: 11.5px; color: var(--v-muted); line-height: 1
 @media (prefers-reduced-motion: reduce) {
   html body .v-mem-tidy-btn,
   html body .v-tidy-item { transition: none !important; }
+  html body .v-mem-tidy-btn.is-busy .v-ic,
+  html body .v-mem-spin { animation: none !important; }
 }

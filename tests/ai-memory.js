@@ -26,18 +26,27 @@ const ok = (name, cond) => console.log((cond ? 'PASS ' : 'FAIL ') + name);
   await pg.route(/accounts\.google\.com|fonts\./, r => r.abort());
 
   await pg.addInitScript(() => {
-    window.__memMock = { calls: 0, reply: null };
+    window.__memMock = { calls: 0, reply: null, plan: [], delayMs: 0 };
     const realFetch = window.fetch.bind(window);
-    window.fetch = (u, o) => {
+    window.fetch = async (u, o) => {
       u = String(u);
       if (!/generativelanguage/.test(u)) return realFetch(u, o);
       window.__memMock.calls++;
       let body = {}; try { body = JSON.parse(o.body); } catch (e) {}
       window.__memMock.lastBody = body;
+      if (window.__memMock.delayMs > 0) await new Promise(r => setTimeout(r, window.__memMock.delayMs));
+      const planned = window.__memMock.plan.shift();
+      if (planned) {
+        if (planned.status && planned.status !== 200) {
+          return new Response(planned.body || '{}', { status: planned.status, headers: { 'content-type': 'application/json' } });
+        }
+        const parts = planned.parts || [{ text: JSON.stringify(planned.reply || { summary: 'เรียบร้อย', changes: [] }) }];
+        return new Response(JSON.stringify({ candidates: [{ content: { role: 'model', parts }, finishReason: 'STOP' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
       const text = JSON.stringify(window.__memMock.reply || { summary: 'เรียบร้อย', changes: [] });
-      return Promise.resolve(new Response(JSON.stringify({
+      return new Response(JSON.stringify({
         candidates: [{ content: { role: 'model', parts: [{ text }] }, finishReason: 'STOP' }]
-      }), { status: 200, headers: { 'content-type': 'application/json' } }));
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
     };
     const now = new Date().toISOString();
     localStorage.setItem('finance_tracker_ai_apikeys_v1', JSON.stringify(['KEY-MEMTEST1']));
@@ -162,9 +171,21 @@ const ok = (name, cond) => console.log((cond ? 'PASS ' : 'FAIL ') + name);
   const edited = await pg.evaluate(() => loadAIMemory().find(m => m.id === 'legacy1'));
   ok('edit dialog saves text, kind=temp, and expiresAt', edited.text === 'สมบัติจากดันเจี้ยน = รายได้ YouTube' && edited.kind === 'temp' && edited.expiresAt === '2099-06-15' && !!edited.updatedAt);
 
-  // 8) AI Organizer ("จัดระเบียบด้วย AI") with confirmation preview & pin filtering
+  // 8) AI Organizer ("จัดระเบียบด้วย AI") with toast layering, due hint, busy state, confirmation preview & pin filtering
+  const layersAndHint = await pg.evaluate(() => {
+    const tz = parseInt(getComputedStyle(document.getElementById('toast')).zIndex || '0', 10);
+    const oz = parseInt(getComputedStyle(document.getElementById('settingsOverlay')).zIndex || '0', 10);
+    const note = document.getElementById('aiMemoryTidyStatus');
+    const due = document.getElementById('tidyAiMemoryBtn').classList.contains('is-due');
+    return { tz, oz, noteVis: !!note && !note.hidden, noteTxt: note ? note.textContent.trim() : '', due };
+  });
+  ok('ds116: #toast z-index sits above #settingsOverlay', layersAndHint.tz > layersAndHint.oz);
+  ok('ds116: due reminder appears locally for untidied list >= 6 items', layersAndHint.due && layersAndHint.noteVis && /ยังไม่เคยจัดระเบียบ/.test(layersAndHint.noteTxt));
+
   await pg.evaluate(() => {
     window.__memMock.calls = 0;
+    window.__memMock.delayMs = 500;
+    window.__memMock.plan = [];
     window.__memMock.reply = {
       summary: 'พบ 3 รายการที่ควรปรับให้เป็นปัจจุบัน',
       changes: [
@@ -177,6 +198,15 @@ const ok = (name, cond) => console.log((cond ? 'PASS ' : 'FAIL ') + name);
     };
   });
   await pg.click('#tidyAiMemoryBtn');
+  await pg.waitForTimeout(150);
+  const busy = await pg.evaluate(() => {
+    const b = document.getElementById('tidyAiMemoryBtn');
+    const n = document.getElementById('aiMemoryTidyStatus');
+    return { dis: b.disabled, busyCls: b.classList.contains('is-busy'), txt: b.textContent.trim(), noteCls: n.className, noteTxt: n.textContent.trim() };
+  });
+  ok('ds116: clicking tidy immediately shows inline busy spinner and disables button', busy.dis && busy.busyCls && /กำลังตรวจ/.test(busy.txt) && /is-busy/.test(busy.noteCls) && /กำลังให้ AI ตรวจ/.test(busy.noteTxt));
+  await pg.screenshot({ path: shots + 'memory-tidy-busy.png' });
+  await pg.evaluate(() => { window.__memMock.delayMs = 0; });
   await pg.waitForSelector('.v-tidy-dlg', { timeout: 5000 });
   const preview = await pg.evaluate(() => {
     const dlg = document.querySelector('.v-tidy-dlg');
@@ -196,13 +226,50 @@ const ok = (name, cond) => console.log((cond ? 'PASS ' : 'FAIL ') + name);
   await pg.click('.v-tidy-dlg .v-dlg-ok');
   await pg.waitForTimeout(300);
 
-  const afterTidy = await pg.evaluate(() => loadAIMemory());
+  const afterTidy = await pg.evaluate(() => ({
+    mem: loadAIMemory(),
+    at: localStorage.getItem('vaultet_ai_memory_tidy_at_v1') || '',
+    statTxt: document.getElementById('aiMemoryStat')?.textContent || '',
+    due: document.getElementById('tidyAiMemoryBtn').classList.contains('is-due')
+  }));
   ok('confirmed tidy updates selected items, skips unchecked item, and protects pinned', (
-    afterTidy.some(m => m.id === 'legacy1' && m.kind === 'evergreen' && m.expiresAt === null && /คำว่า/.test(m.text)) &&
-    afterTidy.some(m => m.id === 'tmpFut') &&
-    afterTidy.some(m => m.text === 'จ่ายค่าหอล่วงหน้าช่วงปลายเดือนทุกเดือน' && m.kind === 'evergreen') &&
-    afterTidy.some(m => m.id === 'pin1' && m.pinned === true)
+    afterTidy.mem.some(m => m.id === 'legacy1' && m.kind === 'evergreen' && m.expiresAt === null && /คำว่า/.test(m.text)) &&
+    afterTidy.mem.some(m => m.id === 'tmpFut') &&
+    afterTidy.mem.some(m => m.text === 'จ่ายค่าหอล่วงหน้าช่วงปลายเดือนทุกเดือน' && m.kind === 'evergreen') &&
+    afterTidy.mem.some(m => m.id === 'pin1' && m.pinned === true)
   ));
+  ok('ds116: records last-tidied time and clears due dot', !!afterTidy.at && /จัดระเบียบล่าสุด/.test(afterTidy.statTxt) && !afterTidy.due);
+
+  // 9) Resilience: HTTP 400 on strict JSON mode retries without responseMimeType and filters thought parts
+  await pg.evaluate(() => {
+    window.__memMock.calls = 0;
+    window.__memMock.plan = [
+      { status: 400, body: '{"error":"unsupported responseMimeType"}' },
+      { status: 200, parts: [
+        { thought: true, text: 'ขอคิดก่อน {broken json' },
+        { text: 'นี่คือผลลัพธ์\n```json\n{"summary":"ตรวจเสร็จ","changes":[]}\n```' }
+      ] }
+    ];
+  });
+  await pg.click('#tidyAiMemoryBtn');
+  await pg.waitForTimeout(350);
+  const retryRes = await pg.evaluate(() => ({
+    calls: window.__memMock.calls,
+    noMime: !window.__memMock.lastBody?.generationConfig?.responseMimeType,
+    noteCls: document.getElementById('aiMemoryTidyStatus')?.className || '',
+    noteTxt: document.getElementById('aiMemoryTidyStatus')?.textContent.trim() || ''
+  }));
+  ok('ds116: retries without responseMimeType on 400 and filters Gemini thought parts', retryRes.calls === 2 && retryRes.noMime && /is-ok/.test(retryRes.noteCls) && /เรียบร้อยดี/.test(retryRes.noteTxt));
+
+  // 10) Honest inline error when AI quota is full (429)
+  await pg.evaluate(() => {
+    window.__memMock.calls = 0;
+    window.__memMock.plan = [{ status: 429 }, { status: 429 }, { status: 429 }, { status: 429 }];
+  });
+  await pg.click('#tidyAiMemoryBtn');
+  await pg.waitForFunction(() => /is-err/.test(document.getElementById('aiMemoryTidyStatus')?.className || ''), null, { timeout: 8000 });
+  const errNote = await pg.evaluate(() => document.getElementById('aiMemoryTidyStatus')?.textContent.trim() || '');
+  ok('ds116: shows honest inline 429 error inside Memory sheet', /429/.test(errNote) && /โควต้า/.test(errNote));
 
   ok('no native dialogs', native.n === 0);
   ok('no js errors', errs.length === 0);

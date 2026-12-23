@@ -269,15 +269,15 @@ function renderAIMemoryList(){
   const tidyBtn = document.getElementById("tidyAiMemoryBtn");
   if(typeof pruneExpiredAIMemory === "function") pruneExpiredAIMemory();
   const mem = loadAIMemory();
+  const tsInfo = typeof getMemoryTidyState === "function" ? getMemoryTidyState(mem) : null;
   if(stat){
-    if(!mem.length) stat.textContent = "ยังไม่มีความจำ";
-    else{
-      const pinN = mem.filter(m => m.pinned).length;
-      const tmpN = mem.filter(m => !m.pinned && m.kind === "temp").length;
-      stat.textContent = `${mem.length} ข้อ` + (pinN ? ` · ปักหมุด ${pinN}` : "") + (tmpN ? ` · ชั่วคราว ${tmpN}` : "");
-    }
+    const countTxt = !mem.length
+      ? "ยังไม่มีความจำ"
+      : `${mem.length} ข้อ` + (mem.filter(m => m.pinned).length ? ` · ปักหมุด ${mem.filter(m => m.pinned).length}` : "") + (mem.filter(m => !m.pinned && m.kind === "temp").length ? ` · ชั่วคราว ${mem.filter(m => !m.pinned && m.kind === "temp").length}` : "");
+    stat.innerHTML = `<span>${escapeHtml(countTxt)}</span>` + (tsInfo && tsInfo.lastAt ? `<small class="v-mem-last">จัดระเบียบล่าสุด ${escapeHtml(chatTimeLabel(tsInfo.lastAt))}</small>` : "");
   }
   if(tidyBtn) tidyBtn.disabled = !mem.length;
+  if(typeof syncMemoryTidyHint === "function") syncMemoryTidyHint(mem);
   if(!mem.length){
     el.innerHTML = `<div class="empty-state">ยังไม่มีอะไรถูกจำไว้ — คุยกับ AI แล้วบอกว่า "จำไว้ด้วย" หรือเพิ่มเองด้านล่างได้เลย</div>`;
     return;
