@@ -47,10 +47,19 @@ await pg.evaluate(()=>{
 });
 await pg.waitForTimeout(200);
 ok('ds110: rich markdown renders heading, bullets, table, bold text & money', await pg.evaluate(()=>!!document.querySelector('.v-md-h') && document.querySelectorAll('.v-md-ul li').length===2 && !!document.querySelector('.v-md-tbl td.is-num') && !!document.querySelector('.v-md-b') && !!document.querySelector('.v-md-num')));
-await pg.click('.ai-chat-msg.role-user [data-action="edit"]'); await pg.waitForTimeout(150);
+ok('ds112: user bubble has no dangling edit button', (await pg.locator('.ai-chat-msg.role-user .ai-chat-actions').count())===0 && (await pg.locator('.ai-chat-msg.role-user [data-action="edit"]').count())===0);
+ok('ds112: AI reply buttons are 34x34 icon-only with matching 34px speed pill', await pg.evaluate(()=>{const bs=[...document.querySelectorAll('.ai-chat-msg.role-model .ai-chat-actions button')];const ys=bs.map(b=>Math.round(b.getBoundingClientRect().top));const ic=bs.filter(b=>b.dataset.action!=='speed');const sp=bs.find(b=>b.dataset.action==='speed');return ic.length>=2&&ic.every(b=>Math.round(b.getBoundingClientRect().width)===34&&Math.round(b.getBoundingClientRect().height)===34&&!!b.querySelector('.v-sr'))&&(!sp||Math.round(sp.getBoundingClientRect().height)===34)&&new Set(ys).size===1;}));
+const ubox = await pg.locator('.ai-chat-msg.role-user .ai-chat-bubble').boundingBox();
+await pg.mouse.move(ubox.x + ubox.width/2, ubox.y + ubox.height/2); await pg.mouse.down(); await pg.waitForTimeout(550); await pg.mouse.up(); await pg.waitForTimeout(200);
+ok('ds112: long-press on user bubble opens Edit/Copy popup inside viewport', await pg.evaluate(()=>{const p=document.querySelector('.v-aimenu-pop[data-msg-pop="1"]');if(!p)return false;const r=p.getBoundingClientRect();const ts=[...p.querySelectorAll('.v-aimenu-pop-row')].map(x=>x.textContent.trim());return ts.join(',')==='แก้ไข,คัดลอก'&&r.left>=0&&r.top>=0&&r.right<=380&&r.bottom<=820;}));
+await pg.click('.v-aimenu-pop[data-msg-pop="1"] .v-aimenu-pop-row >> nth=0'); await pg.waitForTimeout(150);
 ok('ds110: edit button opens edit bar with cancel button', await vis('#aiEditBar') && (await pg.inputValue('#aiChatInput'))==='เทียบเดือนนี้กับเดือนก่อน');
 await pg.click('#aiEditCancelBtn'); await pg.waitForTimeout(150);
 ok('ds110: cancel edit hides bar, clears input, keeps messages', !(await vis('#aiEditBar')) && (await pg.inputValue('#aiChatInput'))==='' && (await pg.locator('.ai-chat-msg').count())===2);
+await pg.locator('.ai-chat-msg.role-user .ai-chat-bubble').click({button:'right'}); await pg.waitForTimeout(150);
+const rcOpen = await pg.isVisible('.v-aimenu-pop[data-msg-pop="1"]');
+await pg.mouse.click(12, 200); await pg.waitForTimeout(150);
+ok('ds112: right-click opens user bubble menu and outside tap closes it', rcOpen && (await pg.locator('.v-aimenu-pop[data-msg-pop="1"]').count())===0);
 await pg.evaluate(()=>{
   const h=[];
   for(let i=0;i<10;i++){ h.push({role:'user',text:'คำถามที่ '+i}); h.push({role:'model',text:'คำตอบยาวข้อ '+i+'\n\nบรรทัดที่หนึ่ง\nบรรทัดที่สอง\nบรรทัดที่สาม'}); }

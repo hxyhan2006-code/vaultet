@@ -266,8 +266,8 @@ function renderAiChatBubbles(){
       refresh:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11a7.6 7.6 0 0 0-13.9-4.1L4 9"/><path d="M4 4.8V9h4.2"/><path d="M4.5 13a7.6 7.6 0 0 0 13.9 4.1L20 15"/><path d="M20 19.2V15h-4.2"/></svg>'
     };
     const actions = isUser
-      ? `<div class="ai-chat-actions"><button type="button" data-action="edit" data-idx="${idx}">${icons.edit}<span>แก้ไข</span></button></div>`
-      : `<div class="ai-chat-actions"><button type="button" data-action="copy" data-idx="${idx}">${icons.copy}<span>คัดลอก</span></button>${idx === lastModelIdx ? `<button type="button" data-action="regenerate" data-idx="${idx}">${icons.refresh}<span>ตอบใหม่</span></button>` : ""}</div>`;
+      ? ""
+      : `<div class="ai-chat-actions"><button type="button" data-action="copy" data-idx="${idx}" aria-label="คัดลอก" title="คัดลอก">${icons.copy}<span class="v-sr">คัดลอก</span></button>${idx === lastModelIdx ? `<button type="button" data-action="regenerate" data-idx="${idx}" aria-label="ตอบใหม่" title="ตอบใหม่">${icons.refresh}<span class="v-sr">ตอบใหม่</span></button>` : ""}</div>`;
     return `<div class="ai-chat-msg role-${m.role}" data-idx="${idx}"><div class="ai-chat-bubble ${bubbleCls}">${inner}</div>${renderAiActionCard(m,idx)}${actions}${(!isUser&&m.timing&&idx===lastModelIdx)?`<div class="ai-chat-latency">${escapeHtml(m.timing)}</div>`:""}</div>`;
   }).join("");
   body.scrollTop = body.scrollHeight;

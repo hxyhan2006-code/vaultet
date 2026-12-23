@@ -218,7 +218,9 @@
     body.querySelectorAll('.ai-chat-actions [data-action="speak"]').forEach(b => {
       const on = !!speaking && speaking.idx === parseInt(b.dataset.idx, 10) && speaking.chatId === loadAllChats().activeId;
       b.classList.toggle("is-speaking", on);
-      b.innerHTML = (on ? IC_STOP : IC_SPEAK) + "<span>" + (on ? "หยุดอ่าน" : "อ่าน") + "</span>";
+      const lbl = on ? "หยุดอ่าน" : "อ่าน";
+      b.innerHTML = (on ? IC_STOP : IC_SPEAK) + '<span class="v-sr">' + lbl + '</span>';
+      b.title = b.ariaLabel = lbl;
     });
     body.querySelectorAll('.ai-chat-actions [data-action="speed"]').forEach(b => { const r = RATES[rateIdx()]; b.innerHTML = "<span>" + r.n + "</span>"; b.title = b.ariaLabel = "ความเร็วเสียงอ่าน: " + r.n + " (แตะเพื่อเปลี่ยน)"; });
   }

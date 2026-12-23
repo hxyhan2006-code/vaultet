@@ -62,6 +62,59 @@ document.getElementById("newAiChatBtn").addEventListener("click", () => {
   document.getElementById("aiChatError").style.display = "none";
 });
 
+function startEditMessage(idx){
+  const msg = loadAIChatHistory()[idx];
+  if(!msg) return;
+  const inp = document.getElementById("aiChatInput");
+  inp.value = msg.text;
+  inp.dispatchEvent(new Event("input", { bubbles: true }));
+  aiChatEditingIndex = idx; // ตอนกดส่ง จะตัดประวัติตั้งแต่ข้อความนี้ (รวมคำตอบเดิมหลังจากนี้) ออกก่อนส่งใหม่
+  if(window.__vaultetSyncChatChrome) window.__vaultetSyncChatChrome();
+  inp.focus();
+}
+function copyMessageText(text, btn){
+  const done = () => {
+    if(btn){ btn.classList.add("is-copied"); clearTimeout(btn._copyT); btn._copyT = setTimeout(() => btn.classList.remove("is-copied"), 1200); }
+    showToast("คัดลอกแล้ว");
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(() => {});
+  }
+}
+function openUserMsgMenu(bubble, idx){
+  const msg = loadAIChatHistory()[idx];
+  if(!msg) return;
+  document.querySelectorAll(".v-aimenu-pop-back").forEach(x => x.remove());
+  const back = document.createElement("div"); back.className = "v-aimenu-pop-back";
+  const pop = document.createElement("div"); pop.className = "v-aimenu-pop"; pop.dataset.msgPop = "1"; pop.setAttribute("role", "menu");
+  const onEsc = e => { if(e.key === "Escape") closePop(); };
+  const closePop = () => { document.removeEventListener("keydown", onEsc); back.remove(); };
+  const svgIc = p => '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>';
+  const IC_ED = '<path d="M4.5 19.5h3.8L18.8 9a1.8 1.8 0 0 0 0-2.6l-1.2-1.2a1.8 1.8 0 0 0-2.6 0L4.5 15.7z"/><path d="M13.5 6.8l3.7 3.7"/>';
+  const IC_CP = '<rect x="8.5" y="8.5" width="11" height="11" rx="2.4"/><path d="M15.5 8.5V6.6a2.1 2.1 0 0 0-2.1-2.1H6.6a2.1 2.1 0 0 0-2.1 2.1v6.8a2.1 2.1 0 0 0 2.1 2.1h1.9"/>';
+  const mk = (icon, label, fn) => {
+    const x = document.createElement("button"); x.type = "button"; x.className = "v-aimenu-pop-row"; x.setAttribute("role", "menuitem");
+    x.innerHTML = svgIc(icon) + "<span></span>"; x.querySelector("span").textContent = label;
+    x.addEventListener("click", () => { closePop(); fn(); });
+    return x;
+  };
+  pop.append(
+    mk(IC_ED, "แก้ไข", () => startEditMessage(idx)),
+    mk(IC_CP, "คัดลอก", () => copyMessageText(msg.text))
+  );
+  back.append(pop); document.body.append(back);
+  back.addEventListener("click", closePop);
+  back.addEventListener("contextmenu", e => e.preventDefault());
+  document.addEventListener("keydown", onEsc);
+  try{ const sel = window.getSelection && window.getSelection(); if(sel) sel.removeAllRanges(); }catch(e){}
+  const r = bubble.getBoundingClientRect(), w = pop.offsetWidth || 220, h = pop.offsetHeight || 110;
+  const topBelow = r.bottom + 8, topAbove = r.top - h - 8;
+  const top = topBelow + h <= window.innerHeight - 12 ? topBelow : Math.max(12, topAbove);
+  pop.style.left = Math.max(12, Math.min(r.right - w, window.innerWidth - w - 12)) + "px";
+  pop.style.top = Math.max(12, Math.min(top, window.innerHeight - h - 12)) + "px";
+  if(navigator.vibrate) try{ navigator.vibrate(12); }catch(e){}
+}
+
 // คลิกปุ่ม แก้ไข/คัดลอก/ตอบใหม่ บนแต่ละข้อความ (event delegation — ปุ่มถูกสร้างใหม่ทุกครั้งที่ render)
 document.getElementById("aiAnalystBody").addEventListener("click", (e) => {
   const actionBtn = e.target.closest("[data-action]");
@@ -72,21 +125,8 @@ document.getElementById("aiAnalystBody").addEventListener("click", (e) => {
   const msg = history[idx];
   if(!msg) return;
 
-  if(action === "copy"){
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(msg.text).then(() => showToast("คัดลอกแล้ว")).catch(() => {});
-    }
-    return;
-  }
-  if(action === "edit"){
-    const inp = document.getElementById("aiChatInput");
-    inp.value = msg.text;
-    inp.dispatchEvent(new Event("input", { bubbles: true }));
-    aiChatEditingIndex = idx; // ตอนกดส่ง จะตัดประวัติตั้งแต่ข้อความนี้ (รวมคำตอบเดิมหลังจากนี้) ออกก่อนส่งใหม่
-    if(window.__vaultetSyncChatChrome) window.__vaultetSyncChatChrome();
-    inp.focus();
-    return;
-  }
+  if(action === "copy"){ copyMessageText(msg.text, actionBtn); return; }
+  if(action === "edit"){ startEditMessage(idx); return; }
   if(action === "regenerate"){
     if(idx < 1) return;
     const beforeThisReply = history.slice(0, idx); // ตัดคำตอบเดิม (idx) ออก เหลือแค่ก่อนหน้า
@@ -96,6 +136,32 @@ document.getElementById("aiAnalystBody").addEventListener("click", (e) => {
     return;
   }
 });
+
+// กดค้าง / คลิกขวา ที่ฟองข้อความฝั่งเรา → เมนู แก้ไข / คัดลอก
+(()=>{
+  const body = document.getElementById("aiAnalystBody");
+  if(!body) return;
+  let timer = 0, sx = 0, sy = 0;
+  const cancel = () => { clearTimeout(timer); timer = 0; };
+  const findUserBubble = t => t && t.closest ? t.closest(".ai-chat-msg.role-user .ai-chat-bubble") : null;
+  body.addEventListener("pointerdown", e => {
+    if(e.pointerType === "mouse" && e.button !== 0) return;
+    const bubble = findUserBubble(e.target); if(!bubble) return;
+    const msgEl = bubble.closest(".ai-chat-msg"), idx = parseInt(msgEl && msgEl.dataset.idx, 10);
+    if(!Number.isFinite(idx)) return;
+    sx = e.clientX; sy = e.clientY; cancel();
+    timer = setTimeout(() => { timer = 0; openUserMsgMenu(bubble, idx); }, 450);
+  });
+  body.addEventListener("pointermove", e => { if(timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 8) cancel(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(ev => body.addEventListener(ev, cancel));
+  body.addEventListener("contextmenu", e => {
+    const bubble = findUserBubble(e.target); if(!bubble) return;
+    const msgEl = bubble.closest(".ai-chat-msg"), idx = parseInt(msgEl && msgEl.dataset.idx, 10);
+    if(!Number.isFinite(idx)) return;
+    e.preventDefault(); cancel();
+    if(!document.querySelector(".v-aimenu-pop")) openUserMsgMenu(bubble, idx);
+  });
+})();
 
 function renderAiInstructions(){
   const list = document.getElementById("aiInsList"); if(!list) return;

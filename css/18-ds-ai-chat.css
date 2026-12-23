@@ -58,3 +58,47 @@ html body .v-aimenu-chat-m { flex: none; font-size: 11.5px; color: var(--v-muted
 @media (prefers-reduced-motion: reduce) {
   html body .v-chat-jump { transition: none !important; }
 }
+
+/* ds112: ฟองฝั่งเรากดค้างเพื่อเปิดเมนู + ปุ่มใต้คำตอบ AI แบบไอคอนล้วน + ชิปความเร็วเสียงอ่าน */
+.v-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+html body .ai-chat-msg.role-user .ai-chat-bubble { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
+html body .ai-chat-msg.role-user .ai-chat-bubble:active { transform: scale(.98); }
+
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions,
+html body #aiAnalystOverlay .ai-chat-msg.role-model .ai-chat-actions { display: flex !important; align-items: center !important; gap: 6px !important; margin-top: 6px !important; padding: 0 !important; }
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="copy"],
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="regenerate"],
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="speak"],
+html body #aiAnalystOverlay .ai-chat-msg.role-model .ai-chat-actions button[data-action="copy"],
+html body #aiAnalystOverlay .ai-chat-msg.role-model .ai-chat-actions button[data-action="regenerate"],
+html body #aiAnalystOverlay .ai-chat-msg.role-model .ai-chat-actions button[data-action="speak"] {
+  width: 34px !important; height: 34px !important; min-height: 34px !important; padding: 0 !important; gap: 0 !important;
+  border-radius: 10px !important; background: transparent !important; border: 1px solid transparent !important;
+  color: var(--v-muted) !important; opacity: 1 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  transition: background .14s ease, color .14s ease, border-color .14s ease, transform .12s ease;
+}
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="copy"] svg,
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="regenerate"] svg,
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="speak"] svg,
+html body #aiAnalystOverlay .ai-chat-msg.role-model .ai-chat-actions button[data-action="copy"] svg,
+html body #aiAnalystOverlay .ai-chat-msg.role-model .ai-chat-actions button[data-action="regenerate"] svg,
+html body #aiAnalystOverlay .ai-chat-msg.role-model .ai-chat-actions button[data-action="speak"] svg { width: 17px !important; height: 17px !important; flex: none !important; stroke-width: 1.85 !important; }
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="copy"]:active,
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="regenerate"]:active,
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="speak"]:active { background: var(--v-surface-2) !important; color: var(--v-fg) !important; transform: scale(.92); }
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="speak"].is-speaking,
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="copy"].is-copied { background: rgba(29,185,84,.14) !important; border-color: rgba(29,185,84,.3) !important; color: var(--v-accent) !important; }
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="speed"],
+html body #aiAnalystOverlay .ai-chat-msg.role-model .ai-chat-actions button[data-action="speed"] {
+  width: auto !important; height: 34px !important; min-height: 34px !important; padding: 0 11px !important;
+  border-radius: 999px !important; background: var(--v-surface) !important; border: 1px solid var(--v-line) !important;
+  color: var(--v-muted) !important; font-size: 12px !important; font-weight: 500 !important; opacity: 1 !important; margin-left: 2px !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  transition: background .14s ease, color .14s ease, transform .12s ease;
+}
+html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button[data-action="speed"]:active { background: var(--v-surface-2) !important; color: var(--v-fg) !important; transform: scale(.95); }
+html body .ai-chat-latency { margin-top: 4px; opacity: .78; }
+@media (prefers-reduced-motion: reduce) {
+  html body .ai-chat-msg.role-user .ai-chat-bubble,
+  html body #ux-chat .ai-chat-msg.role-model .ai-chat-actions button { transition: none !important; }
+}
