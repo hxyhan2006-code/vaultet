@@ -24,6 +24,7 @@ const vis=s=>pg.isVisible(s);
 // ---- แชท ----
 await pg.click('.ux-bottom-item[data-page="chat"]'); await pg.waitForTimeout(500);
 ok('empty chat (ds56): greeting + 4 suggested rows, left-aligned near the bottom', await vis('.v-chat-empty .v-chat-hello') && (await pg.evaluate(()=>{const e=document.querySelector('.v-chat-empty').getBoundingClientRect(),i=document.querySelector('.ai-chat-input-row').getBoundingClientRect();return i.top-e.bottom<80;})) && (await pg.locator('.v-chat-sug').count())===4);
+ok('chat suggestions have Style A tinted SVG icon boxes', await pg.evaluate(()=>{const rows=[...document.querySelectorAll('.v-chat-sug')];return rows.length===4&&rows.every(r=>!!r.querySelector('.v-sug-ic svg'));}));
 await pg.screenshot({path:shots+'r5-chat-empty.png'});
 const callsBefore=aiCalls;
 await pg.click('.v-chat-sug >> nth=0'); await pg.waitForTimeout(400);

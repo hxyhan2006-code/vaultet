@@ -30,6 +30,7 @@ const tab=p=>pg.click('.ux-bottom-item[data-page="'+p+'"]');
 
 // ---- แถบบน + แถบล่าง ----
 ok('bottom tabs renamed: รายงาน / เงินของฉัน', (await pg.textContent('.ux-bottom-item[data-page="analysis"]')).trim()==='รายงาน' && (await pg.textContent('.ux-bottom-item[data-page="plan"]')).trim()==='เงินของฉัน');
+ok('bottom tabs have duotone SVG icons and no forbidden class words', await pg.evaluate(()=>[...document.querySelectorAll('.ux-bottom-item')].length===4 && [...document.querySelectorAll('.ux-bottom-item')].every(b=>!!b.querySelector('.ico .v-ico-fill')) && ![...document.querySelectorAll('.ux-bottom-nav *, #ux-chat *, #ux-more *')].some(e=>{const c=typeof e.className==='string'?e.className:(e.className?.baseVal||'');return /v-(sug|aimenu-ic|ico).*?(income|positive|primary|expense|negative)/.test(c);})));
 ok('home top bar: avatar letter + greeting with nickname', await vis('#uxAvatarBtn') && (await pg.textContent('#uxAvatarBtn')).trim()==='ฮ' && (await pg.textContent('#uxGreeting')).trim()==='สวัสดี ฮัน');
 ok('home top bar: month button shows current month, page name hidden', await vis('#uxMonthBtn') && (await pg.textContent('#uxMonthLabel')).trim().length>3 && !(await vis('#uxPageName')));
 ok('no native month select left in the top bar', (await pg.locator('.ux-topbar select').count())===0);

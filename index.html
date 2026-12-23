@@ -25,23 +25,23 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds106">
-<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds106">
-<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds106">
-<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds106">
-<link rel="stylesheet" href="css/05-old-themes.css?v=ds106">
-<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds106">
-<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds106">
-<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds106">
-<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds106">
-<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds106">
-<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds106">
-<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds106">
-<link rel="stylesheet" href="css/13-ds-base.css?v=ds106">
-<link rel="stylesheet" href="css/14-ds-pages.css?v=ds106">
-<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds106">
-<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds106">
-<link rel="stylesheet" href="css/17-ds-features.css?v=ds106">
+<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds107">
+<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds107">
+<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds107">
+<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds107">
+<link rel="stylesheet" href="css/05-old-themes.css?v=ds107">
+<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds107">
+<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds107">
+<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds107">
+<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds107">
+<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds107">
+<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds107">
+<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds107">
+<link rel="stylesheet" href="css/13-ds-base.css?v=ds107">
+<link rel="stylesheet" href="css/14-ds-pages.css?v=ds107">
+<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds107">
+<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds107">
+<link rel="stylesheet" href="css/17-ds-features.css?v=ds107">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 </head>
@@ -104,7 +104,7 @@
     </section>
 
     <div class="networth-card" id="aiProactiveCard" style="display:none;">
-      <div class="v-ai-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><span>คำแนะนำจาก AI</span>
+      <div class="v-ai-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3Q12.5 11.5 21 12Q12.5 12.5 12 21Q11.5 12.5 3 12Q11.5 11.5 12 3Z"/></svg><span>คำแนะนำจาก AI</span>
         <button class="icon-btn ai-icon-btn" id="aiProactiveRefreshBtn" type="button" aria-label="รีเฟรชการวิเคราะห์" title="รีเฟรชการวิเคราะห์"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.7-4L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.7 4L20 15"/><path d="M20 19v-4h-4"/></svg></button>
       </div>
       <div style="display:flex; gap:8px; align-items:flex-start;">
@@ -248,7 +248,7 @@
 <div class="toast" id="toast"></div>
 <div class="ai-completion-notice" id="aiCompletionNotice" role="status" aria-live="polite">
   <button type="button" class="ai-completion-main" id="aiCompletionOpenBtn">
-    <span class="ai-completion-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.2 5.1L18 10l-4.8 1.9L12 17l-1.2-5.1L6 10l4.8-1.9L12 3Z"/></svg></span>
+    <span class="ai-completion-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3Q12.5 11.5 21 12Q12.5 12.5 12 21Q11.5 12.5 3 12Q11.5 11.5 12 3Z"/></svg></span>
     <span><strong>AI Advisor ตอบแล้ว</strong><small>แตะเพื่อกลับไปดูคำตอบ</small></span>
   </button>
   <button type="button" class="ai-completion-dismiss" id="aiCompletionDismissBtn" aria-label="ปิด">×</button>
@@ -262,7 +262,7 @@
       <button class="close-btn" id="closeBtn" type="button" aria-label="ปิด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="v-sheet-body">
-      <button type="button" class="v-ai-entry" id="vAiEntryBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.500l4.700-1.800z"/></svg>พิมพ์เป็นประโยคด้วย AI เช่น "ข้าว 60 กาแฟ 45"</button>
+      <button type="button" class="v-ai-entry" id="vAiEntryBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3Q12.5 11.5 21 12Q12.5 12.5 12 21Q11.5 12.5 3 12Q11.5 11.5 12 3Z"/></svg>พิมพ์เป็นประโยคด้วย AI เช่น "ข้าว 60 กาแฟ 45"</button>
       <div class="type-toggle" id="typeToggle">
         <button class="type-btn" data-type="expense" type="button"><span class="type-btn-label">รายจ่าย</span></button>
         <button class="type-btn" data-type="income" type="button"><span class="type-btn-label">รายรับ</span></button>
@@ -740,7 +740,7 @@
       <div class="sheet-head notification-modal-head">
         <strong id="notificationModalTitle">การแจ้งเตือน</strong>
         <div class="notification-head-actions">
-          <button class="icon-btn" id="notificationSettingsGear" type="button" aria-label="ตั้งค่าการแจ้งเตือน"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100"/></svg></button>
+          <button class="icon-btn" id="notificationSettingsGear" type="button" aria-label="ตั้งค่าการแจ้งเตือน"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 .9-1.5V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5.9H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></button>
           <button class="icon-btn" id="closeNotificationBtn" type="button" aria-label="ปิด" onclick="closeVaultetNotificationCenter()"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
       </div>
@@ -756,7 +756,7 @@
 
       <section class="notification-settings-section" aria-labelledby="notificationSettingsTitle">
         <button type="button" class="notification-settings-toggle" id="notificationSettingsToggle" onclick="toggleNotificationSettings()" aria-expanded="false" aria-controls="notificationSettingsPanel">
-          <span class="notification-settings-label"><span class="notification-settings-icon"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></span><span><strong>การตั้งค่า</strong><small>ปรับประเภทการแจ้งเตือน 8 ตัวเลือก</small></span></span>
+          <span class="notification-settings-label"><span class="notification-settings-icon"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 .9-1.5V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5.9H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></span><span><strong>การตั้งค่า</strong><small>ปรับประเภทการแจ้งเตือน 8 ตัวเลือก</small></span></span>
           <span class="notification-settings-chevron" aria-hidden="true">⌄</span>
         </button>
         <div class="notification-settings-panel" id="notificationSettingsPanel" hidden>
@@ -785,42 +785,42 @@
 
 <!-- Final patch: restore AI top actions + guarantee first-message arrow -->
 
-<script src="dialog.js?v=ds106"></script>
-<script src="app/01-base.js?v=ds106"></script>
-<script src="app/02-state.js?v=ds106"></script>
-<script src="app/03-calc.js?v=ds106"></script>
-<script src="app/04-compare-totals.js?v=ds106"></script>
-<script src="app/05-render-form.js?v=ds106"></script>
-<script src="app/06-backup-ui.js?v=ds106"></script>
-<script src="app/07-boot-money.js?v=ds106"></script>
-<script src="app/07b-loans.js?v=ds106"></script>
-<script src="app/08-plans-ui.js?v=ds106"></script>
-<script src="app/09-nav-home.js?v=ds106"></script>
-<script src="app/09b-profile.js?v=ds106"></script>
-<script src="app/10-ai-ui-lock.js?v=ds106"></script>
-<script src="app/11-tools.js?v=ds106"></script>
-<script src="app/12-portfolio.js?v=ds106"></script>
-<script src="app/13-form-v2.js?v=ds106"></script>
-<script src="app/14-report.js?v=ds106"></script>
-<script src="app/14b-report-sheet.js?v=ds106"></script>
-<script src="app/15-money.js?v=ds106"></script>
-<script src="app/16-polish.js?v=ds106"></script>
-<script src="app/17-rhythm.js?v=ds106"></script>
-<script src="app/17b-game.js?v=ds106"></script>
-<script src="openrouter.js?v=ds106"></script>
-<script src="ai/01-settings.js?v=ds106"></script>
-<script src="ai/02-gemini.js?v=ds106"></script>
-<script src="ai/03-snapshot.js?v=ds106"></script>
-<script src="ai/04-brain-chat.js?v=ds106"></script>
-<script src="ai/05-memory-status.js?v=ds106"></script>
-<script src="ai/06-stream-proactive.js?v=ds106"></script>
-<script src="ai/07-weekly.js?v=ds106"></script>
-<script src="ai/07b-weekly-ui.js?v=ds106"></script>
-<script src="ai/08-notify-chat.js?v=ds106"></script>
-<script src="ai/09-chat-ui.js?v=ds106"></script>
-<script src="ai/10-confirm-boot.js?v=ds106"></script>
-<script src="ai/11-chat-look.js?v=ds106"></script>
-<script src="ai/12-voice.js?v=ds106"></script>
-<script src="ui.js?v=ds106"></script>
+<script src="dialog.js?v=ds107"></script>
+<script src="app/01-base.js?v=ds107"></script>
+<script src="app/02-state.js?v=ds107"></script>
+<script src="app/03-calc.js?v=ds107"></script>
+<script src="app/04-compare-totals.js?v=ds107"></script>
+<script src="app/05-render-form.js?v=ds107"></script>
+<script src="app/06-backup-ui.js?v=ds107"></script>
+<script src="app/07-boot-money.js?v=ds107"></script>
+<script src="app/07b-loans.js?v=ds107"></script>
+<script src="app/08-plans-ui.js?v=ds107"></script>
+<script src="app/09-nav-home.js?v=ds107"></script>
+<script src="app/09b-profile.js?v=ds107"></script>
+<script src="app/10-ai-ui-lock.js?v=ds107"></script>
+<script src="app/11-tools.js?v=ds107"></script>
+<script src="app/12-portfolio.js?v=ds107"></script>
+<script src="app/13-form-v2.js?v=ds107"></script>
+<script src="app/14-report.js?v=ds107"></script>
+<script src="app/14b-report-sheet.js?v=ds107"></script>
+<script src="app/15-money.js?v=ds107"></script>
+<script src="app/16-polish.js?v=ds107"></script>
+<script src="app/17-rhythm.js?v=ds107"></script>
+<script src="app/17b-game.js?v=ds107"></script>
+<script src="openrouter.js?v=ds107"></script>
+<script src="ai/01-settings.js?v=ds107"></script>
+<script src="ai/02-gemini.js?v=ds107"></script>
+<script src="ai/03-snapshot.js?v=ds107"></script>
+<script src="ai/04-brain-chat.js?v=ds107"></script>
+<script src="ai/05-memory-status.js?v=ds107"></script>
+<script src="ai/06-stream-proactive.js?v=ds107"></script>
+<script src="ai/07-weekly.js?v=ds107"></script>
+<script src="ai/07b-weekly-ui.js?v=ds107"></script>
+<script src="ai/08-notify-chat.js?v=ds107"></script>
+<script src="ai/09-chat-ui.js?v=ds107"></script>
+<script src="ai/10-confirm-boot.js?v=ds107"></script>
+<script src="ai/11-chat-look.js?v=ds107"></script>
+<script src="ai/12-voice.js?v=ds107"></script>
+<script src="ui.js?v=ds107"></script>
 </body>
 </html>

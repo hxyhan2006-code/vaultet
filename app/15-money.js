@@ -8,11 +8,11 @@
   const money = n => (n < 0 ? "-" : "") + "฿" + fmt(Math.abs(n));
   const tap = id => document.getElementById(id)?.click();
   const IC = {
-    bank: '<path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 21h18"/>',
-    cash: '<rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.500"/>',
-    wallet: '<path d="M3 7a2 2 0 012-2h13v4M3 7v11a2 2 0 002 2h15V9H5a2 2 0 01-2-2z"/><path d="M16 14.500h.01"/>',
-    shield: '<path d="M12 3l8 3v6c0 4.500-3.200 7.600-8 9-4.800-1.400-8-4.500-8-9V6z"/>',
-    chart: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+    bank: '<path d="M3 10.2L12 4l9 6.2"/><path d="M5.5 10.2v8.3M9.8 10.2v8.3M14.2 10.2v8.3M18.5 10.2v8.3M3 20.5h18"/>',
+    cash: '<rect x="3" y="6.5" width="18" height="11" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 12h.01M17.5 12h.01"/>',
+    wallet: '<path d="M18.5 7V5.8a1.8 1.8 0 0 0-1.8-1.8H6a2.5 2.5 0 0 0-2.5 2.5V9.5"/><rect x="3.5" y="7" width="17" height="13" rx="2.5"/><circle cx="16.2" cy="13.5" r="1.2" fill="currentColor" stroke="none"/>',
+    shield: '<path d="M12 3.2l7.5 3v5.4c0 4.6-3.1 7.8-7.5 9.2-4.4-1.4-7.5-4.6-7.5-9.2V6.2L12 3.2z"/>',
+    chart: '<path d="M3.5 17l5.5-5.5 3.8 3.8L20.5 7.5M15.5 7.5h5v5"/>',
     chev: '<path d="M9 6l6 6-6 6"/>'
   };
   const svg = (p, cls) => '<svg class="' + (cls || "v-m-ic") + '" viewBox="0 0 24 24" aria-hidden="true">' + p + "</svg>";

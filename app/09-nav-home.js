@@ -105,11 +105,11 @@
   bottom.className='ux-bottom-nav';
   bottom.setAttribute('aria-label','เมนูหลัก');
   bottom.innerHTML=`
-    <button class="ux-bottom-item" data-page="home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>หน้าหลัก</button>
-    <button class="ux-bottom-item" data-page="analysis"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12A9 9 0 1112 3v9z"/><path d="M15 3.500A9 9 0 0120.500 9H15z"/></svg>รายงาน</button>
+    <button class="ux-bottom-item" data-page="home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path class="v-ico-fill" d="M4 10.5L12 4l8 6.5V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8.5z"/><path d="M9.5 21v-5.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5V21"/></svg>หน้าหลัก</button>
+    <button class="ux-bottom-item" data-page="analysis"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect class="v-ico-fill" x="3.5" y="12" width="4.2" height="8" rx="1.4"/><rect class="v-ico-fill" x="9.9" y="4.5" width="4.2" height="15.5" rx="1.4"/><rect class="v-ico-fill" x="16.3" y="8.5" width="4.2" height="11.5" rx="1.4"/></svg>รายงาน</button>
     <button class="ux-bottom-add" id="uxAddBtn" type="button" aria-label="เพิ่มรายการ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button class="ux-bottom-item" data-page="plan"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h13v4M3 7v11a2 2 0 002 2h15V9H5a2 2 0 01-2-2z"/><path d="M16 14.500h.01"/></svg>เงินของฉัน</button>
-    <button class="ux-bottom-item" data-page="chat"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.700L18.500 9.500l-4.700 1.800L12 16l-1.800-4.700L5.500 9.500l4.700-1.800z"/><path d="M19 15l.7 1.800 1.800.7-1.800.7L19 20l-.7-1.800-1.800-.7 1.800-.7z"/></svg>AI</button>`;
+    <button class="ux-bottom-item" data-page="plan"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 7V5.8a1.8 1.8 0 0 0-1.8-1.8H6a2.5 2.5 0 0 0-2.5 2.5V9.5"/><rect class="v-ico-fill" x="3.5" y="7" width="17" height="13" rx="2.5"/><circle cx="16.2" cy="13.5" r="1.2" fill="currentColor" stroke="none"/></svg>เงินของฉัน</button>
+    <button class="ux-bottom-item" data-page="chat"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path class="v-ico-fill" d="M11 3.2Q11.5 10 18.2 10.5Q11.5 11 11 17.8Q10.5 11 3.8 10.5Q10.5 10 11 3.2Z"/><path class="v-ico-fill" d="M18.5 15.2Q18.7 17.6 21.1 17.8Q18.7 18 18.5 20.4Q18.3 18 15.9 17.8Q18.3 17.6 18.5 15.2Z"/></svg>AI</button>`;
   document.body.append(bottom);
 
   const names={home:'หน้าหลัก',analysis:'รายงาน',plan:'เงินของฉัน',chat:'ที่ปรึกษา AI',more:'ตั้งค่า',list:'รายการทั้งหมด',game:'โปรไฟล์เกม'};

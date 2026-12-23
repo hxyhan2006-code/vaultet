@@ -7,9 +7,9 @@
   const input = document.getElementById("aiChatInput");
   const sendBtn = document.getElementById("aiChatSendBtn");
   const errBox = document.getElementById("aiChatError");
-  const IC_MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0013 0M12 17.500V21"/></svg>';
+  const IC_MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg>';
   const IC_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>';
-  const IC_SPEAK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 010 6M18 6.500a7.800 7.800 0 010 11"/></svg>';
+  const IC_SPEAK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.8v4.4a1.2 1.2 0 0 0 1.2 1.2h2.4l4.1 3.2a.8.8 0 0 0 1.3-.6V6a.8.8 0 0 0-1.3-.6L7.6 8.6H5.2A1.2 1.2 0 0 0 4 9.8z"/><path d="M16 9a4.2 4.2 0 0 1 0 6M18.6 6.4a7.8 7.8 0 0 1 0 11.2"/></svg>';
   function say(msg){ if(typeof showToast === "function") showToast(msg); }
   function showErr(msg){ if(!errBox) return; errBox.textContent = msg; errBox.style.display = "block"; }
   function hideErr(){ if(errBox) errBox.style.display = "none"; }

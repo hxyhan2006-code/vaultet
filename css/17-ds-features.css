@@ -373,3 +373,67 @@ html body #reportCatOverlay .v-rsheet-mini { flex: none; margin-bottom: 12px; }
 html body #reportCatOverlay .v-rsheet-lhead { flex: none; padding-bottom: 6px; margin-bottom: 0; border-bottom: 1px solid var(--v-line); }
 html body #reportCatOverlay .v-rsheet-lwrap { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: 8px; }
 
+/* ds107: ระบบไอคอนมาตรฐานเดียวกันทั้งแอป (เส้น 1.85 หัวท้ายมน, แถบล่างทึบจางตอนเลือก, กล่อง Style A สำหรับคำถามแนะนำ/ตั้งค่า/เมนู AI/รายงานสัปดาห์) */
+html body .v-ic,
+html body .v-m-ic,
+html body .v-set-ic svg,
+html body .v-know-ic svg,
+html body .ai-chat-actions svg,
+html body .v-voice-mic svg { stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+
+html body .ux-bottom-item .ico,
+html body .ux-bottom-item svg { width: 23px; height: 23px; stroke-width: 1.85; transition: transform .18s cubic-bezier(.22,1,.36,1); }
+html body .ux-bottom-item svg .v-ico-fill { fill: transparent; transition: fill .2s ease; }
+html body .ux-bottom-item.active svg { transform: translateY(-1px); }
+html body .ux-bottom-item.active svg .v-ico-fill { fill: color-mix(in srgb, currentColor 24%, transparent); }
+html body .ux-bottom-item[data-page="chat"].active svg .v-ico-fill { fill: color-mix(in srgb, currentColor 32%, transparent); }
+
+html body.ux-chat-active .ux-topbar #uxPageName::before { width: 22px; height: 22px;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 3.2Q11.5 10 18.2 10.5Q11.5 11 11 17.8Q10.5 11 3.8 10.5Q10.5 10 11 3.2Z' fill='black' fill-opacity='.3'/%3E%3Cpath d='M18.5 15.2Q18.7 17.6 21.1 17.8Q18.7 18 18.5 20.4Q18.3 18 15.9 17.8Q18.3 17.6 18.5 15.2Z' fill='black' fill-opacity='.3'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 3.2Q11.5 10 18.2 10.5Q11.5 11 11 17.8Q10.5 11 3.8 10.5Q10.5 10 11 3.2Z' fill='black' fill-opacity='.3'/%3E%3Cpath d='M18.5 15.2Q18.7 17.6 21.1 17.8Q18.7 18 18.5 20.4Q18.3 18 15.9 17.8Q18.3 17.6 18.5 15.2Z' fill='black' fill-opacity='.3'/%3E%3C/svg%3E") center / contain no-repeat; }
+html body .v-top-btn .v-ic { width: 22px; height: 22px; stroke-width: 1.85; }
+
+html body .wa-banner { background: var(--v-surface) !important; border: 1px solid color-mix(in srgb, var(--v-accent) 30%, var(--v-line)) !important; border-radius: 16px !important; padding: 11px 12px !important; margin: 8px 16px 4px !important; gap: 11px !important; }
+html body .wa-banner-ic { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: rgba(29,185,84,.14); border: 1px solid rgba(29,185,84,.28); color: var(--v-accent); }
+html body .wa-banner-ic .v-ic { width: 19px; height: 19px; }
+html body .wa-banner-open { background: var(--v-accent) !important; color: var(--v-accent-ink) !important; border-radius: 999px !important; padding: 7px 14px !important; font-weight: 600 !important; }
+html body .wa-banner-x,
+html body .wa-close { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: var(--v-muted); padding: 0; }
+html body .wa-banner-x .v-ic,
+html body .wa-close .v-ic { width: 17px; height: 17px; }
+
+html body .v-chat-sug { gap: 12px; min-height: 50px; padding: 8px 6px; }
+html body .v-sug-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; border: 1px solid transparent; }
+html body .v-sug-ic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+html body .v-sug-sum { background: rgba(61,220,132,.14); border-color: rgba(61,220,132,.28); color: var(--v-in); }
+html body .v-sug-pie { background: rgba(255,107,96,.14); border-color: rgba(255,107,96,.28); color: var(--v-out); }
+html body .v-sug-save { background: rgba(138,180,255,.14); border-color: rgba(138,180,255,.28); color: var(--v-save); }
+html body .v-sug-plan { background: rgba(242,201,76,.14); border-color: rgba(242,201,76,.28); color: var(--v-xfer); }
+
+html body .v-set-ic { border-radius: 11px; border: 1px solid var(--v-line); }
+html body .v-set-ic[data-tone="ai"] { background: rgba(29,185,84,.14); border-color: rgba(29,185,84,.28); color: var(--v-accent); }
+html body .v-set-ic[data-tone="drive"] { background: rgba(138,180,255,.14); border-color: rgba(138,180,255,.28); color: var(--v-save); }
+html body .v-set-ic[data-tone="alert"] { background: rgba(242,201,76,.14); border-color: rgba(242,201,76,.28); color: var(--v-xfer); }
+html body .v-set-ic[data-tone="sec"] { background: rgba(179,157,219,.14); border-color: rgba(179,157,219,.28); color: #b39ddb; }
+html body .v-set-ic[data-tone="disp"] { background: var(--v-surface-2); border-color: var(--v-line); color: var(--v-muted); }
+
+html body .v-aimenu-row { gap: 12px; }
+html body .v-aimenu-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--v-surface-2); border: 1px solid var(--v-line); color: var(--v-fg); }
+html body .v-aimenu-ic .v-ic { width: 18px; height: 18px; color: inherit; }
+html body .v-aimenu-row.is-danger .v-aimenu-ic { background: rgba(255,107,96,.14); border-color: rgba(255,107,96,.28); color: var(--v-out); }
+
+html body .v-mrow-ic { border: 1px solid color-mix(in srgb, var(--v-accent) 26%, transparent); }
+html body .v-mrow-ic.v-mrow-ic-pf { border-color: color-mix(in srgb, var(--v-xfer) 26%, transparent); }
+html body .v-mrow-add .v-mrow-ic { border-color: var(--v-line); }
+html body #notificationOverlay .notification-icon { border-radius: 11px; border: 1px solid var(--v-line); }
+html body #notificationOverlay .notification-item.unread .notification-icon { background: rgba(255,107,96,.12); border-color: rgba(255,107,96,.28); }
+html body .v-know-ic { border-radius: 10px; border: 1px solid rgba(255,107,96,.26); }
+html body .v-know-item:not(.is-crit) .v-know-ic { border-color: rgba(242,201,76,.26); }
+html body .v-know-item.is-acked .v-know-ic { border-color: var(--v-line); }
+@media (prefers-reduced-motion: reduce) {
+  html body .ux-bottom-item .ico,
+  html body .ux-bottom-item svg,
+  html body .ux-bottom-item svg .v-ico-fill { transition: none !important; }
+}
+
+

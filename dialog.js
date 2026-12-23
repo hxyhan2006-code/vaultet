@@ -457,14 +457,14 @@ window.vaultetSnack = function(message, opts){
 // ---------- ไอคอนแทนอีโมจิ (เส้นเดียวกับไอคอนอื่นในแอป) ----------
 (function(){
   const P = {
-    alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.01"/>',
-    warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>',
-    info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>',
-    check:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
-    cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
-    bell:'<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 004 0"/>',
-    gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
-    chart:'<path d="M5 20V10M12 20V4M19 20v-7"/>'
+    alert:'<circle cx="12" cy="12" r="8.8"/><path d="M12 7.8v4.8"/><circle cx="12" cy="15.8" r=".95" fill="currentColor" stroke="none"/>',
+    warn:'<path d="M10.4 4.3L3.1 17a1.8 1.8 0 0 0 1.6 2.7h14.6A1.8 1.8 0 0 0 20.9 17L13.6 4.3a1.8 1.8 0 0 0-3.2 0z"/><path d="M12 9.5v4"/><circle cx="12" cy="16.4" r=".95" fill="currentColor" stroke="none"/>',
+    info:'<circle cx="12" cy="12" r="8.8"/><path d="M12 11.2v4.8"/><circle cx="12" cy="8.2" r=".95" fill="currentColor" stroke="none"/>',
+    check:'<circle cx="12" cy="12" r="8.8"/><path d="M8.5 12.2l2.4 2.4 4.8-5"/>',
+    cal:'<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
+    bell:'<path d="M6.5 15.5V10.5a5.5 5.5 0 0 1 11 0v5l1.5 2H5l1.5-2z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    gear:'<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 .9-1.5V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5.9H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
+    chart:'<rect x="4" y="12.5" width="3.8" height="7.5" rx="1.2"/><rect x="10.1" y="5" width="3.8" height="15" rx="1.2"/><rect x="16.2" y="9" width="3.8" height="11" rx="1.2"/>'
   };
   const MAP = { "🚨":"alert","⚠️":"warn","⚠":"warn","💡":"info","✅":"check","🎉":"check","🗓":"cal","📅":"cal","🔔":"bell","⚙️":"gear","⚙":"gear","📊":"chart" };
   window.vaultetIcon = function(e){

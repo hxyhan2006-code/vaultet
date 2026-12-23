@@ -1,7 +1,7 @@
 // Vaultet — ui.js: พฤติกรรมเล็กๆ ของ UI ใหม่ (ซ่อนตัวเลข, ปุ่มเพิ่มเติม, พับ/กางสินทรัพย์, เลขเวอร์ชัน)
 // ไม่แตะข้อมูลหรือโลจิกการเงิน — อ่าน/เขียนเฉพาะ localStorage ที่ขึ้นต้นด้วย vaultet_ui_
 (function(){
-  const UI_VERSION = "ds106";
+  const UI_VERSION = "ds107";
   const K_HIDE = "vaultet_ui_hide_numbers_v1", K_ASSETS = "vaultet_ui_assets_open_v1";
   const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const set = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
@@ -97,21 +97,22 @@
 
   // ---------- หน้า "ตั้งค่า" (เปิดจากรูปโปรไฟล์มุมขวาบน) ----------
   const CHEV = '<svg class="v-row-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-  // ไอคอนหน้าแถว (ds53)
+  // ไอคอนหน้าแถว (ds107: เส้นมนมาตรฐานเดียวกัน + สีจาง Style A ตามกลุ่ม)
   const SI = {
-    key: '<path d="M15 7a4 4 0 11-3.500 6L4 20.500H3v-3l1-1h2v-2h2l1.500-1.500A4 4 0 0115 7z"/><path d="M16 9h.01"/>',
-    pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
-    up: '<path d="M7 18a5 5 0 01-.500-10A6 6 0 0118 9a4.500 4.500 0 01-1 9z"/><path d="M12 11v6M9 14l3-3 3 3"/>',
-    fileDown: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v6M9 14l3 3 3-3"/>',
-    fileUp: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 17v-6M9 14l3-3 3 3"/>',
-    cloud: '<path d="M7 18a5 5 0 01-.500-10A6 6 0 0118 9a4.500 4.500 0 01-1 9z"/>',
-    bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.500 2h-15z"/><path d="M10 20a2 2 0 004 0"/>',
-    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
-    cents: '<path d="M5 19L19 5"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/>',
-    chart: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L19 4m-2.5 2.5L19 9m-4.5-1.5L17 10"/>',
+    pulse: '<path d="M3 12h4l2.8-6.5L14.2 18.5L17 12h4"/>',
+    up: '<path d="M7.5 18a4.5 4.5 0 0 1-.6-9 5.5 5.5 0 0 1 10.6-1.2A4 4 0 0 1 17 18"/><path d="M12 11.5v7M9.2 14.3L12 11.5l2.8 2.8"/>',
+    fileDown: '<path d="M6.5 3.5h7.5L18.5 8v12a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M13.5 3.5V8h5M12 11.5v6M9.5 15l2.5 2.5 2.5-2.5"/>',
+    fileUp: '<path d="M6.5 3.5h7.5L18.5 8v12a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M13.5 3.5V8h5M12 17.5v-6M9.5 14L12 11.5 14.5 14"/>',
+    cloud: '<path d="M7.5 18.5h9.5a4 4 0 0 0 .5-7.95A5.5 5.5 0 0 0 6.9 9.05 4.5 4.5 0 0 0 7.5 18.5z"/>',
+    bell: '<path d="M6.5 15.5V10.5a5.5 5.5 0 0 1 11 0v5l1.5 2H5l1.5-2z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.2" r="1.1" fill="currentColor" stroke="none"/>',
+    cents: '<path d="M5.5 18.5L18.5 5.5"/><circle cx="7.5" cy="7.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/>',
+    chart: '<path d="M3.5 17l5.5-5.5 3.8 3.8L20.5 7.5M15.5 7.5h5v5"/>',
     quest: '<path d="M5 21V4m0 1h11l-2.5 4.5L16 14H5"/>'
   };
-  const sic = k => SI[k] ? '<span class="v-set-ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + SI[k] + "</svg></span>" : "";
+  const SI_TONE = { key: "ai", pulse: "ai", up: "drive", fileDown: "drive", fileUp: "drive", cloud: "drive", bell: "alert", lock: "sec", cents: "disp", chart: "disp" };
+  const sic = k => SI[k] ? '<span class="v-set-ic" data-tone="' + (SI_TONE[k] || "") + '" aria-hidden="true"><svg viewBox="0 0 24 24">' + SI[k] + "</svg></span>" : "";
   function rowBtn(id, title, sub, onClick, icon){
     const b = document.createElement("button");
     b.type = "button"; b.className = "v-set-row"; if(id) b.id = id;
@@ -253,17 +254,17 @@
 
   // ---------- เมนูหน้า AI (จุดสามจุดมุมขวาบน) — หน้าตาแบบเมนูข้างของ Claude/Gemini ----------
   const I = {
-    mem: '<path d="M12 3a6 6 0 00-6 6c0 2 1 3.500 2 4.500V17h8v-3.500c1-1 2-2.500 2-4.500a6 6 0 00-6-6z"/><path d="M9 20h6"/>',
-    tune: '<path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>',
-    user: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1.500-4 4.500-6 8-6s6.500 2 8 6"/>',
-    chart: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
-    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    mem: '<path d="M12 3.5a6 6 0 0 0-4 10.5v2.2a1.3 1.3 0 0 0 1.3 1.3h5.4a1.3 1.3 0 0 0 1.3-1.3V14a6 6 0 0 0-4-10.5z"/><path d="M9.5 20.5h5"/>',
+    tune: '<path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9"/><circle cx="15.2" cy="7.5" r="2.2"/><circle cx="8.8" cy="16.5" r="2.2"/>',
+    user: '<circle cx="12" cy="8" r="3.8"/><path d="M4.8 19.5c1.5-3.6 4.1-5.3 7.2-5.3s5.7 1.7 7.2 5.3"/>',
+    chart: '<rect x="4" y="12.5" width="3.8" height="7.5" rx="1.2"/><rect x="10.1" y="5" width="3.8" height="15" rx="1.2"/><rect x="16.2" y="9" width="3.8" height="11" rx="1.2"/>',
+    trash: '<path d="M4.5 7h15M9.5 7V5a1.2 1.2 0 0 1 1.2-1.2h2.6A1.2 1.2 0 0 1 14.5 5v2M10 11v6M14 11v6M6.5 7l.9 12a1.8 1.8 0 0 0 1.8 1.6h5.6a1.8 1.8 0 0 0 1.8-1.6l.9-12"/>',
     dots: '<circle cx="12" cy="5" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="12" cy="19" r="1.300"/>',
-    newchat: '<path d="M12 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-6"/><path d="M17.500 3.500a2.100 2.100 0 013 3L12 15l-4 1 1-4z"/>',
-    menu: '<path d="M4 8h16M4 16h16"/>',
-    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
-    search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4 4"/>',
-    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    newchat: '<path d="M12 4.5H7.2a2.7 2.7 0 0 0-2.7 2.7v9.6a2.7 2.7 0 0 0 2.7 2.7h9.6a2.7 2.7 0 0 0 2.7-2.7V12"/><path d="M17.2 4.2a1.85 1.85 0 0 1 2.6 2.6L12.6 14l-3.4.9.9-3.4 7.1-7.3z"/>',
+    menu: '<path d="M4.5 8.5h15M9.5 15.5h10"/>',
+    edit: '<path d="M4.5 19.5h3.8L18.8 9a1.8 1.8 0 0 0 0-2.6l-1.2-1.2a1.8 1.8 0 0 0-2.6 0L4.5 15.7z"/><path d="M13.5 6.8l3.7 3.7"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',
+    x: '<path d="M18 6L6 18M6 6l12 12"/>',
     chat: '<path d="M5 6h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4 3v-3H5a1 1 0 01-1-1V7a1 1 0 011-1z"/>'
   };
   const svg = p => '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>';
@@ -392,7 +393,7 @@
     };
     const item = (icon, label, fn, danger, ret) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "v-aimenu-row" + (danger ? " is-danger" : "");
-      b.innerHTML = svg(icon) + "<span></span>"; b.querySelector("span").textContent = label;
+      b.innerHTML = '<span class="v-aimenu-ic" aria-hidden="true">' + svg(icon) + "</span><span></span>"; b.querySelector("span:last-child").textContent = label;
       b.addEventListener("click", () => after(fn, ret));
       return b;
     };

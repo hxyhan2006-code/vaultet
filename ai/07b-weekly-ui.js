@@ -49,7 +49,7 @@ function ensureWeeklyAuditModal(){
           <div class="wa-title" id="weeklyAuditTitle">รายงานรอบสัปดาห์</div>
           <div class="wa-sub" id="weeklyAuditSub"></div>
         </div>
-        <button type="button" class="wa-close" id="weeklyAuditCloseBtn" aria-label="ปิด">✕</button>
+        <button type="button" class="wa-close" id="weeklyAuditCloseBtn" aria-label="ปิด"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="wa-stats" id="weeklyAuditStats"></div>
       <div class="wa-body" id="weeklyAuditBody"></div>
@@ -211,10 +211,10 @@ function mountWeeklyAuditEntryPoints(){
       banner.id = "weeklyAuditBanner";
       banner.className = "wa-banner";
       banner.innerHTML = `
-        <span aria-hidden="true">${vaultetIcon("📊")}</span>
+        <span class="wa-banner-ic" aria-hidden="true">${vaultetIcon("📊")}</span>
         <div class="wa-banner-text">สัปดาห์ใหม่แล้ว — ดูรายงานสุขภาพการเงินรอบ 7 วันที่ผ่านมา</div>
         <button type="button" class="wa-banner-open" id="weeklyAuditBannerOpenBtn">ดูรายงาน</button>
-        <button type="button" class="wa-banner-x" id="weeklyAuditBannerDismissBtn" aria-label="ปิดแจ้งเตือน">✕</button>`;
+        <button type="button" class="wa-banner-x" id="weeklyAuditBannerDismissBtn" aria-label="ปิดแจ้งเตือน"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>`;
       if(panel) panel.insertAdjacentElement("afterend", banner);
       else chatBody.insertAdjacentElement("beforebegin", banner);
       document.getElementById("weeklyAuditBannerOpenBtn").addEventListener("click", openWeeklyAuditModal);

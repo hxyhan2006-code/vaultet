@@ -238,7 +238,7 @@ try{const __m=sessionStorage.getItem("vaultet_restored"); if(__m){ sessionStorag
     const target=document.getElementById('notificationPreviewList'); if(!target)return;
     if(!items.length){target.innerHTML='<div class="notification-empty">ตอนนี้ไม่มีเรื่องสำคัญที่ต้องลงมือทำ</div>';if(window.vaultetSyncKnowCard)window.vaultetSyncKnowCard(false);return;}
     // เรื่องแรกโชว์เต็ม (มีแท่งถ้ามีตัวเลขเทียบเป้า ไม่มีก็โชว์ข้อความสั้น) เรื่องที่เหลือเป็นแถวเล็ก
-    const warnSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.2v.01"/></svg>';
+    const warnSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.4 4.3L3.1 17a1.8 1.8 0 0 0 1.6 2.7h14.6A1.8 1.8 0 0 0 20.9 17L13.6 4.3a1.8 1.8 0 0 0-3.2 0z"/><path d="M12 9.5v4"/><circle cx="12" cy="16.4" r=".95" fill="currentColor" stroke="none"/></svg>';
     const okSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     const chev='<svg class="v-know-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
     target.innerHTML=items.map((it,i)=>{
