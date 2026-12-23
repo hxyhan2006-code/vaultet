@@ -39,5 +39,52 @@ ok('account name still included', pr.list.some(x=>x.acc==='บัญชีหล
 ok('lastMonth full breakdown removed from the prompt (same figures stay in monthlyHistory); health block (financialBrain) kept', !pr.lmFull && pr.hist>=3 && pr.topBrain);
 ok('prompt size with the merged list ('+pr.len+' chars, includes this test data)', pr.len>0);
 ok('no api keys in the portfolio payload', !JSON.stringify(pf).toLowerCase().includes('apikey'));
+// ds111: full categories (>8), yearlySummary, loans, reservedItems, buildLocalQueryLookup, unlocked arithmetic
+const p4 = await pg.evaluate(() => {
+  const now = new Date();
+  const lm = new Date(now.getFullYear(), now.getMonth() - 1, 10);
+  const lmIso = d => lm.getFullYear() + '-' + String(lm.getMonth() + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  const lyDate = (now.getFullYear() - 1) + '-05-15';
+  const extraCats = ['หมวด4','หมวด5','หมวด6','หมวด7','หมวด8','หมวด9','หมวด10'];
+  extraCats.forEach((c, idx) => { entries.push({ id: 'xc' + idx, type: 'expense', category: c, amount: 100 + idx * 10, note: '', date: lmIso(11 + idx), accountId: 'a1' }); });
+  entries.push({ id: 'old_car', type: 'expense', category: 'กิน', amount: 1450.5, note: 'ซ่อมรถเบรก', date: lyDate, accountId: 'a1' });
+  entries.push({ id: 'old_car2', type: 'expense', category: 'กิน', amount: 300, note: 'ซ่อมรถยาง', date: (now.getFullYear() - 1) + '-08-01', accountId: 'a1' });
+  saveEntries();
+  loans = [
+    { id: 'ln1', person: 'ต้น', amount: 1000, date: todayISO(), accountId: 'a1', repayments: [{ id: 'rp1', amount: 400, date: todayISO(), accountId: 'a1' }] },
+    { id: 'ln2', person: 'เมย์', amount: 500, date: todayISO(), accountId: 'a1', repayments: [{ id: 'rp2', amount: 500, date: todayISO(), accountId: 'a1' }] }
+  ];
+  reservedItems = [{ id: 'rv1', name: 'ค่าหอ', amount: 4000, dueDate: '' }];
+  const s = buildFinancialSnapshot();
+  const lmKey = lmIso(1).slice(0, 7);
+  const lmHist = s.monthlyHistory.find(h => h.month === lmKey) || { expenseByCategory: {} };
+  const exactSum = Math.round(((lmHist.expenseByCategory['กิน'] || 0) + (lmHist.expenseByCategory['คาเฟ่'] || 0)) * 100) / 100;
+  const qCats = buildLocalQueryLookup('เดือนที่แล้ว กิน กับ คาเฟ่ รวมกันเท่าไหร่');
+  const qCar = buildLocalQueryLookup('เคยซ่อมรถไปเท่าไหร่');
+  const qYear = buildLocalQueryLookup('ปีที่แล้วใช้จ่ายเท่าไหร่');
+  const qCasual = buildLocalQueryLookup('สวัสดี');
+  const sysCar = buildAIChatSystemPrompt(s, {}, 'เคยซ่อมรถไปเท่าไหร่');
+  return {
+    lmCatCount: Object.keys(lmHist.expenseByCategory).length,
+    hasYears: Array.isArray(s.yearlySummary) && s.yearlySummary.some(y => y.year === now.getFullYear() - 1),
+    activeLoans: s.loans,
+    reserved: s.reservedItems,
+    exactSum,
+    qCatsTotal: qCats && qCats.matchedCategories ? qCats.matchedCategories.combinedTotal : null,
+    qCar,
+    qYear,
+    qCasual,
+    hasLookupInPrompt: sysCar.includes('ผลค้นหาและรวมยอดจากฐานข้อมูลในเครื่อง') && sysCar.includes('1750.5'),
+    noOldBan: !sysCar.includes('ห้ามคำนวณตัวเลขเอง'),
+    slimDropsLookup: !('queryLookup' in slimSnapshotForPrompt({ ...s, queryLookup: qCar }))
+  };
+});
+ok('ds111: monthlyHistory keeps all categories (>8): ' + p4.lmCatCount, p4.lmCatCount >= 10);
+ok('ds111: yearlySummary, active-only loans, and reservedItems included', p4.hasYears && p4.activeLoans.length === 1 && p4.activeLoans[0].person === 'ต้น' && p4.activeLoans[0].outstanding === 600 && p4.reserved.length === 1 && p4.reserved[0].name === 'ค่าหอ');
+ok('ds111: multi-category lookup sums last month exactly (' + p4.qCatsTotal + ' vs ' + p4.exactSum + ')', p4.qCatsTotal === p4.exactSum && p4.exactSum > 0);
+ok('ds111: historical note keyword lookup finds last-year entries', !!(p4.qCar && p4.qCar.keywordMatches && p4.qCar.keywordMatches.matchCount === 2 && p4.qCar.keywordMatches.totalExpense === 1750.5));
+ok('ds111: yearly lookup returns periodSummary with byMonth', !!(p4.qYear && p4.qYear.periodSummary && Array.isArray(p4.qYear.periodSummary.byMonth) && p4.qYear.periodSummary.byMonth.length >= 2));
+ok('ds111: casual greeting returns null lookup (no prompt bloat)', p4.qCasual === null);
+ok('ds111: prompt unlocks arithmetic, injects queryLookup once, and strips duplicate from snapshot', p4.hasLookupInPrompt && p4.noOldBan && p4.slimDropsLookup);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

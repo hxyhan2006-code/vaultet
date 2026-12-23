@@ -69,17 +69,27 @@ function getGoalsForAI(){
     });
   }catch(e){ return []; }
 }
-// สรุปรายเดือนย้อนหลัง 6 เดือนที่ครบแล้ว แยกหมวดรายจ่าย (ย่อ: 8 หมวดแรกต่อเดือน) — ให้ AI ตอบเรื่องแนวโน้มได้โดยไม่ต้องส่งรายการดิบ
+// สรุปรายเดือนย้อนหลัง n เดือนที่ครบแล้ว แยกหมวดรายจ่ายครบทุกหมวด — ให้ AI ตอบเรื่องแนวโน้มและรวมยอดได้แม่นยำโดยไม่ต้องส่งรายการดิบ
 function buildMonthlyHistory(n){
   const out=[], now=new Date();
   for(let i=1;i<=n;i++){
     const d=new Date(now.getFullYear(),now.getMonth()-i,1), b=monthBoundsISO(d.getFullYear(),d.getMonth());
     const a=computePeriodAnalysisForRange(b.start,b.end,null);
     if(!a.count) continue;
-    const cats={}; (a.breakdown||[]).slice(0,8).forEach(r=>{ cats[r.cat]=r.amount; });
+    const cats={}; (a.breakdown||[]).forEach(r=>{ cats[r.cat]=r.amount; });
     out.push({ month:b.start.slice(0,7), income:a.income, expense:a.expense, saving:a.saving, netCashFlow:a.netCashFlow, expenseByCategory:cats });
   }
   return out;
+}
+// สรุปรายปีทั้งหมดที่มีข้อมูล (เรียงปีล่าสุดก่อน) — ใช้ตรรกะบัญชีเดียวกับหน้ารายงาน
+function buildYearlySummary(){
+  try{
+    const years = Array.from(new Set((entries || []).map(e => String(e && e.date || "").slice(0, 4)).filter(y => /^\d{4}$/.test(y)))).sort((a, b) => b.localeCompare(a));
+    return years.map(y => {
+      const a = computePeriodAnalysisForRange(y + "-01-01", y + "-12-31", null);
+      return { year: Number(y), income: a.income, nonLoanIncome: a.nonLoanIncome, expense: a.expense, saving: a.saving, netCashFlow: a.netCashFlow, count: a.count };
+    }).filter(r => r.count > 0);
+  }catch(e){ return []; }
 }
 
 function buildFinancialSnapshot(){
@@ -183,6 +193,13 @@ function buildFinancialSnapshot(){
     goals: getGoalsForAI(),
     portfolio: (window.vaultetPortfolioForAI && window.vaultetPortfolioForAI()) || null,
     monthlyHistory: buildMonthlyHistory(6),
+    yearlySummary: buildYearlySummary(),
+    loans: (typeof loans !== "undefined" && Array.isArray(loans))
+      ? loans.filter(l => loanOutstanding(l) > 0).map(l => ({ person: l.person, original: +l.amount || 0, outstanding: loanOutstanding(l), dueDate: l.dueDate || null, note: l.note || "" }))
+      : [],
+    reservedItems: (typeof reservedItems !== "undefined" && Array.isArray(reservedItems))
+      ? reservedItems.map(r => ({ name: r.name, amount: +r.amount || 0, dueDate: r.dueDate || null }))
+      : [],
   };
   // Round 12: normalized intelligence context. Keep calculations deterministic and local;
   // the LLM receives this structured result instead of reconstructing finance from raw entries.

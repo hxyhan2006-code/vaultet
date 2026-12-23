@@ -64,9 +64,16 @@ function sanitizeAiAction(a){
   if(a.type==="set_buffer"){ const amount=Number(a.amount); if(!isFinite(amount)||amount<0||amount>10000000) return null; return {type:a.type,month,amount:Math.round(amount*100)/100,status:"pending"}; }
   if(a.type==="set_brain_targets"){ const s=n(a.savingsRatePct),e=n(a.essentialMaxPct),d=n(a.discretionaryMaxPct); if(s==null||e==null||d==null||s+e+d>100) return null; return {type:a.type,month,savingsRatePct:s,essentialMaxPct:e,discretionaryMaxPct:d,status:"pending"}; }
   if(a.type==="reset_brain_targets") return {type:a.type,month,status:"pending"};
-  if(a.type==="add_entry"){ const type=a.type2||a.entryType||a.kind; const et=(a.entryType==="income"||a.entryType==="expense")?a.entryType:null, amount=Number(a.amount), date=/^\d{4}-\d{2}-\d{2}$/.test(String(a.date||""))?String(a.date):todayISO(), cat=String(a.category||"");
+  if(a.type==="add_entry"){ const et=(a.entryType==="income"||a.entryType==="expense"||a.entryType==="saving")?a.entryType:null, amount=Number(a.amount), date=/^\d{4}-\d{2}-\d{2}$/.test(String(a.date||""))?String(a.date):todayISO(), cat=String(a.category||"");
     if(!et||!isFinite(amount)||amount<=0||!(CATS_BY_TYPE[et]||[]).includes(cat)) return null;
     return {type:"add_entry",entryType:et,category:cat,amount:Math.round(amount*100)/100,date,note:String(a.note||"").slice(0,80),account:String(a.account||"").slice(0,40),status:"pending"}; }
+  if(a.type==="transfer"){
+    if(!Array.isArray(accounts)||accounts.length<2) return null;
+    const findAcc=v=>{ const s=String(v||"").trim(); if(!s) return null; return accounts.find(x=>x.id===s||x.name===s||String(x.name||"").trim().toLowerCase()===s.toLowerCase())||null; };
+    const fromAcc=findAcc(a.fromAccountId||a.fromAccount), toAcc=findAcc(a.toAccountId||a.toAccount), amount=Number(a.amount), date=/^\d{4}-\d{2}-\d{2}$/.test(String(a.date||""))?String(a.date):todayISO();
+    if(!fromAcc||!toAcc||fromAcc.id===toAcc.id||!isFinite(amount)||amount<=0) return null;
+    return {type:"transfer",fromAccount:fromAcc.name,toAccount:toAcc.name,fromAccountId:fromAcc.id,toAccountId:toAcc.id,amount:Math.round(amount*100)/100,date,note:String(a.note||"").slice(0,80),status:"pending"};
+  }
   if(a.type==="edit_entry"||a.type==="delete_entry"){
     const e=entries.find(x=>x.id===String(a.id||"")); if(!e||(e.type!=="income"&&e.type!=="expense")||e.source||e.recurringId||e.category==="กยศ.") return null;
     if(a.type==="delete_entry") return {type:a.type,id:e.id,status:"pending"};
@@ -89,7 +96,8 @@ function describeAiAction(a){
   if(a.type==="sweep_buffer") return `ย้ายเศษเงินสำรอง ฿${fmt(a.amount)} ไปออมหมวด "${a.category}"`;
   if(a.type==="set_buffer") return `ตั้งเงินสำรองเผื่อเหตุไม่คาดฝัน ${ml} = ฿${fmt(a.amount)}`;
   if(a.type==="set_brain_targets"){ const o=getBrainTargets(a.month); return `เกณฑ์ Brain ${ml}: ออม ≥${a.savingsRatePct}% · จำเป็น ≤${a.essentialMaxPct}% · ไม่จำเป็น ≤${a.discretionaryMaxPct}% (เดิม ${o.savingsRatePct}/${o.essentialMaxPct}/${o.discretionaryMaxPct})`; }
-  if(a.type==="add_entry") return `บันทึก${a.entryType==="income"?"รายรับ":"รายจ่าย"} ${a.category} ฿${fmt(a.amount)} วันที่ ${a.date}${a.note?` (${a.note})`:""}`;
+  if(a.type==="add_entry"){ const tl=a.entryType==="income"?"รายรับ":a.entryType==="saving"?"เงินออม":"รายจ่าย"; return `บันทึก${tl} ${a.category} ฿${fmt(a.amount)} วันที่ ${a.date}${a.note?` (${a.note})`:""}`; }
+  if(a.type==="transfer") return `โอนเงิน ฿${fmt(a.amount)} จาก ${a.fromAccount} → ${a.toAccount} วันที่ ${a.date}${a.note?` (${a.note})`:""}`;
   if(a.type==="edit_entry"||a.type==="delete_entry"){ const e=entries.find(x=>x.id===a.id); const row=e?`${e.date} ${e.category} ฿${fmt(e.amount)}${e.note?` (${e.note})`:""}`:"(ไม่พบรายการแล้ว)";
     if(a.type==="delete_entry") return `ลบรายการ: ${row}`;
     const c=a.changes||{}; return `แก้รายการ: ${row} → ${[c.category,c.amount!=null?"฿"+fmt(c.amount):null,c.date,c.note!=null?`"${c.note}"`:null].filter(Boolean).join(" · ")}`; }
@@ -121,6 +129,13 @@ function executeAiAction(a){
   if(a.type==="add_entry"){
     const acc=__aiAcct(a.account), r=commitEntry({type:a.entryType,category:a.category,accountId:acc?acc.id:UNASSIGNED_ACCOUNT_ID,amount:a.amount,date:a.date,note:a.note});
     if(!r||!r.ok) return {ok:false,msg:"บันทึกรายการไม่สำเร็จ"}; return {ok:true,undo:{kind:"entry",id:r.entry.id}};
+  }
+  if(a.type==="transfer"){
+    const findAcc=(id,nm)=>accounts.find(x=>x.id===id)||accounts.find(x=>x.name===nm);
+    const fromAcc=findAcc(a.fromAccountId,a.fromAccount), toAcc=findAcc(a.toAccountId,a.toAccount);
+    if(!fromAcc||!toAcc||fromAcc.id===toAcc.id) return {ok:false,msg:"ไม่พบบัญชีต้นทาง/ปลายทางที่ต่างกัน"};
+    const r=commitEntry({type:"transfer",fromAccountId:fromAcc.id,toAccountId:toAcc.id,amount:a.amount,date:a.date,note:a.note});
+    if(!r||!r.ok) return {ok:false,msg:"บันทึกการโอนไม่สำเร็จ"}; return {ok:true,undo:{kind:"entry",id:r.entry.id}};
   }
   if(a.type==="edit_entry"||a.type==="delete_entry"){
     const idx=entries.findIndex(x=>x.id===a.id); if(idx<0) return {ok:false,msg:"ไม่พบรายการนี้แล้ว"};
@@ -154,7 +169,8 @@ function aiActionParts(a){
   const row=e=>e?`${e.category} ฿${fmt(e.amount)} · ${__aiShortDate(e.date)}`:"ไม่พบรายการแล้ว";
   if(a.type==="delete_entry") return {k:"del",title:"ลบรายการ",detail:row(entries.find(x=>x.id===a.id))};
   if(a.type==="delete_budget") return {k:"del",title:a.kind==="saving"?"ลบเป้าออม":"ลบงบ",detail:`${nm} · ${ml}`};
-  if(a.type==="add_entry") return {k:"add",title:a.entryType==="income"?"เพิ่มรายรับ":"เพิ่มรายจ่าย",detail:`${a.category} ฿${fmt(a.amount)} · ${__aiShortDate(a.date)}${a.note?` · ${a.note}`:""}`};
+  if(a.type==="add_entry"){ const tl=a.entryType==="income"?"เพิ่มรายรับ":a.entryType==="saving"?"เพิ่มเงินออม":"เพิ่มรายจ่าย"; return {k:"add",title:tl,detail:`${a.category} ฿${fmt(a.amount)} · ${__aiShortDate(a.date)}${a.note?` · ${a.note}`:""}`}; }
+  if(a.type==="transfer") return {k:"add",title:"โอนเงินข้ามบัญชี",detail:`${a.fromAccount} → ${a.toAccount} ฿${fmt(a.amount)} · ${__aiShortDate(a.date)}${a.note?` · ${a.note}`:""}`};
   if(a.type==="add_recurring") return {k:"add",title:"เพิ่มรายจ่ายประจำ",detail:`${a.name} ฿${fmt(a.amount)} · ครบกำหนด ${__aiShortDate(a.nextDueDate)}`};
   if(a.type==="edit_entry"){ const e=entries.find(x=>x.id===a.id), c=a.changes||{};
     return {k:"edit",title:"แก้รายการ",detail:`${row(e)} → ${[c.category,c.amount!=null?"฿"+fmt(c.amount):null,c.date?__aiShortDate(c.date):null,c.note!=null?c.note:null].filter(Boolean).join(" · ")}`}; }
@@ -208,7 +224,7 @@ function isAiActionRedundant(a,history){
       if(a.type==="delete_budget"&&!ex) return true;
     }
     else if(a.type==="set_emergency_target"){ if(same(emergencyFundConfig.targetMonths,a.targetMonths)) return true; }
-    if(a.type!=="add_entry"&&a.type!=="sweep_buffer"){
+    if(a.type!=="add_entry"&&a.type!=="transfer"&&a.type!=="sweep_buffer"){
       const sig=__aiActionSig(a), recent=(Array.isArray(history)?history:[]).slice(-12);
       if(recent.some(m=>m&&m.role==="model"&&Array.isArray(m.actions)&&m.actions.some(x=>x&&x.status==="done"&&__aiActionSig(x)===sig))) return true;
     }
@@ -222,10 +238,11 @@ function processAiReplyForMemory(text,history){
   return cleaned;
 }
 
-// ตัดส่วนที่ซ้ำออกก่อนส่งให้ AI (ตัวเลขเดิมยังอยู่ในที่อื่นของ snapshot): lastMonth.expenseBreakdownFull ซ้ำกับ monthlyHistory
+// ตัดส่วนที่ซ้ำออกก่อนส่งให้ AI (ตัวเลขเดิมยังอยู่ในที่อื่นของ snapshot): lastMonth.expenseBreakdownFull ซ้ำกับ monthlyHistory และ queryLookup แยกส่งต่างหาก
 function slimSnapshotForPrompt(s){
   const c = Object.assign({}, s);
   if(c.lastMonth && Array.isArray(c.monthlyHistory) && c.monthlyHistory.length){ c.lastMonth = Object.assign({}, c.lastMonth); delete c.lastMonth.expenseBreakdownFull; }
+  delete c.queryLookup;
   return c;
 }
 function renderAiChatBubbles(){
@@ -378,8 +395,9 @@ function loadAIAdvisorInstruction(){
 }
 
 // ระบบพรอมป์เดียวกับ buildFinancialAnalystSystemPrompt แต่เปิดกว้างขึ้นสำหรับการคุยแบบต่อเนื่อง/พูดคุยทั่วไป ไม่ใช่แค่ถามตัวเลข
-function buildAIChatSystemPrompt(snapshot, profile){
-  const base = buildFinancialAnalystSystemPrompt(snapshot, profile);
+function buildAIChatSystemPrompt(snapshot, profile, userText){
+  const ql = (userText && typeof buildLocalQueryLookup === "function") ? buildLocalQueryLookup(userText) : null;
+  const base = buildFinancialAnalystSystemPrompt(ql ? Object.assign({}, snapshot, { queryLookup: ql }) : snapshot, profile);
   return base + "\n\n" +
     [
       "หมายเหตุเพิ่มเติมสำหรับโหมดแชทต่อเนื่องนี้:",
@@ -388,7 +406,7 @@ function buildAIChatSystemPrompt(snapshot, profile){
       "- ห้ามเปิดเผยชื่อฟิลด์ภายใน โค้ด ตัวแปร หรือคีย์จาก Financial Snapshot เช่น minReserveTarget, maxOutputTokens หรือชื่อ property ใด ๆ ให้แปลข้อมูลเป็นภาษามนุษย์แทน",
       "- หากผู้ใช้ถามว่าควรจัดการอะไรก่อน ให้สรุปลำดับความสำคัญจากสถานะการเงินจริงปัจจุบันอย่างชัดเจน พร้อมเหตุผลสั้น ๆ และขั้นตอนถัดไป",
       "- ถ้าผู้ใช้พิมพ์มาแบบทั่วไป ไม่ใช่คำถามเชิงตัวเลข (เช่น บ่น/ระบาย/ทักทาย) ให้ตอบรับแบบเป็นมิตรในฐานะที่ปรึกษาการเงินส่วนตัวได้ตามปกติ โดยยังโยงกลับมาที่สถานะการเงินจริงของผู้ใช้เมื่อเหมาะสม แต่ไม่ต้องยัดตัวเลขเข้าไปทุกครั้งถ้าไม่เกี่ยวข้อง",
-      "- ยังคงห้ามสร้างตัวเลขที่ไม่มีอยู่ใน Financial Snapshot ขึ้นมาเองเด็ดขาด",
+      "- ห้ามแต่งหรือเดาตัวเลขที่ไม่มีอยู่จริง แต่สามารถบวกลบเทียบสัดส่วนจากตัวเลขจริงใน Snapshot และ queryLookup ได้เต็มที่",
       "- ย้ำกฎเหล็กเรื่อง Action: ก่อนออก @@ACTION@@ ทุกครั้งให้เทียบกับค่าปัจจุบันใน Snapshot และประวัติแชท หากค่าในระบบตรงกับที่จะเสนออยู่แล้ว หรือผู้ใช้เพิ่งกดยืนยันเรื่องนั้นไปแล้ว ห้ามออก @@ACTION@@ ซ้ำ ให้ตอบเป็นข้อความพูดคุยตามปกติ",
       "- ย้ำเรื่องงบ: ผู้ใช้มีทั้งงบรายจ่ายและงบรายออม (เป้าออมรายเดือน) ควบคู่กัน เมื่อพูดถึงงบหรือเป้าหมายต้องกล่าวถึงทั้งสองด้านเสมอ โดยอ้างตัวเลขจาก expenseBudget และ savingBudget",
       "- ในโหมดแชทนี้ให้คุยแบบเพื่อนคู่คิดที่เป็นมืออาชีพ: ตรงประเด็น กล้าทักท้วงเมื่อแผนเสี่ยง เสนอทางออกที่ทำได้จริง และเช็ก Memory ทุกครั้งว่ามีแผน/รายรับที่เคยเล่าไว้ที่เกี่ยวข้องหรือไม่ พร้อมแปะ @@MEMORY_ADD@@ อัตโนมัติเมื่อผู้ใช้เล่าข้อมูลใหม่ที่สำคัญ (ตามกติกา Auto-Memory ด้านบน) โดยไม่ต้องรอให้ผู้ใช้สั่ง",

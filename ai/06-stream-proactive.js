@@ -50,7 +50,7 @@ async function generateChatReply(priorHistory, userText, snapshot, profile, sign
   if(!aiAvailable()) return { ok:false, error:"missing_api_key" };
   if(!userText || !userText.trim()) return { ok:false, error:"empty_input" };
 
-  const baseSystemPrompt = buildAIChatSystemPrompt(snapshot, profile);
+  const baseSystemPrompt = buildAIChatSystemPrompt(snapshot, profile, userText);
   if(aiRun){
     const memOn = profile?.permissions?.memory !== false, memN = memOn ? Math.min(40, loadAIMemory().length) : 0;
     aiRun.sent = `รายการล่าสุด ${window.__aiSentRows || 0} · ความจำ ${memN} ข้อ · ประวัติแชท ${Math.min(16, priorHistory.filter(isSafeHistoryMessage).length)} ข้อความ (ประมาณ ${Math.max(1, Math.round(baseSystemPrompt.length / 1024))} KB)`;
