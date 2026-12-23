@@ -382,10 +382,17 @@
         map.set(k, { category: e.category, amount: cents / 100, note, accountId: e.accountId || "", count: 1, date: e.date });
       }
     }
-    const items = [...map.values()]
+    const ranked = [...map.values()]
       .filter(x => x.count >= 2)
-      .sort((a, b) => (b.count - a.count) || b.date.localeCompare(a.date))
-      .slice(0, 4);
+      .sort((a, b) => (b.count - a.count) || b.date.localeCompare(a.date));
+    const perCat = new Map(), items = [];
+    for(const x of ranked){
+      const n = perCat.get(x.category) || 0;
+      if(n >= 2) continue;
+      perCat.set(x.category, n + 1);
+      items.push(x);
+      if(items.length >= 4) break;
+    }
 
     host.row._items = items;
     if(!items.length){

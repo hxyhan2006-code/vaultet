@@ -166,6 +166,32 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   await pg.evaluate(() => closeForm());
   await pg.waitForTimeout(200);
 
+  // Per-category cap: max 2 chips per category (4 total)
+  const capRes = await pg.evaluate(() => {
+    const bak = JSON.stringify(entries);
+    const d = todayISO();
+    const extra = [
+      { id: 'c1', type: 'expense', category: 'กิน', amount: 60, note: 'กิน 60', date: d, accountId: 'a1' },
+      { id: 'c2', type: 'expense', category: 'กิน', amount: 60, note: 'กิน 60', date: d, accountId: 'a1' },
+      { id: 'c3', type: 'expense', category: 'กิน', amount: 60, note: 'กิน 60', date: d, accountId: 'a1' },
+      { id: 'c4', type: 'expense', category: 'กิน', amount: 60, note: 'กิน 60', date: d, accountId: 'a1' },
+      { id: 'c5', type: 'expense', category: 'กิน', amount: 40, note: 'กิน 40', date: d, accountId: 'a1' },
+      { id: 'c6', type: 'expense', category: 'กิน', amount: 40, note: 'กิน 40', date: d, accountId: 'a1' },
+      { id: 'c7', type: 'expense', category: 'กิน', amount: 40, note: 'กิน 40', date: d, accountId: 'a1' },
+      { id: 'c8', type: 'expense', category: 'กิน', amount: 30, note: 'กิน 30', date: d, accountId: 'a1' },
+      { id: 'c9', type: 'expense', category: 'กิน', amount: 30, note: 'กิน 30', date: d, accountId: 'a1' },
+      { id: 'c10', type: 'expense', category: 'คาเฟ่', amount: 75, note: 'ลาเต้', date: d, accountId: 'a1' },
+      { id: 'c11', type: 'expense', category: 'คาเฟ่', amount: 75, note: 'ลาเต้', date: d, accountId: 'a1' }
+    ];
+    entries = extra;
+    openForm(null);
+    const chips = [...document.querySelectorAll('#freqRow .v-freq-chip')].map(x => x.textContent.trim());
+    closeForm();
+    entries = JSON.parse(bak);
+    return chips;
+  });
+  ok('frequent chips cap at max 2 per category and still surface other categories', capRes.length === 3 && capRes.filter(t => t.startsWith('กิน ')).length === 2 && capRes.some(t => t.includes('กิน 60')) && capRes.some(t => t.includes('กิน 40')) && !capRes.some(t => t.includes('กิน 30')) && capRes.some(t => t.includes('ลาเต้')));
+
   // 6) Clearing overdue bill completes the monthly bills quest
   const billAfter = await pg.evaluate(() => {
     recurringExpenses[0].nextDueDate = addDaysISO(todayISO(), 20);
