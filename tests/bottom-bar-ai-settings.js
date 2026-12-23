@@ -122,18 +122,9 @@ const chatsBefore=await pg.evaluate(()=>{try{return JSON.stringify(Object.keys(l
 await pg.click('#uxChatNewBtn'); await pg.waitForTimeout(300); ok('new-chat button works without leaving the chat tab', await vis('#ux-chat'));
 await pg.click('#uxChatMenuBtn'); await pg.keyboard.press('Escape'); await pg.waitForTimeout(500); ok('Escape closes the AI menu', !(await vis('#aiMenu')));
 
-// ---- AI entry link in the add sheet ----
+// ---- AI entry link removed from add sheet (ds119) ----
 await pg.evaluate(()=>vaultetGo('home')); await pg.evaluate(()=>openForm(null)); await pg.waitForTimeout(250);
-ok('AI sentence link shown for a new entry', await vis('#vAiEntryBtn'));
-await pg.click('#vAiEntryBtn'); await pg.waitForTimeout(350);
-ok('without API key: opens AI settings instead of the sentence box', await pg.evaluate(()=>document.getElementById('settingsOverlay').classList.contains('open')) && !(await pg.evaluate(()=>document.getElementById('aiInputOverlay').classList.contains('open'))));
-await closeAll();
-await pg.evaluate(()=>{localStorage.setItem('finance_tracker_ai_apikeys_v1',JSON.stringify(['TESTKEY'])); });
-await pg.evaluate(()=>openForm(null)); await pg.click('#vAiEntryBtn'); await pg.waitForTimeout(350);
-ok('with an API key: opens the sentence box', await pg.evaluate(()=>document.getElementById('aiInputOverlay').classList.contains('open')));
-await closeAll();
-await pg.evaluate(()=>{const e=JSON.parse(localStorage.getItem('finance_tracker_entries_v1'))[0];openForm(e)}); await pg.waitForTimeout(250);
-ok('AI sentence link hidden when editing', !(await vis('#vAiEntryBtn')));
+ok('AI sentence entry button is removed from the add sheet', !(await pg.$('#vAiEntryBtn')));
 await closeAll();
 
 // ---- unread dot moved to AI tab ----

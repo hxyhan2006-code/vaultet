@@ -28,10 +28,13 @@ await pg.click('#submitBtn'); await pg.waitForTimeout(300);
 let es=await entries(); const e1=es.find(e=>e.note==='ลาเต้');
 ok('expense saved with category/amount', !!e1&&e1.category==='คาเฟ่'&&e1.amount===123&&e1.type==='expense');
 ok('sheet closes after save', !(await pg.evaluate(()=>document.getElementById('overlay').classList.contains('open'))));
-// 2 quick amounts add up
-await open(); await pg.click('[data-qa="50"]'); await pg.click('[data-qa="100"]');
-ok('quick amounts add (150)', (await pg.inputValue('#amount'))==='150');
-await pg.click('#quickAmountClear'); ok('clear empties', (await pg.inputValue('#amount'))==='');
+// 2 circular keypad replaces quick amounts (ds119)
+await open();
+ok('quick amounts and AI entry button are removed', !(await pg.$('#quickAmountRow')) && !(await pg.$('#vAiEntryBtn')));
+await pg.click('.v-key[data-k="1"]'); await pg.click('.v-key[data-k="5"]'); await pg.click('.v-key[data-k="0"]');
+ok('circular keypad types 150', (await pg.inputValue('#amount'))==='150');
+await pg.click('.v-key-del'); await pg.click('.v-key-del'); await pg.click('.v-key-del');
+ok('backspace empties amount', (await pg.inputValue('#amount'))==='');
 ok('next and save disabled when empty', await pg.isDisabled('#vStepNextBtn') && await pg.isDisabled('#submitBtn'));
 // 3 template (jump via step tab 2)
 await pg.click('#vStepTab2'); await pg.waitForTimeout(300);

@@ -65,10 +65,6 @@ await pg.evaluate(()=>openForm(null)); await pg.waitForTimeout(250); await pg.fi
 await T.dlgOK(pg,{v:'ข้าวเย็น'}); await pg.waitForTimeout(250);
 let tp=await get('vaultet_templates_v1'); ok('template saved with the typed name', tp.length===1&&tp[0].name==='ข้าวเย็น'&&tp[0].amount===85);
 await pg.click('.v-chip-x[data-del="0"]'); await T.dlgOK(pg); await pg.waitForTimeout(250); tp=await get('vaultet_templates_v1'); ok('template delete (confirm) works', tp.length===0);
-// ===== quick amount add =====
-await pg.click('#vStepBackBtn'); await pg.waitForTimeout(300);
-await pg.click('#qaAdd'); await T.dlgOK(pg,{v:'40'}); await pg.waitForTimeout(250);
-const qa=await get('vaultet_quick_amounts_v1'); ok('quick amount +40 added', qa.includes(40));
 await closeAll();
 
 // ===== goals (plan tab) =====

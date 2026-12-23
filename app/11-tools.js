@@ -130,22 +130,6 @@ function toggleGoalRow(card,row){
 registerViewRenderer("plan", renderGoalsBox);
 })();
 
-(function(){
-const QK="vaultet_quick_amounts_v1";
-const get=()=>{const r=localStorage.getItem(QK);if(r===null)return [20,50,100,500];try{const a=JSON.parse(r);return Array.isArray(a)?a:[20,50,100,500]}catch(e){return [20,50,100,500]}};
-const put=a=>{try{localStorage.setItem(QK,JSON.stringify(a))}catch(e){}};
-function render(){const el=document.getElementById("qaChips");if(!el)return;
-  el.innerHTML=get().map((n,i)=>`<span class="v-chip-wrap"><button type="button" class="v-chip" data-qa="${n}">+${n}</button><button type="button" class="v-chip-x" data-qd="${i}" aria-label="ลบ +${n}">×</button></span>`).join("")+`<button type="button" class="v-chip v-chip-add v-manage-only" id="qaAdd">+ เพิ่มตัวเลข</button>`;}
-document.addEventListener("click",async e=>{
-  if(!e.target.closest)return;const box=e.target.closest("#qaChips");if(!box)return;
-  const use=e.target.closest("[data-qa]"),del=e.target.closest("[data-qd]");
-  if(use){const inp=document.getElementById("amount");inp.value=(toCents(parseFloat(inp.value)||0)+toCents(parseFloat(use.dataset.qa)))/100;inp.dispatchEvent(new Event("input"));}
-  else if(del){const a=get();a.splice(+del.dataset.qd,1);put(a);render();}
-  else if(e.target.closest("#qaAdd")){const v=await vaultetPrompt("จำนวนเงิน (บาท)","",{title:"เพิ่มปุ่มลัดจำนวนเงิน",type:"number",required:true,positive:true,placeholder:"เช่น 40",okText:"เพิ่ม"});if(!v||v<=0)return;const a=get();if(!a.includes(v)){a.push(v);a.sort((x,y)=>x-y);put(a);}render();}
-},true);
-render();
-})();
-
 try{const __m=sessionStorage.getItem("vaultet_restored"); if(__m){ sessionStorage.removeItem("vaultet_restored"); setTimeout(()=>{ try{ showToast(__m); }catch(e){} },700); }}catch(e){}
 
 (function(){

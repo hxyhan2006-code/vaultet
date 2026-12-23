@@ -75,11 +75,24 @@ ok('previous month + day 15 picks the 15th of last month ('+d15+')', /-15$/.test
 await pg.click('#vDateBtn'); await pg.waitForTimeout(250); await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
 ok('Escape closes the date sheet without change', !(await vis('.v-date-sheet')) && (await pg.inputValue('#date'))===d15);
 
-// ใส่จำนวนเงิน 60 บนหน้า 1 (ต้องพอดีจอเดียวไม่ต้องเลื่อน)
+// ใส่จำนวนเงิน 60 บนหน้า 1 (แป้นวงกลม + ปุ่มวันที่กะทัดรัด + ไม่มีปุ่ม AI/ปุ่มลัด + พอดีจอเดียวไม่ต้องเลื่อน)
 for(const k of ['6','0']) await key(k);
 await pg.waitForTimeout(150);
-const pane1Fit=await pg.evaluate(()=>{const p=document.querySelector('#overlay .v-pane-1');return p.scrollHeight<=p.clientHeight+2});
-ok('step 1 ATM screen fits cleanly without vertical scroll', pane1Fit);
+const s1Check=await pg.evaluate(()=>{
+  const p=document.querySelector('#overlay .v-pane-1');
+  const k=document.querySelector('#vKeypad .v-key[data-k="5"]');
+  const kr=k.getBoundingClientRect(), ks=getComputedStyle(k);
+  const d=document.getElementById('vDateBtn').getBoundingClientRect();
+  const s=document.querySelector('#overlay .v-sheet').getBoundingClientRect();
+  return {
+    fit: p.scrollHeight<=p.clientHeight+2,
+    circle: Math.abs(kr.width-kr.height)<=1 && parseFloat(ks.borderRadius)>=30,
+    compactDate: d.width < s.width * 0.65,
+    noAiOrQa: !document.getElementById('vAiEntryBtn') && !document.getElementById('quickAmountRow')
+  };
+});
+ok('step 1: circular keypad keys, compact date pill, no AI/quick-amount clutter', s1Check.circle && s1Check.compactDate && s1Check.noAiOrQa);
+ok('step 1 ATM screen fits cleanly without vertical scroll', s1Check.fit);
 await pg.screenshot({path:shots+'r2-step1-atm.png'});
 
 // กดถัดไป -> หน้า 2: ไม่มีแป้นตัวเลข, การ์ดสรุปตรงยอด, ไอคอนหมวดแบบ Style A

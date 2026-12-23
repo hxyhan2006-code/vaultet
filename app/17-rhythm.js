@@ -396,7 +396,7 @@
     if(host.hostWrap) host.hostWrap.hidden = false;
     host.head.hidden = false;
     host.row.hidden = false;
-    host.row.innerHTML = items.map((x, i) => `<button type="button" class="v-chip v-freq-chip" data-freq-i="${i}">${esc(x.note || x.category)} ฿${fmt(x.amount)}</button>`).join("");
+    host.row.innerHTML = items.map((x, i) => `<button type="button" class="v-chip v-freq-chip" data-freq-i="${i}">${esc(x.note || x.category)} <span class="v-freq-amt">฿${fmt(x.amount)}</span></button>`).join("");
   }
 
   const _openForm = openForm;

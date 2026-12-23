@@ -25,24 +25,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds118">
-<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds118">
-<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds118">
-<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds118">
-<link rel="stylesheet" href="css/05-old-themes.css?v=ds118">
-<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds118">
-<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds118">
-<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds118">
-<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds118">
-<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds118">
-<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds118">
-<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds118">
-<link rel="stylesheet" href="css/13-ds-base.css?v=ds118">
-<link rel="stylesheet" href="css/14-ds-pages.css?v=ds118">
-<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds118">
-<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds118">
-<link rel="stylesheet" href="css/17-ds-features.css?v=ds118">
-<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds118">
+<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds119">
+<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds119">
+<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds119">
+<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds119">
+<link rel="stylesheet" href="css/05-old-themes.css?v=ds119">
+<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds119">
+<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds119">
+<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds119">
+<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds119">
+<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds119">
+<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds119">
+<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds119">
+<link rel="stylesheet" href="css/13-ds-base.css?v=ds119">
+<link rel="stylesheet" href="css/14-ds-pages.css?v=ds119">
+<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds119">
+<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds119">
+<link rel="stylesheet" href="css/17-ds-features.css?v=ds119">
+<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds119">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 </head>
@@ -264,14 +264,12 @@
         <span class="modal-title" id="modalTitle">เพิ่มรายการ</span>
       </div>
       <div class="v-form-head-r">
-        <button type="button" class="v-ai-entry" id="vAiEntryBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3Q12.5 11.5 21 12Q12.5 12.5 12 21Q11.5 12.5 3 12Q11.5 11.5 12 3Z"/></svg>พิมพ์ด้วย AI</button>
+        <div class="v-step-dots" id="vStepBar" role="tablist" aria-label="ขั้นตอนการบันทึกรายการ">
+          <button type="button" class="v-step-dot is-on" id="vStepTab1" data-step="1" role="tab" aria-selected="true" aria-label="ขั้นที่ 1 จำนวนเงิน"><span></span></button>
+          <button type="button" class="v-step-dot" id="vStepTab2" data-step="2" role="tab" aria-selected="false" aria-label="ขั้นที่ 2 หมวดและโน้ต"><span></span></button>
+        </div>
         <button class="close-btn" id="closeBtn" type="button" aria-label="ปิด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-    </div>
-    <div class="v-step-bar" id="vStepBar" role="tablist" aria-label="ขั้นตอนการบันทึกรายการ">
-      <button type="button" class="v-step-tab is-on" id="vStepTab1" data-step="1" role="tab" aria-selected="true"><span class="v-step-num">1</span><span>จำนวนเงิน</span></button>
-      <span class="v-step-dash" aria-hidden="true"></span>
-      <button type="button" class="v-step-tab" id="vStepTab2" data-step="2" role="tab" aria-selected="false"><span class="v-step-num">2</span><span id="vStepTab2Text">หมวดและโน้ต</span></button>
     </div>
     <div class="v-form-stage" id="vFormStage">
       <div class="v-form-pane v-pane-1 is-active" data-pane="1" aria-hidden="false">
@@ -307,12 +305,6 @@
         </div>
 
         <div class="v-freq-host" id="vFreqHost" hidden></div>
-
-        <div class="v-chips v-chips-center" id="quickAmountRow">
-          <span id="qaChips" style="display:contents"></span>
-          <button type="button" class="v-chip v-chip-ghost" id="quickAmountClear">ล้าง</button>
-          <button type="button" class="v-qa-edit" id="vQaManageBtn" aria-label="แก้ไขปุ่มลัดจำนวนเงิน" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
-        </div>
 
         <div class="v-keypad" id="vKeypad" role="group" aria-label="แป้นตัวเลข"></div>
 
@@ -829,44 +821,44 @@
 
 <!-- Final patch: restore AI top actions + guarantee first-message arrow -->
 
-<script src="dialog.js?v=ds118"></script>
-<script src="app/01-base.js?v=ds118"></script>
-<script src="app/02-state.js?v=ds118"></script>
-<script src="app/03-calc.js?v=ds118"></script>
-<script src="app/04-compare-totals.js?v=ds118"></script>
-<script src="app/05-render-form.js?v=ds118"></script>
-<script src="app/06-backup-ui.js?v=ds118"></script>
-<script src="app/07-boot-money.js?v=ds118"></script>
-<script src="app/07b-loans.js?v=ds118"></script>
-<script src="app/08-plans-ui.js?v=ds118"></script>
-<script src="app/09-nav-home.js?v=ds118"></script>
-<script src="app/09b-profile.js?v=ds118"></script>
-<script src="app/10-ai-ui-lock.js?v=ds118"></script>
-<script src="app/11-tools.js?v=ds118"></script>
-<script src="app/12-portfolio.js?v=ds118"></script>
-<script src="app/13-form-v2.js?v=ds118"></script>
-<script src="app/14-report.js?v=ds118"></script>
-<script src="app/14b-report-sheet.js?v=ds118"></script>
-<script src="app/15-money.js?v=ds118"></script>
-<script src="app/16-polish.js?v=ds118"></script>
-<script src="app/17-rhythm.js?v=ds118"></script>
-<script src="app/17b-game.js?v=ds118"></script>
-<script src="openrouter.js?v=ds118"></script>
-<script src="ai/01-settings.js?v=ds118"></script>
-<script src="ai/02-gemini.js?v=ds118"></script>
-<script src="ai/03-snapshot.js?v=ds118"></script>
-<script src="ai/04-brain-chat.js?v=ds118"></script>
-<script src="ai/04b-lookup.js?v=ds118"></script>
-<script src="ai/05-memory-status.js?v=ds118"></script>
-<script src="ai/05b-memory-tidy.js?v=ds118"></script>
-<script src="ai/06-stream-proactive.js?v=ds118"></script>
-<script src="ai/07-weekly.js?v=ds118"></script>
-<script src="ai/07b-weekly-ui.js?v=ds118"></script>
-<script src="ai/08-notify-chat.js?v=ds118"></script>
-<script src="ai/09-chat-ui.js?v=ds118"></script>
-<script src="ai/10-confirm-boot.js?v=ds118"></script>
-<script src="ai/11-chat-look.js?v=ds118"></script>
-<script src="ai/12-voice.js?v=ds118"></script>
-<script src="ui.js?v=ds118"></script>
+<script src="dialog.js?v=ds119"></script>
+<script src="app/01-base.js?v=ds119"></script>
+<script src="app/02-state.js?v=ds119"></script>
+<script src="app/03-calc.js?v=ds119"></script>
+<script src="app/04-compare-totals.js?v=ds119"></script>
+<script src="app/05-render-form.js?v=ds119"></script>
+<script src="app/06-backup-ui.js?v=ds119"></script>
+<script src="app/07-boot-money.js?v=ds119"></script>
+<script src="app/07b-loans.js?v=ds119"></script>
+<script src="app/08-plans-ui.js?v=ds119"></script>
+<script src="app/09-nav-home.js?v=ds119"></script>
+<script src="app/09b-profile.js?v=ds119"></script>
+<script src="app/10-ai-ui-lock.js?v=ds119"></script>
+<script src="app/11-tools.js?v=ds119"></script>
+<script src="app/12-portfolio.js?v=ds119"></script>
+<script src="app/13-form-v2.js?v=ds119"></script>
+<script src="app/14-report.js?v=ds119"></script>
+<script src="app/14b-report-sheet.js?v=ds119"></script>
+<script src="app/15-money.js?v=ds119"></script>
+<script src="app/16-polish.js?v=ds119"></script>
+<script src="app/17-rhythm.js?v=ds119"></script>
+<script src="app/17b-game.js?v=ds119"></script>
+<script src="openrouter.js?v=ds119"></script>
+<script src="ai/01-settings.js?v=ds119"></script>
+<script src="ai/02-gemini.js?v=ds119"></script>
+<script src="ai/03-snapshot.js?v=ds119"></script>
+<script src="ai/04-brain-chat.js?v=ds119"></script>
+<script src="ai/04b-lookup.js?v=ds119"></script>
+<script src="ai/05-memory-status.js?v=ds119"></script>
+<script src="ai/05b-memory-tidy.js?v=ds119"></script>
+<script src="ai/06-stream-proactive.js?v=ds119"></script>
+<script src="ai/07-weekly.js?v=ds119"></script>
+<script src="ai/07b-weekly-ui.js?v=ds119"></script>
+<script src="ai/08-notify-chat.js?v=ds119"></script>
+<script src="ai/09-chat-ui.js?v=ds119"></script>
+<script src="ai/10-confirm-boot.js?v=ds119"></script>
+<script src="ai/11-chat-look.js?v=ds119"></script>
+<script src="ai/12-voice.js?v=ds119"></script>
+<script src="ui.js?v=ds119"></script>
 </body>
 </html>

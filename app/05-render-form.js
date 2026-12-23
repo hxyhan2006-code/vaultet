@@ -268,7 +268,6 @@ function setFormManaging(on){
 function openForm(entry){
   setFormManaging(false);
   document.getElementById("vDeleteEntryBtn").hidden = !entry;
-  document.getElementById("vAiEntryBtn").hidden = !!entry;
   editingId = entry ? entry.id : null;
   document.getElementById("modalTitle").textContent = entry ? "แก้ไขรายการ" : "เพิ่มรายการ";
   document.getElementById("overlay").classList.add("open");
@@ -290,10 +289,6 @@ function closeForm(){
 }
 
 document.getElementById("fabBtn").addEventListener("click", () => openForm(null));
-document.getElementById("vAiEntryBtn").addEventListener("click", () => {
-  closeForm();
-  document.getElementById("aiFabBtn").click();
-});
 document.getElementById("vDeleteEntryBtn").addEventListener("click", async () => {
   if(!editingId || !(await vaultetAsk("ลบ", "ลบรายการนี้ใช่ไหม?", true))) return;
   const id = editingId;
@@ -309,28 +304,13 @@ document.querySelectorAll(".type-btn").forEach(btn => {
 // ให้ช่องจำนวนเงินกว้างพอดีตัวเลข (ตัวเลขกับ ฿ จะอยู่กึ่งกลางเสมอ)
 function fitAmountWidth(){
   const el = document.getElementById("amount");
-  el.style.width = Math.max(1, String(el.value || "").length) + 1 + "ch";
+  const s = String(el.value || "0");
+  el.style.width = Math.max(1, s.length) + 0.15 + "ch";
 }
 document.getElementById("amount").addEventListener("input", () => {
   fitAmountWidth();
   const v = parseFloat(document.getElementById("amount").value);
   document.getElementById("submitBtn").disabled = !v || v<=0;
-});
-document.querySelectorAll(".quick-amount-btn[data-add]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const amountInput = document.getElementById("amount");
-    const current = parseFloat(amountInput.value) || 0;
-    const add = parseFloat(btn.dataset.add) || 0;
-    // รวมด้วยหน่วยสตางค์ก่อนหารกลับ กันปัญหา floating point เพี้ยนสะสม
-    amountInput.value = Math.max(0, toCents(current) + toCents(add)) / 100;
-    amountInput.dispatchEvent(new Event("input"));
-  });
-});
-document.getElementById("quickAmountClear").addEventListener("click", () => {
-  const amountInput = document.getElementById("amount");
-  amountInput.value = "";
-  amountInput.dispatchEvent(new Event("input"));
-  amountInput.focus();
 });
 document.getElementById("monthSelect").addEventListener("change", (e) => {
   selectedMonth = e.target.value;
