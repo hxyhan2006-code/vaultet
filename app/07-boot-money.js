@@ -20,11 +20,11 @@ render();
 // ตัวเลือกบัญชีสำหรับฟอร์ม (เลือกจากรายการ ไม่ต้องพิมพ์เลข)
 const accountOptions = () => accounts.map(a => ({ value: a.id, label: a.name }));
 // ไอคอนปุ่มในหน้าต่างจัดการ (ชุดเดียวกันทั้งแอป แทนอีโมจิ)
-const ICON_EDIT = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
-const ICON_PAUSE = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>';
-const ICON_PLAY = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>';
-const ICON_BAN = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M6.300 6.300l11.400 11.400"/></svg>';
-const ICON_TRASH = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3"/></svg>';
+const ICON_EDIT = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5h3.8L18.8 9a1.8 1.8 0 0 0 0-2.6l-1.2-1.2a1.8 1.8 0 0 0-2.6 0L4.5 15.7z"/><path d="M13.5 6.8l3.7 3.7"/></svg>';
+const ICON_PAUSE = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="4.5" width="3.8" height="15" rx="1.4"/><rect x="13.7" y="4.5" width="3.8" height="15" rx="1.4"/></svg>';
+const ICON_PLAY = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.4a1.2 1.2 0 0 1 1.8-1l10.2 6.6a1.2 1.2 0 0 1 0 2L9.3 19.6a1.2 1.2 0 0 1-1.8-1V5.4z"/></svg>';
+const ICON_BAN = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6.2 6.2l11.6 11.6"/></svg>';
+const ICON_TRASH = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V5a1.2 1.2 0 0 1 1.2-1.2h2.6A1.2 1.2 0 0 1 14.5 5v2M10 11v6M14 11v6M6.5 7l.9 12a1.8 1.8 0 0 0 1.8 1.6h5.6a1.8 1.8 0 0 0 1.8-1.6l.9-12"/></svg>';
 function renderAccountsManageList(){
   const el = document.getElementById("accountsManageList");
   el.innerHTML = accounts.map(a => `
@@ -119,7 +119,7 @@ function renderReservedManageList(){
   }
   el.innerHTML = reservedItems.map(r => `
     <div class="account-row">
-      <span class="acc-name">${escapeHtml(r.name)} <span class="mono" style="color:var(--faint)">฿${fmt(r.amount)}</span>${r.dueDate ? ` <span style="color:var(--faint)">(${dayLabel(r.dueDate)})</span>` : ""}</span>
+      <span class="acc-name" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;flex:1;"><span>${escapeHtml(r.name)}</span><span class="mono" style="font-size:12.5px;color:var(--faint);white-space:nowrap;">฿${fmt(r.amount)}${r.dueDate ? ` · ${dayLabel(r.dueDate)}` : ""}</span></span>
       <span class="acc-actions">
         <button class="small-btn primary pay-reserved-btn" data-id="${r.id}">จ่ายแล้ว</button>
         <button class="icon-btn edit-reserved-btn" data-id="${r.id}" aria-label="แก้ไข">${ICON_EDIT}</button>

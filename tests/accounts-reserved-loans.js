@@ -20,6 +20,17 @@ const closeAll=()=>pg.evaluate(()=>document.querySelectorAll('.open').forEach(e=
 // accounts: rename, delete
 await pg.click('#vMoneyAccounts [data-act="accounts"]'); await pg.waitForTimeout(300);
 ok('accounts: edit+delete icons rendered as svg', (await pg.locator('#accountsManageList .rename-acc-btn svg').count())===2 && (await pg.locator('#accountsManageList .delete-acc-btn svg').count())===2);
+const accBtnStyle = await pg.evaluate(()=>{
+  const ed = getComputedStyle(document.querySelector('#accountsManageList .rename-acc-btn'));
+  const dl = getComputedStyle(document.querySelector('#accountsManageList .delete-acc-btn'));
+  const closes = [...document.querySelectorAll('.close-btn')];
+  const rawX = closes.filter(b => b.textContent.includes('✕')).length;
+  const closeIds = ['closeAccountsBtn','closeReservedBtn','closeLoansBtn'];
+  const allSvg = closeIds.every(id => !!document.querySelector('#'+id+' svg'));
+  return { edRad: ed.borderRadius, edBw: ed.borderTopWidth, dlCol: dl.color, dlBw: dl.borderTopWidth, rawX, allSvg };
+});
+ok('ds109: account icon buttons are Style A bordered', accBtnStyle.edRad==='10px' && parseFloat(accBtnStyle.edBw)>=1 && parseFloat(accBtnStyle.dlBw)>=1 && accBtnStyle.dlCol!=='' && accBtnStyle.dlCol!=='rgb(245, 245, 245)');
+ok('ds109: close buttons use SVG with no raw ✕', accBtnStyle.allSvg && accBtnStyle.rawX===0);
 await pg.click('.rename-acc-btn >> nth=0'); await T.dlgOK(pg,{name:'กสิกรไทย'}); await pg.waitForTimeout(200);
 ok('accounts: rename works', (await get('finance_tracker_accounts_v1'))[0].name==='กสิกรไทย');
 await pg.click('.delete-acc-btn >> nth=1'); await T.dlgOK(pg); await pg.waitForTimeout(200);
@@ -27,6 +38,11 @@ ok('accounts: delete works', (await get('finance_tracker_accounts_v1')).length==
 await closeAll();
 // reserved
 await pg.click('#vMoneyReservedRow'); await pg.waitForTimeout(300);
+const resPill = await pg.evaluate(()=>{
+  const s = getComputedStyle(document.querySelector('.pay-reserved-btn'));
+  return { rad: parseFloat(s.borderRadius), bw: parseFloat(s.borderTopWidth), bg: s.backgroundColor };
+});
+ok('ds109: pay-reserved-btn is emerald bordered pill', resPill.rad>=99 && resPill.bw>=1 && /rgba?\(29,\s*185,\s*84/.test(resPill.bg));
 await pg.click('.edit-reserved-btn'); await T.dlgOK(pg,{name:'ค่าเน็ต',amt:'800'}); await pg.waitForTimeout(200);
 const r=await get('finance_tracker_reserved_v1'); ok('reserved: edit works', r[0].name==='ค่าเน็ต'&&r[0].amount===800);
 // reserved: จ่ายแล้ว -> สร้างรายจ่ายจริง + เอาเงินกันไว้ออก
@@ -44,6 +60,11 @@ await closeAll();
 // loans
 await pg.click('#vMoneyLoanTile'); await pg.waitForTimeout(300);
 ok('loans: รับคืน button is text, edit/delete are icons', (await pg.textContent('.repay-loan-btn')).includes('รับคืน') && (await pg.locator('.edit-loan-btn svg').count())===1);
+const loanPill = await pg.evaluate(()=>{
+  const s = getComputedStyle(document.querySelector('.repay-loan-btn'));
+  return { rad: parseFloat(s.borderRadius), bw: parseFloat(s.borderTopWidth), bg: s.backgroundColor };
+});
+ok('ds109: repay-loan-btn is emerald bordered pill', loanPill.rad>=99 && loanPill.bw>=1 && /rgba?\(29,\s*185,\s*84/.test(loanPill.bg));
 await pg.click('.repay-loan-btn'); await T.dlgOK(pg,{amt:'200'}); await pg.waitForTimeout(300);
 const l=await get('finance_tracker_loans_v1'); ok('loans: repayment recorded', (l[0].repayments||[]).length===1 && l[0].repayments[0].amount===200);
 await pg.click('.delete-loan-btn'); await T.dlgOK(pg); await pg.waitForTimeout(200);

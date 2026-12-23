@@ -137,12 +137,12 @@ function renderLoansManageList(){
         <span>${escapeHtml(l.person)} <span style="color:var(--faint)">— ${status}</span></span>
         <span class="mono" style="font-size:12px;color:var(--faint)">${subText}</span>
         ${barHtml}
-        ${hist}
       </span>
       <span class="acc-actions">
         ${paid ? "" : `<button class="icon-btn repay-loan-btn" data-id="${l.id}" aria-label="รับคืน">รับคืน</button>`}
         <button class="icon-btn edit-loan-btn" data-id="${l.id}" aria-label="แก้ไข">${ICON_EDIT}</button><button class="icon-btn delete-loan-btn" data-id="${l.id}" aria-label="ลบ">${ICON_TRASH}</button>
       </span>
+      ${hist}
     </div>`;
   };
   // คนที่คืนครบแล้วไม่ต้องอยู่ในรายการหลัก (ไม่ให้เห็นชื่อพร้อมยอด 0) — เก็บไว้ในช่อง "คืนครบแล้ว" ที่พับอยู่ ยังแก้/ลบได้

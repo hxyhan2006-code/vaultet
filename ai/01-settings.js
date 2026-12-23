@@ -209,7 +209,7 @@ function renderAIGoalsList(){
         <span class="goal-row-name">${escapeHtml(g.name)}</span>
         <span class="goal-row-meta mono">฿${fmt(g.targetAmount)}${g.deadline ? ` · ครบกำหนด ${dayLabel(g.deadline)}` : ""}</span>
       </div>
-      <button class="icon-btn ai-icon-btn delete-ai-goal-btn" data-id="${g.id}" aria-label="ลบเป้าหมาย"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M8 10v8M12 10v8M16 10v8M6 7l1 14h10l1-14"/></svg></button>
+      <button class="icon-btn ai-icon-btn delete-ai-goal-btn" data-id="${g.id}" aria-label="ลบเป้าหมาย">${ICON_TRASH}</button>
     </div>
   `).join("");
   el.querySelectorAll(".delete-ai-goal-btn").forEach(btn => {

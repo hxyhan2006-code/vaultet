@@ -447,5 +447,101 @@ html body #pfOverlay .pf-tools label { display: inline-flex; align-items: center
 html body #pfOverlay .pf-tools .v-fbtn-auto { width: auto; min-width: 92px; min-height: 36px; height: 36px; padding: 0 10px 0 12px; }
 html body #pfOverlay .pf-badge.is-4 { font-size: 11px; letter-spacing: -.02em; }
 
+/* ds109: มาตรฐานปุ่มทั้งระบบ — ปุ่มปิดทรงกลมมีกรอบ, ปุ่มไอคอน Style A, สีแดงอ่อนสำหรับลบ/ยกเลิก, ปุ่ม pill เขียว และปุ่มหลัก/รองความสูงเท่ากัน */
+html body .overlay > .sheet-modal:not(.v-sheet) .close-btn,
+html body .profile-close,
+html body .v-sheet-x { width: 36px; height: 36px; flex: none; display: grid; place-items: center; padding: 0; background: var(--v-surface-2) !important; border: 1px solid var(--v-line) !important; border-radius: 50% !important; color: var(--v-muted) !important; cursor: pointer; }
+html body .overlay > .sheet-modal:not(.v-sheet) .close-btn svg,
+html body .profile-close svg,
+html body .v-sheet-x svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+html body .backup-banner .dismiss,
+html body #vaultRestoreBar .x { width: 28px; height: 28px; flex: none; display: inline-grid; place-items: center; padding: 0; border-radius: 50%; }
+html body .backup-banner .dismiss svg,
+html body #vaultRestoreBar .x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; }
 
+html body .overlay .acc-actions { gap: 6px; }
+html body .overlay .acc-actions .icon-btn,
+html body .overlay .memory-row .icon-btn,
+html body .overlay .goal-row .icon-btn,
+html body .overlay .ai-chat-list-row .icon-btn,
+html body #apiKeyList .icon-btn { width: 34px; height: 34px; flex: none; display: grid; place-items: center; padding: 0; background: var(--v-surface-2) !important; border: 1px solid var(--v-line) !important; border-radius: 10px !important; color: var(--v-fg) !important; cursor: pointer; }
+html body .overlay .acc-actions .icon-btn svg,
+html body .overlay .memory-row .icon-btn svg,
+html body .overlay .goal-row .icon-btn svg,
+html body .overlay .ai-chat-list-row .icon-btn svg,
+html body #apiKeyList .icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+html body #loansOverlay .v-loan-row { flex-wrap: wrap; row-gap: 6px; }
+html body #loansOverlay .v-loan-hist { flex: 0 0 100%; width: 100%; margin-top: 2px; }
+html body .v-loan-rep-acts { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+html body .overlay .v-loan-rep-acts .icon-btn { width: 30px; height: 30px; flex: none; display: grid; place-items: center; padding: 0; background: var(--v-surface-2) !important; border: 1px solid var(--v-line) !important; border-radius: 9px !important; color: var(--v-fg) !important; cursor: pointer; }
+html body .overlay .v-loan-rep-acts .icon-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+html body #recurringOverlay .acc-actions .icon-btn { width: 32px; height: 32px; border-radius: 9px !important; }
+html body .overlay [class*="delete-"].icon-btn,
+html body .overlay .cancel-recurring-btn { background: rgba(255,107,96,.12) !important; border-color: rgba(255,107,96,.28) !important; color: var(--v-out) !important; }
 
+html body .overlay .acc-actions .repay-loan-btn,
+html body .overlay .acc-actions .pay-reserved-btn,
+html body .overlay .mark-paid-btn { width: auto; height: 34px; padding: 0 13px !important; display: inline-flex; align-items: center; justify-content: center; background: rgba(29,185,84,.14) !important; border: 1px solid rgba(29,185,84,.34) !important; border-radius: 999px !important; color: var(--v-accent) !important; font: inherit; font-size: 13px !important; font-weight: 600 !important; white-space: nowrap; cursor: pointer; }
+html body .overlay .skip-recurring-btn,
+html body .v-brow-actions .v-icon-btn { min-height: 32px; padding: 0 12px !important; display: inline-flex; align-items: center; justify-content: center; background: var(--v-surface-2) !important; border: 1px solid var(--v-line) !important; border-radius: 999px !important; color: var(--v-fg) !important; font: inherit; font-size: 12.5px !important; font-weight: 500 !important; white-space: nowrap; cursor: pointer; }
+html body .v-brow-actions .v-icon-btn.v-icon-danger { background: rgba(255,107,96,.12) !important; border-color: rgba(255,107,96,.28) !important; color: var(--v-out) !important; }
+
+html body .v-btn-block,
+html body .overlay .manage-accounts-btn#addAccountBtn,
+html body .overlay #addReservedBtn,
+html body .overlay #addLoanBtn,
+html body .overlay #addRecurringBtn,
+html body .overlay #openRecurringFromUpcomingBtn,
+html body #notificationOverlay .notification-actions #requestNotificationBtn,
+html body .v-btn-soft,
+html body #aiConfirmCancelBtn,
+html body #vpGoalsLink { min-height: 46px !important; padding: 0 16px !important; border-radius: 14px !important; background: var(--v-surface-2) !important; border: 1px solid var(--v-line) !important; color: var(--v-fg) !important; font: inherit; font-size: 14px !important; font-weight: 600 !important; cursor: pointer; }
+html body .v-btn-solid,
+html body #saveEmergencyBtn,
+html body #aiProcessBtn,
+html body #aiConfirmSubmitBtn,
+html body #newAiChatBtn,
+html body #vpSave,
+html body #saveBudgetBtn { min-height: 46px !important; padding: 0 16px !important; border-radius: 14px !important; background: var(--v-accent) !important; color: var(--v-accent-ink) !important; border: 0 !important; font: inherit; font-size: 14.5px !important; font-weight: 600 !important; cursor: pointer; }
+html body .v-debt-actions .v-btn-solid,
+html body .v-debt-actions .v-btn-soft { min-height: 42px !important; padding: 0 8px !important; font-size: 13.5px !important; }
+html body #settingsOverlay .ai-key-actions button { border-radius: 14px !important; border: 1px solid var(--v-line) !important; }
+html body #settingsOverlay .ai-key-actions button[style*="accent1"] { border-color: transparent !important; }
+html body #settingsOverlay .ai-key-actions button.danger-btn { background: rgba(255,107,96,.12) !important; border-color: rgba(255,107,96,.28) !important; color: var(--v-out) !important; }
+html body #addAiGoalBtn,
+html body #addAiMemoryBtn { min-height: 42px; padding: 0 14px; border-radius: 12px !important; background: rgba(29,185,84,.14) !important; border: 1px solid rgba(29,185,84,.34) !important; color: var(--v-accent) !important; font-weight: 600 !important; cursor: pointer; }
+html body .profile-danger { min-height: 44px; border-radius: 14px !important; background: rgba(255,107,96,.12) !important; border: 1px solid rgba(255,107,96,.28) !important; color: var(--v-out) !important; font-size: 13px !important; font-weight: 600 !important; }
+html body .v-dlg-actions button,
+html body .v-dlg-choice { border-radius: 14px !important; }
+@media (prefers-reduced-motion: no-preference) {
+  html body .overlay .close-btn,
+  html body .profile-close,
+  html body .v-sheet-x,
+  html body .overlay .icon-btn,
+  html body .overlay .repay-loan-btn,
+  html body .overlay .pay-reserved-btn,
+  html body .overlay .mark-paid-btn,
+  html body .overlay .skip-recurring-btn,
+  html body .v-brow-actions .v-icon-btn,
+  html body .v-btn-block,
+  html body .v-btn-solid,
+  html body .v-btn-soft,
+  html body .overlay .manage-accounts-btn,
+  html body .v-dlg-actions button,
+  html body .v-dlg-choice { transition: transform .12s ease; }
+  html body .overlay .close-btn:active,
+  html body .profile-close:active,
+  html body .v-sheet-x:active,
+  html body .overlay .icon-btn:active,
+  html body .overlay .repay-loan-btn:active,
+  html body .overlay .pay-reserved-btn:active,
+  html body .overlay .mark-paid-btn:active,
+  html body .overlay .skip-recurring-btn:active,
+  html body .v-brow-actions .v-icon-btn:active { transform: scale(.95); }
+  html body .v-btn-block:active,
+  html body .v-btn-solid:active,
+  html body .v-btn-soft:active,
+  html body .overlay .manage-accounts-btn:active,
+  html body .v-dlg-actions button:active,
+  html body .v-dlg-choice:active { transform: scale(.98); }
+}

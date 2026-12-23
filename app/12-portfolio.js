@@ -358,7 +358,7 @@
     if(!isDirty()) return;
     bn.classList.add('show','first');
     bn.innerHTML=`<span><b>มีข้อมูลที่ยังไม่ได้สำรองขึ้น Google Drive</b><small>กดสำรองเลย หน้าต่าง Google จะแวบขึ้นมาแป๊บเดียว</small></span>`
-      +`<span style="display:flex;gap:6px;align-items:center"><button type="button" id="ddNow">สำรองเลย</button><button type="button" class="dismiss" id="ddX" aria-label="ปิด">✕</button></span>`;
+      +`<span style="display:flex;gap:6px;align-items:center"><button type="button" id="ddNow">สำรองเลย</button><button type="button" class="dismiss" id="ddX" aria-label="ปิด"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></span>`;
   }
   bn.addEventListener('click',e=>{
     if(e.target.closest('#ddX')){ lsSet(DIRTY_DISMISSED_KEY,todayISO()); bn.classList.remove('show'); return; }
@@ -456,7 +456,7 @@
   function showRestoreBar(){
     if(document.getElementById('vaultRestoreBar'))return;
     const b=document.createElement('div'); b.id='vaultRestoreBar';
-    b.innerHTML='<span>ข้อมูลในแอปว่างอยู่ — กู้คืนจาก Google Drive ไหม?</span><button class="go" type="button">กู้คืน</button><button class="x" type="button">✕</button>';
+    b.innerHTML='<span>ข้อมูลในแอปว่างอยู่ — กู้คืนจาก Google Drive ไหม?</span><button class="go" type="button">กู้คืน</button><button class="x" type="button" aria-label="ปิด"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>';
     b.querySelector('.x').onclick=()=>{b.remove();try{sessionStorage.setItem('vaultet_restore_bar_x','1');}catch(_){}};
     b.querySelector('.go').onclick=async()=>{
       try{
