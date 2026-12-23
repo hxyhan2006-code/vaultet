@@ -17,7 +17,7 @@
     if(list.length >= 4 && unpinned >= 1){
       if(!lastAt && list.length >= 6) dueReason = "ยังไม่เคยจัดระเบียบ — กดครั้งแรกเพื่อแยกถาวรและวันหมดอายุของเดิม";
       else if(daysSince >= 30) dueReason = "จัดระเบียบล่าสุดเกิน 30 วันแล้ว — แนะนำกดตรวจอีกครั้ง";
-      else if(unpinned >= 15) dueReason = `มีความจำที่ยังไม่ปักหมุดสะสม ${unpinned} ข้อ — แนะนำกดจัดระเบียบ`;
+      else if(unpinned >= 15 && daysSince >= 7) dueReason = `มีความจำที่ยังไม่ปักหมุดสะสม ${unpinned} ข้อ — แนะนำกดจัดระเบียบ`;
     }
     return { lastAt, unpinned, daysSince, due: !!dueReason, dueReason };
   }
@@ -52,7 +52,15 @@
     return `${d} ${ms}` + (y !== new Date().getFullYear() ? " " + String(y + 543).slice(-2) : "");
   }
 
-  function buildMemoryTidyContext(){
+  function buildMemoryTidyContext(memList){
+    const list = Array.isArray(memList) ? memList : loadAIMemory();
+    const memories = list.map((m, idx) => {
+      const o = { n: idx + 1, text: m.text, kind: m.kind };
+      if(m.pinned) o.pinned = true;
+      if(m.expiresAt) o.expiresAt = m.expiresAt;
+      o.date = String(m.updatedAt || m.createdAt || "").slice(0, 10);
+      return o;
+    });
     let facts = {};
     try{
       const snap = typeof buildFinancialSnapshot === "function" ? buildFinancialSnapshot() : null;
@@ -68,7 +76,7 @@
         .slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 30)
         .map(e => ({ date: e.date, type: e.type, category: e.category || "", amount: +e.amount || 0, ...(e.note ? { note: String(e.note).slice(0, 50) } : {}) }));
     }catch(e){}
-    return { today: todayISO(), memories: formatMemoryForPrompt(loadAIMemory()), facts };
+    return { today: todayISO(), memories, facts };
   }
 
   function collectTidyText(data){
@@ -105,7 +113,7 @@
       try{
         const obj = JSON.parse(cands[i]);
         if(obj && typeof obj === "object"){
-          if(Array.isArray(obj.changes)) return obj;
+          if(Array.isArray(obj.changes) || Array.isArray(obj.actions) || Array.isArray(obj.updates)) return obj;
           if(!fallback) fallback = obj;
         }
       }catch(e){}
@@ -113,44 +121,83 @@
     return fallback;
   }
 
-  function sanitizeTidyChanges(rawChanges, currentMem){
-    if(!Array.isArray(rawChanges)) return [];
+  function normalizeTidyOp(raw){
+    const v = String(raw || "").trim().toLowerCase();
+    if(v === "delete" || v === "remove") return "delete";
+    if(v === "update" || v === "edit" || v === "modify" || v === "merge") return "update";
+    if(v === "add" || v === "create") return "add";
+    return "";
+  }
+
+  function resolveTidyTarget(c, list, byId){
+    const rawNum = c.n != null ? c.n : (c.index != null ? c.index : c.num);
+    if(rawNum != null && rawNum !== ""){
+      const num = parseInt(String(rawNum).replace(/^#/, "").trim(), 10);
+      if(Number.isInteger(num) && num >= 1 && num <= list.length) return list[num - 1];
+    }
+    const rawId = String(c.id != null ? c.id : (c.memoryId != null ? c.memoryId : (c.memory_id != null ? c.memory_id : ""))).trim();
+    if(!rawId) return null;
+    const direct = byId.get(rawId);
+    if(direct) return direct;
+    const numMatch = rawId.match(/^#?(\d+)$/);
+    if(numMatch){
+      const num = parseInt(numMatch[1], 10);
+      if(Number.isInteger(num) && num >= 1 && num <= list.length) return list[num - 1];
+    }
+    return null;
+  }
+
+  function resolveTidyKind(c, op, target){
+    const k = String(c.kind || "").trim().toLowerCase();
+    const exp = isValidMemDate(c.expiresAt) ? String(c.expiresAt) : null;
+    if(k === "evergreen") return { kind: "evergreen", expiresAt: null };
+    if(k === "temp" || exp) return { kind: "temp", expiresAt: exp };
+    if(op === "update" && target) return { kind: target.kind === "temp" ? "temp" : "evergreen", expiresAt: target.kind === "temp" ? (target.expiresAt || null) : null };
+    return { kind: "evergreen", expiresAt: null };
+  }
+
+  function inspectTidyOutcome(rawChanges, currentMem){
+    if(!Array.isArray(rawChanges)) return { changes: [], invalidCount: 0 };
+    const list = Array.isArray(currentMem) ? currentMem : [];
     const today = todayISO();
-    const byId = new Map((Array.isArray(currentMem) ? currentMem : []).map(m => [m.id, m]));
+    const byId = new Map(list.map(m => [m.id, m]));
     const seenIds = new Set();
     const out = [];
+    let invalidCount = 0;
     for(const c of rawChanges){
-      if(!c || typeof c !== "object") continue;
-      const op = String(c.op || "").trim().toLowerCase();
-      if(op !== "delete" && op !== "update" && op !== "add") continue;
+      if(!c || typeof c !== "object"){ invalidCount++; continue; }
+      const op = normalizeTidyOp(c.op || c.action || c.type);
+      if(!op){ invalidCount++; continue; }
       const reason = String(c.reason || "").trim().slice(0, 140);
       if(op === "delete" || op === "update"){
-        const id = String(c.id || "").trim();
-        const target = byId.get(id);
-        if(!target || target.pinned || seenIds.has(id)) continue; // ป้องกันข้อที่ปักหมุดทุกกรณี
+        const target = resolveTidyTarget(c, list, byId);
+        if(!target){ invalidCount++; continue; }
+        if(target.pinned || seenIds.has(target.id)) continue; // ป้องกันข้อที่ปักหมุดทุกกรณี
         if(op === "delete"){
-          seenIds.add(id);
-          out.push({ op: "delete", id, oldText: target.text, reason });
+          seenIds.add(target.id);
+          out.push({ op: "delete", id: target.id, oldText: target.text, reason });
           continue;
         }
-        const text = String(c.text || "").trim().slice(0, 300);
-        if(!text) continue;
-        const kind = c.kind === "temp" ? "temp" : "evergreen";
-        const expiresAt = (kind === "temp" && isValidMemDate(c.expiresAt)) ? String(c.expiresAt) : null;
+        const rawText = String(c.text != null ? c.text : (c.newText != null ? c.newText : "")).trim();
+        const text = (rawText || target.text).slice(0, 300);
+        const { kind, expiresAt } = resolveTidyKind(c, "update", target);
         if(text === target.text && kind === target.kind && (expiresAt || null) === (target.expiresAt || null)) continue;
-        seenIds.add(id);
-        out.push({ op: "update", id, oldText: target.text, text, kind, expiresAt, reason });
+        seenIds.add(target.id);
+        out.push({ op: "update", id: target.id, oldText: target.text, text, kind, expiresAt, reason });
       }else{
-        const text = String(c.text || "").trim().slice(0, 300);
-        if(!text) continue;
-        const kind = c.kind === "temp" ? "temp" : "evergreen";
-        const expiresAt = (kind === "temp" && isValidMemDate(c.expiresAt)) ? String(c.expiresAt) : null;
+        const text = String(c.text != null ? c.text : (c.newText != null ? c.newText : "")).trim().slice(0, 300);
+        if(!text){ invalidCount++; continue; }
+        const { kind, expiresAt } = resolveTidyKind(c, "add", null);
         if(kind === "temp" && expiresAt && today > expiresAt) continue;
         out.push({ op: "add", text, kind, expiresAt, reason });
       }
       if(out.length >= 30) break;
     }
-    return out;
+    return { changes: out, invalidCount };
+  }
+
+  function sanitizeTidyChanges(rawChanges, currentMem){
+    return inspectTidyOutcome(rawChanges, currentMem).changes;
   }
 
   function applyTidyChanges(selectedChanges){
@@ -235,14 +282,21 @@
           old.textContent = c.oldText;
           body.append(old);
         }else if(c.op === "update"){
-          const old = document.createElement("div");
-          old.className = "v-tidy-old";
-          old.textContent = c.oldText;
-          const nw = document.createElement("div");
-          nw.className = "v-tidy-new";
-          nw.innerHTML = ARROW_SVG + "<span></span>";
-          nw.querySelector("span").textContent = c.text;
-          body.append(old, nw);
+          if(c.text === c.oldText){
+            const nw = document.createElement("div");
+            nw.className = "v-tidy-new";
+            nw.textContent = c.text;
+            body.append(nw);
+          }else{
+            const old = document.createElement("div");
+            old.className = "v-tidy-old";
+            old.textContent = c.oldText;
+            const nw = document.createElement("div");
+            nw.className = "v-tidy-new";
+            nw.innerHTML = ARROW_SVG + "<span></span>";
+            nw.querySelector("span").textContent = c.text;
+            body.append(old, nw);
+          }
         }else{
           const nw = document.createElement("div");
           nw.className = "v-tidy-new";
@@ -283,8 +337,8 @@
 
   async function requestTidyOnce(prompt, useJsonMode){
     const gc = useJsonMode
-      ? { temperature: 0.1, maxOutputTokens: 4096, responseMimeType: "application/json" }
-      : { temperature: 0.1, maxOutputTokens: 4096 };
+      ? { temperature: 0.1, maxOutputTokens: 8192, responseMimeType: "application/json" }
+      : { temperature: 0.1, maxOutputTokens: 8192 };
     let res;
     try{
       res = await fetchGeminiWithRetry(
@@ -297,7 +351,7 @@
             generationConfig: gc
           })
         },
-        1, { kind: "small" }
+        1, { kind: "chat" }
       );
     }catch(e){ return { ok: false, status: 0, parsed: null, errKind: "network" }; }
     if(!res || !res.ok) return { ok: false, status: (res && res.status) || 0, parsed: null, errKind: "http" };
@@ -334,16 +388,17 @@
     setTidyStatus("busy", `กำลังให้ AI ตรวจความจำทั้ง ${mem.length} ข้อ...`);
     let out = { ok: false, status: 0, parsed: null, errKind: "network" };
     try{
-      const ctxData = buildMemoryTidyContext();
+      const ctxData = buildMemoryTidyContext(mem);
       const prompt = [
         "คุณคือผู้ช่วยจัดระเบียบความจำระยะยาว (Memory) ของแอปการเงิน Vaultet",
-        "ตรวจรายการ memories เทียบกับ today และ facts (ข้อมูลการเงินจริง) แล้วเสนอเฉพาะรายการที่ควรปรับปรุง:",
-        "1) ลบข้อที่เลยกำหนดเวลาไปแล้ว ทำเสร็จแล้วตาม facts หรือซ้ำซ้อนกับข้ออื่น",
-        "2) รวม/ปรับปรุงข้อที่ทับซ้อนหรือยังไม่ได้แยกประเภท ให้ติด kind = \"evergreen\" (ถาวร เช่น นิสัย คำเรียกเฉพาะ กติกาประจำ เป้าหมายยาว) หรือ \"temp\" พร้อม expiresAt (YYYY-MM-DD เผื่อหลังจบเหตุการณ์เล็กน้อย เช่น แผนเดือน ธ.ค. 2026 ให้หมด 2027-01-05)",
-        "3) ถ้าข้อเดียวปนทั้งกฎถาวรและเรื่องเฉพาะเดือน สามารถ update ให้เหลือส่วนหลักและ add แยกอีกข้อได้",
-        "4) กฎเหล็ก: รายการที่ pinned: true ห้ามเสนอ delete หรือ update โดยเด็ดขาด",
-        "5) ห้ามแต่งตัวเลขหรือข้อมูลที่ไม่มีใน memories/facts และถ้าข้อไหนยังดีอยู่แล้วไม่ต้องส่งมา",
-        "ตอบเป็น JSON ล้วนรูปแบบ: {\"summary\":\"สรุปสั้น 1 ประโยคภาษาไทย\",\"changes\":[{\"op\":\"delete|update|add\",\"id\":\"idเดิม(เฉพาะdelete/update)\",\"text\":\"ข้อความใหม่(เฉพาะupdate/add)\",\"kind\":\"evergreen|temp\",\"expiresAt\":\"YYYY-MM-DD หรือ null\",\"reason\":\"เหตุผลสั้นๆ ภาษาไทย\"}]}",
+        "หมายเหตุสำคัญ: ความจำเดิมทั้งหมดถูกตั้งค่าเริ่มต้นเป็น \"kind\":\"evergreen\" โดยยังไม่เคยคัดแยกประเภทมาก่อน ให้ไล่ตรวจทุกข้อจริงจังเทียบกับ today และ facts ตามเกณฑ์ 4 ข้อนี้:",
+        "1) เลยเวลาหรือทำเสร็จแล้ว → op=\"delete\": ข้อที่อ้างเดือนก่อนหรือใช้คำว่า \"ในเดือนนี้\" จากเดือนที่เก่ากว่า today, หรือเงินเข้า/ทำเสร็จแล้วตาม facts",
+        "2) ซ้ำซ้อนหรือทับกัน → op=\"delete\" ข้อเก่าที่เนื้อหาถูกข้อใหม่กว่าครอบคลุมแล้ว (หรือ update รวมเข้าข้อหลัก)",
+        "3) เรื่องรายเดือนหรือชั่วคราวที่ยังเป็น evergreen → op=\"update\" เปลี่ยนเป็น kind=\"temp\" พร้อม expiresAt=\"YYYY-MM-DD\" (เช่น แผนรายเดือน, รอเงินเข้า, เหตุการณ์ที่มีกำหนดเวลา โดยเผื่อวันหมดอายุหลังจบเหตุการณ์ ~5-10 วัน เช่น เดือน ธ.ค. 2026 ให้หมด 2027-01-05)",
+        "4) ข้อเดียวปนกฎถาวรกับเรื่องเฉพาะเดือน → op=\"update\" เหลือเฉพาะกฎถาวร (kind=\"evergreen\") และ op=\"add\" ส่วนเฉพาะเดือนเป็น kind=\"temp\" ถ้ายังจำเป็นต้องจำ",
+        "กฎเหล็ก: รายการที่ pinned: true ห้ามเสนอ delete หรือ update โดยเด็ดขาด · ห้ามแต่งตัวเลขที่ไม่มีใน memories/facts · ข้อที่เป็นกฎถาวรชัดเจนและไม่ซ้ำไม่ต้องส่งมา",
+        "ตอบเป็น JSON ล้วนโดยใช้เลขข้อ \"n\" (1-based ตามข้อมูล memories) รูปแบบ:",
+        "{\"summary\":\"สรุปสั้น 1 ประโยคภาษาไทย\",\"changes\":[{\"op\":\"delete|update|add\",\"n\":1,\"text\":\"ข้อความ(ใส่เฉพาะถ้าแก้หรือเพิ่ม)\",\"kind\":\"evergreen|temp\",\"expiresAt\":\"YYYY-MM-DD หรือ null\",\"reason\":\"เหตุผลสั้นๆ ภาษาไทย\"}]}",
         "",
         JSON.stringify(ctxData)
       ].join("\n");
@@ -368,8 +423,17 @@
       showToast(errMsg);
       return;
     }
-    const changes = sanitizeTidyChanges(out.parsed.changes, mem);
+    const rawList = Array.isArray(out.parsed.changes) ? out.parsed.changes
+      : (Array.isArray(out.parsed.actions) ? out.parsed.actions
+      : (Array.isArray(out.parsed.updates) ? out.parsed.updates : []));
+    const { changes, invalidCount } = inspectTidyOutcome(rawList, mem);
     if(!changes.length){
+      if(invalidCount > 0){
+        const msg = `AI เสนอแก้ ${rawList.length} ข้อ แต่รูปแบบคำตอบไม่ตรง ลองกดอีกครั้ง`;
+        setTidyStatus("err", msg);
+        showToast(msg);
+        return;
+      }
       markMemoryTidiedNow();
       if(typeof renderAIMemoryList === "function") renderAIMemoryList();
       const msg = pruned.removed ? `ล้างหมดอายุแล้ว ${pruned.removed} ข้อ · ที่เหลือเรียบร้อยดี` : "ตรวจแล้ว ความจำเรียบร้อยดี ไม่มีรายการที่ต้องแก้";

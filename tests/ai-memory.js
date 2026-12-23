@@ -213,11 +213,14 @@ const ok = (name, cond) => console.log((cond ? 'PASS ' : 'FAIL ') + name);
     const items = [...dlg.querySelectorAll('.v-tidy-item')];
     const badges = items.map(x => x.querySelector('.v-tidy-badge')?.textContent.trim());
     const txt = dlg.innerText;
-    return { calls: window.__memMock.calls, n: items.length, badges, txt, okTxt: dlg.querySelector('.v-dlg-ok')?.textContent.trim(), hasBadMarks: /[✓✔✗]/.test(txt) };
+    const reqBody = window.__memMock.lastBody || {};
+    const promptTxt = reqBody?.contents?.[0]?.parts?.[0]?.text || '';
+    const maxTok = reqBody?.generationConfig?.maxOutputTokens || 0;
+    return { calls: window.__memMock.calls, n: items.length, badges, txt, okTxt: dlg.querySelector('.v-dlg-ok')?.textContent.trim(), hasBadMarks: /[✓✔✗]/.test(txt), hasIdx: /"n":1\b/.test(promptTxt), maxTok };
   });
+  ok('ds117: tidy prompt uses 1-based n indices and maxOutputTokens 8192', preview.hasIdx && preview.maxTok === 8192);
   ok('tidy calls AI once and filters out pinned/invalid changes', preview.calls === 1 && preview.n === 3 && preview.badges.join(',') === 'ปรับปรุง,ลบ,แยกเพิ่ม' && !/ต้องโดนกรองออกเพราะปักหมุดไว้/.test(preview.txt));
   ok('tidy preview dialog has no check/cross marks and shows count', !preview.hasBadMarks && preview.okTxt === 'ใช้ที่เลือก (3 ข้อ)');
-  await pg.screenshot({ path: shots + 'memory-tidy-preview.png' });
 
   // Uncheck the middle item (delete tmpFut), then confirm
   await pg.click('.v-tidy-dlg .v-tidy-item >> nth=1');
@@ -239,6 +242,58 @@ const ok = (name, cond) => console.log((cond ? 'PASS ' : 'FAIL ') + name);
     afterTidy.mem.some(m => m.id === 'pin1' && m.pinned === true)
   ));
   ok('ds116: records last-tidied time and clears due dot', !!afterTidy.at && /จัดระเบียบล่าสุด/.test(afterTidy.statTxt) && !afterTidy.due);
+
+  // 8b) ds117: metadata-only update via 1-based n (no text field) + no duplicate strikethrough + 15-item due cooldown
+  await pg.evaluate(() => {
+    const idx = loadAIMemory().findIndex(m => m.id === 'legacy1') + 1;
+    window.__memMock.calls = 0;
+    window.__memMock.plan = [{
+      status: 200,
+      reply: {
+        summary: 'เปลี่ยนประเภทเป็นชั่วคราว 1 ข้อ',
+        changes: [
+          { op: 'update', n: idx, kind: 'temp', expiresAt: '2099-01-05', reason: 'เป็นรายการเฉพาะช่วงเวลา' }
+        ]
+      }
+    }];
+  });
+  await pg.click('#tidyAiMemoryBtn');
+  await pg.waitForSelector('.v-tidy-dlg', { timeout: 5000 });
+  const metaPrev = await pg.evaluate(() => {
+    const dlg = document.querySelector('.v-tidy-dlg');
+    const item = dlg.querySelector('.v-tidy-item');
+    return {
+      n: dlg.querySelectorAll('.v-tidy-item').length,
+      hasOld: !!item.querySelector('.v-tidy-old'),
+      hasArrow: !!item.querySelector('.v-tidy-new svg'),
+      tag: item.querySelector('.v-mem-tag')?.textContent.trim() || '',
+      newTxt: item.querySelector('.v-tidy-new')?.textContent.trim() || ''
+    };
+  });
+  ok('ds117: metadata-only update via n keeps text and skips duplicate strikethrough', metaPrev.n === 1 && !metaPrev.hasOld && !metaPrev.hasArrow && /ชั่วคราว/.test(metaPrev.tag) && /สมบัติจากดันเจี้ยน/.test(metaPrev.newTxt));
+  await pg.screenshot({ path: shots + 'memory-tidy-preview.png' });
+  await pg.click('.v-tidy-dlg .v-dlg-cancel');
+  await pg.waitForTimeout(250);
+
+  // 8c) ds117: invalid non-empty AI response shows honest error instead of saying เรียบร้อยดี
+  await pg.evaluate(() => {
+    window.__memMock.calls = 0;
+    window.__memMock.plan = [
+      { status: 200, reply: { summary: 'ผิดรูปแบบ', changes: [{ op: 'bogus', n: 999 }] } },
+      { status: 200, reply: { summary: 'ผิดรูปแบบ', changes: [{ op: 'delete', n: 999 }] } }
+    ];
+  });
+  await pg.click('#tidyAiMemoryBtn');
+  await pg.waitForFunction(() => /is-err/.test(document.getElementById('aiMemoryTidyStatus')?.className || ''), null, { timeout: 5000 });
+  const invNote = await pg.evaluate(() => document.getElementById('aiMemoryTidyStatus')?.textContent.trim() || '');
+  ok('ds117: invalid non-empty AI proposals show honest error instead of false ok', /รูปแบบคำตอบไม่ตรง/.test(invNote));
+
+  // 8d) ds117: 15 unpinned memories right after tidying do NOT trigger stuck green dot
+  const cooldownDue = await pg.evaluate(() => {
+    const items = Array.from({ length: 15 }, (_, i) => ({ id: 'c' + i, text: 'ข้อ ' + i, kind: 'evergreen', expiresAt: null, pinned: false }));
+    return getMemoryTidyState(items).due;
+  });
+  ok('ds117: 15 unpinned items just after tidying do not re-trigger due dot', cooldownDue === false);
 
   // 9) Resilience: HTTP 400 on strict JSON mode retries without responseMimeType and filters thought parts
   await pg.evaluate(() => {
