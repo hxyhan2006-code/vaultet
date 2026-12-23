@@ -218,8 +218,9 @@ html body #notificationDashboardCard.is-collapsed .v-know-fold-ic { transform: n
 html body #notificationDashboardCard .v-know-folded-sub { margin-top: 6px; font-size: 13px; color: var(--v-muted); line-height: 1.5; }
 html body #notificationDashboardCard:not(.is-collapsed) #knowSummarySub { display: none; }
 html body #notificationDashboardCard.is-collapsed #knowCardBody { display: none; }
-html body #knowCardBody { margin-top: 4px; }
+html body #knowCardBody { margin-top: 4px; display: flow-root; }
 html body #knowCardBody.is-anim { overflow: hidden !important; }
+html body #notificationDashboardCard.is-anim #knowSummarySub { display: block; }
 
 /* ds102: ตัวเลขเงินใช้ IBM Plex Sans Thai + tabular-nums (ลูกน้ำไม่ห่าง) และไอคอนรายการ Style A */
 :root { --v-mono: var(--v-font); }

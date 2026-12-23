@@ -327,15 +327,17 @@
       const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
       let open=false; try{ open=localStorage.getItem(K_UPCOMING)==='1'; }catch(e){}
       let timer=0;
-      const finish=()=>{ clearTimeout(timer); uList.classList.remove('is-anim'); uList.style.height=''; uList.style.transition=''; uCard.classList.toggle('is-collapsed',!open); };
+      const finish=()=>{ clearTimeout(timer); uList.classList.remove('is-anim'); uList.style.height=''; uList.style.marginTop=''; uList.style.transition=''; uCard.classList.toggle('is-collapsed',!open); };
       const apply=(o,animate)=>{
         open=o; uCard.setAttribute('aria-expanded',o?'true':'false');
         if(!animate||calm){ finish(); return; }
         const from=o?0:uList.offsetHeight;
+        const wasCollapsed=uCard.classList.contains('is-collapsed');
         uCard.classList.remove('is-collapsed');
+        const mt=parseFloat(getComputedStyle(uList).marginTop)||0;   // ช่องว่างด้านบนต้องหด/ขยายไปพร้อมความสูง ไม่งั้นกล่องกระโดดตอนเริ่ม/จบ
         const to=o?uList.scrollHeight:0;
-        uList.classList.add('is-anim'); uList.style.transition='none'; uList.style.height=from+'px'; void uList.offsetHeight;
-        uList.style.transition='height .25s ease'; uList.style.height=to+'px';
+        uList.classList.add('is-anim'); uList.style.transition='none'; uList.style.height=from+'px'; uList.style.marginTop=(o&&wasCollapsed?0:mt)+'px'; void uList.offsetHeight;
+        uList.style.transition='height .25s ease, margin-top .25s ease'; uList.style.height=to+'px'; uList.style.marginTop=(o?mt:0)+'px';
         clearTimeout(timer); timer=setTimeout(finish,280);
       };
       uCard.tabIndex=0; uCard.setAttribute('role','group');
@@ -352,15 +354,28 @@
   if(nCard&&nBody){
     const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     let open=true, currentSig='empty', timer=0;
-    const finish=()=>{ clearTimeout(timer); nBody.classList.remove('is-anim'); nBody.style.height=''; nBody.style.transition=''; nCard.classList.toggle('is-collapsed',!open); };
+    const clearSub=()=>{ if(nSub){ nSub.style.height=''; nSub.style.marginTop=''; nSub.style.opacity=''; nSub.style.transition=''; nSub.style.overflow=''; } nCard.classList.remove('is-anim'); };
+    const finish=()=>{ clearTimeout(timer); nBody.classList.remove('is-anim'); nBody.style.height=''; nBody.style.marginTop=''; nBody.style.transition=''; clearSub(); nCard.classList.toggle('is-collapsed',!open); };
     const apply=(o,animate)=>{
       open=o; nCard.setAttribute('aria-expanded',o?'true':'false');
       if(!animate||calm){ finish(); return; }
       const from=o?0:nBody.offsetHeight;
+      nCard.dataset.vWasCol=nCard.classList.contains('is-collapsed')?'1':'0';
       nCard.classList.remove('is-collapsed');
       const to=o?nBody.scrollHeight:0;
-      nBody.classList.add('is-anim'); nBody.style.transition='none'; nBody.style.height=from+'px'; void nBody.offsetHeight;
-      nBody.style.transition='height .25s ease'; nBody.style.height=to+'px';
+      const bm=parseFloat(getComputedStyle(nBody).marginTop)||0;   // ช่องว่างบนของเนื้อหาก็ต้องหด/ขยายพร้อมกัน
+      nBody.classList.add('is-anim'); nBody.style.transition='none'; nBody.style.height=from+'px'; nBody.style.marginTop=(o&&nCard.dataset.vWasCol==='1'?0:bm)+'px';
+      if(nSub&&nSub.textContent.trim()){   // บรรทัดสรุปตอนพับ: ต้องหด/ขยายไปพร้อมเนื้อหา ไม่ให้โผล่ทันทีแล้วกล่องกระโดด
+        nCard.classList.add('is-anim');
+        const sH=nSub.getBoundingClientRect().height, sM=parseFloat(getComputedStyle(nSub).marginTop)||0;
+        nSub.style.transition='none'; nSub.style.overflow='hidden';
+        nSub.style.height=(o?sH:0)+'px'; nSub.style.marginTop=(o?sM:0)+'px'; nSub.style.opacity=o?'1':'0';
+        void nSub.offsetHeight;
+        nSub.style.transition='height .25s ease, margin-top .25s ease, opacity .25s ease';
+        nSub.style.height=(o?0:sH)+'px'; nSub.style.marginTop=(o?0:sM)+'px'; nSub.style.opacity=o?'0':'1';
+      }
+      void nBody.offsetHeight;
+      nBody.style.transition='height .25s ease, margin-top .25s ease'; nBody.style.height=to+'px'; nBody.style.marginTop=(o?bm:0)+'px';
       clearTimeout(timer); timer=setTimeout(finish,280);
     };
     const syncKnowCard=animate=>{

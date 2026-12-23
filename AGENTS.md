@@ -7,16 +7,16 @@
 - ถ้า Han ถามความเห็นหรือขอคำแนะนำ → **ตอบก่อน ห้ามแก้โค้ด** จนกว่าจะบอกว่า "ทำเลย / เริ่มเลย / แก้เลย" · เสนอทางเดียวที่แนะนำพร้อมข้อเสีย
 - รายงานความจริงเสมอ: แยกให้ชัดว่าอะไร **ทดสอบแล้ว** (ด้วยข้อมูลจำลอง/fetch จำลอง) และอะไร **ยังไม่ได้ทดสอบ** (เช่น API จริงหรือมือถือจริง) · เชื่อผลที่ Han เจอบนมือถือจริงเสมอ
 - **ห้ามแต่งข้อความ/สถานะ/ตัวเลขหลอกตา** (เช่น ข้อความกำลังประมวลผลที่ไม่ได้เกิดขึ้นจริง) · เรื่องที่ใช้เงินจริงต้องถามก่อนและห้ามเดาราคา
-- เตือนเมื่อไฟล์ JS/CSS เกิน ~600 บรรทัด (ปัจจุบัน `css/16-ds-redesign.css` ~521 บรรทัด, `css/17-ds-features.css` ~545 บรรทัด, `app/04-compare-totals.js` ~552 บรรทัด, `app/09-nav-home.js` ~556 บรรทัด, `app/14-report.js` ~460 บรรทัด, `app/17-rhythm.js` ~421 บรรทัด, `app/17b-game.js` ~125 บรรทัด — ใกล้เกณฑ์เตือนถ้าจะเพิ่มต่อให้แยกไฟล์; `index.html` 864 บรรทัดแยกไม่ได้เพราะไม่มี build)
+- เตือนเมื่อไฟล์ JS/CSS เกิน ~600 บรรทัด (ปัจจุบัน `css/16-ds-redesign.css` ~521 บรรทัด, `css/17-ds-features.css` ~545 บรรทัด, `app/04-compare-totals.js` ~552 บรรทัด, `app/09-nav-home.js` ~568 บรรทัด, `app/14-report.js` ~460 บรรทัด, `app/17-rhythm.js` ~421 บรรทัด, `app/17b-game.js` ~125 บรรทัด — ใกล้เกณฑ์เตือนถ้าจะเพิ่มต่อให้แยกไฟล์; `index.html` 864 บรรทัดแยกไม่ได้เพราะไม่มี build)
 - แนะนำโมเดลสั้นๆ 1 บรรทัด **เฉพาะตอนเริ่มงานใหม่หรือเมื่อขนาดงานเปลี่ยนชัด** (ไม่ต้องทักทุกข้อความ และห้ามขวางงานที่ Han สั่งให้ทำแล้ว): งานเล็ก/แก้จุดเดียว/ข้อความ/CSS นิดหน่อย → `Gemini Helium` · งานฟีเจอร์ทั่วไป/วางแผนแล้วทำหลายไฟล์ → `Orchestrator (Neon)` หรือ `Orchestrator (Carbon)` · งานออกแบบซับซ้อน/รื้อโครงสร้างใหญ่/บั๊กยาก → `Gemini Neon` เดี่ยว หรือ `Claude Opus 5.5` (และ `Claude Sonnet 5.5` ถ้าอยากได้มุม UX/UI หรือโค้ดอีกแนว)
 
 ## Tech Stack และโครงสร้างไฟล์สำคัญ
 - **Stack**: Vanilla HTML/CSS/ES6+ JS บน global scope เดียวกัน ไม่มี bundler · Google Fonts (`IBM Plex Sans Thai`, `IBM Plex Mono`) · Google Identity Services (`drive.file`) สำหรับสำรอง Drive · Gemini API + OpenRouter fallback · Twelve Data + `open.er-api.com` สำหรับราคาหุ้น/อัตราแลกเปลี่ยน · `package.json` ใช้เฉพาะรันเทสต์ Playwright
 - **ไฟล์ราก**:
-  - `index.html` (864 บรรทัด) — โครงหน้าทั้งหมด, สคริปต์กันแวบตอนเปิดแอปเมื่อเปิดล็อก (`vlock_v1`), แท็ก `<link>` 18 ตัว + `<script>` 39 ตัว = 57 แท็กแบบ `?v=dsN` (ปัจจุบัน `ds122`)
+  - `index.html` (864 บรรทัด) — โครงหน้าทั้งหมด, สคริปต์กันแวบตอนเปิดแอปเมื่อเปิดล็อก (`vlock_v1`), แท็ก `<link>` 18 ตัว + `<script>` 39 ตัว = 57 แท็กแบบ `?v=dsN` (ปัจจุบัน `ds123`)
   - `dialog.js` — กล่องโต้ตอบในแอป (`vaultetConfirm/Ask/Alert/Form/Prompt/Choice`), แผ่นล่าง (`vaultetPick`/`vaultetPickDate`/`vaultetCalendar`/`vaultetSnack`), `vaultetDateLabel`, `vaultetIcon`, และ `vaultetEnhanceField`
   - `openrouter.js` (`window.vaultetOR`) — ตัวสำรอง OpenRouter, แปลงฟอร์แมต, เพดานค่าใช้จ่าย, เลือกโมเดล
-  - `ui.js` — `UI_VERSION` (`"ds122"`), หน้าตั้งค่า (`#ux-more`; ไม่มีสวิตช์เควสแล้ว), เมนู AI (`#aiMenu` + ประวัติแชท `#aiMenuHist`), ศูนย์แจ้งเตือน, ล็อกการเลื่อนหน้า, แถบเช็กรุ่นใหม่ (`index.html?chk=...`)
+  - `ui.js` — `UI_VERSION` (`"ds123"`), หน้าตั้งค่า (`#ux-more`; ไม่มีสวิตช์เควสแล้ว), เมนู AI (`#aiMenu` + ประวัติแชท `#aiMenuHist`), ศูนย์แจ้งเตือน, ล็อกการเลื่อนหน้า, แถบเช็กรุ่นใหม่ (`index.html?chk=...`)
   - `sw.js` — Service Worker (`CACHE = 'vaultet-shell-v8'`, `HTML_WAIT = 1200`): ไฟล์ `?v=dsN` ใช้ cache-first, `index.html` แข่งเน็ตไม่เกิน 1.2 วิแล้วถอยใช้ cache, ข้าม `?chk=`, ติดตั้งแล้วแคชไฟล์ `?v=dsN` ทุกตัวที่อยู่ใน `index.html`
   - `manifest.webmanifest`, `icon-d-{180,192,512}.png`, `_config.yml` (รายการ exclude ของ GitHub Pages)
 - **ลำดับโหลดสคริปต์ใน `index.html` (สำคัญ ห้ามสลับ)**:
@@ -56,7 +56,7 @@
 
 ## วิธีรัน ทดสอบ และ Workflow การปล่อยงาน
 - **รันในเครื่อง**: ไม่มี build เปิดผ่าน static server จากราก repo ได้เลย
-- **ติดตั้งและรันเทสต์ (41 ไฟล์ Playwright ที่ 380px)**:
+- **ติดตั้งและรันเทสต์ (43 ไฟล์ Playwright ที่ 380px)**:
   - `npm install && npx playwright install chromium` (CI ใช้ `--with-deps`)
   - `npm test` (= `node tests/run-all.js`, ใช้เวลาหลายนาที ควรตั้ง timeout สูง; รองรับ `CHROMIUM_PATH`) · รันไฟล์เดียว: `node tests/<file>.js`
   - **กฎการเขียนเทสต์**: จำลองข้อมูลด้วย `addInitScript` + mock `window.fetch` (ไม่เรียก API จริง), ใช้ `tests/tlib.js`, พิมพ์ผลผ่าน `ok(...)` เท่านั้น (`run-all.js` จะให้ตกถ้ามี `console.log` แปลกปลอม), เพิ่มไฟล์เทสต์ใหม่ต้องใส่ใน `FILES` ของ `tests/run-all.js`, คลิกแท็บ AI จริงแทนการเรียก `vaultetGo('chat')` อย่างเดียว, ใช้ `T.dlgOK` กับช่องที่ถูกซ่อนโดย `vaultetEnhanceField`

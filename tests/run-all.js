@@ -46,6 +46,7 @@ const FILES = [
   ['phase2-rhythm-quests.js', 'เฟส 2 (ds99): เลเวล เควสสัปดาห์/เดือน หมุดหมาย ปิดวันไม่เสียเงิน ชิปจดบ่อย และการ์ดกำลังจะต้องจ่ายพับได้'],
   ['audit-fixes.js', 'ตรวจระบบ ds91: AI สรุปวันละครั้ง กู้คืนแบบรวมไม่ลบ ลบรายการขายหุ้น เวลาเงียบ ล็อกไม่แวบ เก็บไฟล์ในเครื่อง'],
   ['top-spacing.js', 'เนื้อหาไม่ชิดแถบบน'],
+  ['card-fold-smooth.js', 'ds123: กล่องกำลังจะต้องจ่าย/สิ่งที่ควรรู้พับ-กางลื่น ความสูงไม่กระโดดตอนเริ่ม/จบ'],
 ];
 const KNOWN = /^(PASS |FAIL |no js errors|no leaks|snapshot chars|\[agent-proxy\]|- .*:443 |\(oldest|For details|$)/;
 let failed = 0, totalPass = 0;
