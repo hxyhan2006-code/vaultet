@@ -324,21 +324,26 @@
     const openUp=()=>{ renderUpcomingOverlay(); document.getElementById('upcomingOverlay').classList.add('open'); };
     document.getElementById('upcomingManageBtn')?.addEventListener('click',e=>{ e.stopPropagation(); openUp(); });
     if(uList){
-      const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const fold=uCard.querySelector('.v-up-fold');
+      let closing;
       let open=false; try{ open=localStorage.getItem(K_UPCOMING)==='1'; }catch(e){}
-      let timer=0;
-      const finish=()=>{ clearTimeout(timer); uList.classList.remove('is-anim'); uList.style.height=''; uList.style.marginTop=''; uList.style.transition=''; uCard.classList.toggle('is-collapsed',!open); };
       const apply=(o,animate)=>{
-        open=o; uCard.setAttribute('aria-expanded',o?'true':'false');
-        if(!animate||calm){ finish(); return; }
-        const from=o?0:uList.offsetHeight;
-        const wasCollapsed=uCard.classList.contains('is-collapsed');
-        uCard.classList.remove('is-collapsed');
-        const mt=parseFloat(getComputedStyle(uList).marginTop)||0;   // ช่องว่างด้านบนต้องหด/ขยายไปพร้อมความสูง ไม่งั้นกล่องกระโดดตอนเริ่ม/จบ
-        const to=o?uList.scrollHeight:0;
-        uList.classList.add('is-anim'); uList.style.transition='none'; uList.style.height=from+'px'; uList.style.marginTop=(o&&wasCollapsed?0:mt)+'px'; void uList.offsetHeight;
-        uList.style.transition='height .25s ease, margin-top .25s ease'; uList.style.height=to+'px'; uList.style.marginTop=(o?mt:0)+'px';
-        clearTimeout(timer); timer=setTimeout(finish,280);
+        open=o;
+        closing=null;
+        if(animate) fold.classList.add('is-anim');
+        // ให้ grid เริ่มจากขนาดปัจจุบันเมื่อแตะซ้ำ และปรับตามเนื้อหาเมื่อจอเปลี่ยน
+        if(o){
+          uCard.classList.remove('is-collapsed');
+          if(animate) void fold.offsetHeight;
+          uCard.setAttribute('aria-expanded','true');
+          return;
+        }
+        uCard.setAttribute('aria-expanded','false');
+        const hide=()=>{ if(!open && closing===motion) uCard.classList.add('is-collapsed'); };
+        const motion=animate && fold.getAnimations().find(a=>a.transitionProperty==='grid-template-rows');
+        closing=motion;
+        if(motion) motion.finished.then(hide,hide);
+        else hide();
       };
       uCard.tabIndex=0; uCard.setAttribute('role','group');
       apply(open,false);

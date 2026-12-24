@@ -150,7 +150,6 @@ html body #upcomingCard .v-up-over { color: var(--v-out); font-weight: 500; }
 html body #upcomingCard.is-collapsed #upcomingPreviewList { display: none; }
 html body #upcomingPreviewList { margin-top: 6px; }
 html body #upcomingPreviewList > .networth-sub:first-child { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--v-line); }
-html body #upcomingPreviewList.is-anim { overflow: hidden !important; }
 
 html body .v-q-today { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 html body .v-q-tinfo { font-size: 12.5px; color: var(--v-muted); min-width: 0; }
@@ -545,4 +544,12 @@ html body .v-dlg-choice { border-radius: 14px !important; }
   html body .overlay .manage-accounts-btn:active,
   html body .v-dlg-actions button:active,
   html body .v-dlg-choice:active { transform: scale(.98); }
+}
+
+/* กางทั้งรายการและช่องว่างในแถวเดียวกัน ให้เบราว์เซอร์กลับทิศได้ระหว่างทาง */
+html body #upcomingCard .v-up-fold { display: grid; grid-template-rows: 0fr; }
+html body #upcomingCard[aria-expanded="true"] .v-up-fold { grid-template-rows: 1fr; }
+html body #upcomingCard .v-up-clip { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  html body #upcomingCard .v-up-fold.is-anim { transition: grid-template-rows .25s ease; }
 }
