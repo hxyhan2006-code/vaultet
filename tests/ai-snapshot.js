@@ -120,7 +120,7 @@ const p5 = await pg.evaluate(() => {
     proNoDup: !proPrompt.includes('Financial Brain Context:') && proPrompt.includes('Financial Snapshot:') && (proPrompt.split('"netWorth":{').length - 1 === 1)
   };
 });
-ok('ds128: snapshot includes want summary (unlocked 200 / cap 1000 / 3 clips today)', !!(p5.want && p5.want.on === true && p5.want.todayClips === 3 && p5.want.todayGoalMet === true && p5.want.unlocked === 200 && p5.want.cap === 1000 && p5.want.categories.includes('คาเฟ่')));
+ok('ds128: snapshot includes want summary (unlocked 300 / cap 1000 / 3 extra clips today)', !!(p5.want && p5.want.on === true && p5.want.todayExtraClips === 3 && p5.want.monthExtraClips === 3 && p5.want.minClipsPerDay === undefined && p5.want.unlocked === 300 && p5.want.cap === 1000 && p5.want.categories.includes('คาเฟ่')));
 ok('ds128: snapshot includes compact player summary with quests', !!(p5.player && p5.player.level >= 1 && typeof p5.player.rank === 'string' && Array.isArray(p5.player.weeklyQuests) && Array.isArray(p5.player.monthlyQuests)));
 ok('ds128: snapshot includes itemized active recurring bill', !!(p5.recBill && p5.recBill.amount === 599 && p5.recBill.daysUntil === 3 && p5.recBill.status === 'upcoming'));
 ok('ds128: goals expose id and buildFinancialBrainContext carries real goals', p5.goalId === 'g1' && Array.isArray(p5.brainGoals) && p5.brainGoals.length === 1 && p5.brainGoals[0].name === 'โน้ตบุ๊ก');

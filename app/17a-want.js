@@ -39,7 +39,6 @@
   function wallet(month,skip=null){
     const rule=read(rules).filter(r=>r.id<=month).sort((a,b)=>b.id.localeCompare(a.id))[0]||{};
     const cats=new Set(Array.isArray(rule.cats)?rule.cats.filter(c=>typeof c==="string"):[]);
-    const min=Number.isInteger(rule.min)&&rule.min>=1&&rule.min<=9999?rule.min:1;
     const rate=Number.isInteger(rule.rate)&&rule.rate>0&&rule.rate<=100000000?rule.rate:10000;
     const rows=computeBudgetSummary(month,'expense').rows;
     const linked=rows.filter(b=>b.categories.some(c=>cats.has(c)));
@@ -53,12 +52,12 @@
       cap+=toCents(b.budget);
     }
     if(conflict)cap=0;
-    const extra=[...new Map(read(clips).map(x=>[x.id,x])).values()].filter(x=>isValidISODate(x.id)&&monthKey(x.id)===month&&x.id<=todayISO()&&Number.isInteger(x.n)&&x.n<=9999)
-      .reduce((s,x)=>s+Math.max(0,x.n-min),0);
+    const extra=[...new Map(read(clips).map(x=>[x.id,x])).values()].filter(x=>isValidISODate(x.id)&&monthKey(x.id)===month&&x.id<=todayISO()&&Number.isInteger(x.n)&&x.n>=0&&x.n<=9999)
+      .reduce((s,x)=>s+x.n,0);
     const raw=extra*rate;
     const spent=entries.reduce((s,e)=>e.type==='expense'&&e.id!==skip&&e.date<=todayISO()&&monthKey(e.date)===month&&cats.has(e.category)?s+toCents(e.amount):s,0);
     const unlocked=Math.min(raw,cap);
-    return {on:!!rule.on,cats,min,rate,rows,selected,conflict,cap,raw,spent,unlocked,left:Math.max(0,unlocked-spent)};
+    return {on:!!rule.on,cats,rate,rows,selected,conflict,cap,raw,spent,unlocked,left:Math.max(0,unlocked-spent)};
   }
   window.wantWallet=wallet;
 
@@ -106,9 +105,8 @@
       const afterW=wallet(month);
       const tip=prog?.levelUp?'อัปเป็น Lv.'+prog.levelUp
         :prog?.newQuest?'ผ่านเควส '+prog.newQuest
-        :nextVal===beforeW.min?'ครบเป้าวันนี้แล้ว · คลิปต่อไปเริ่มปลดล็อกสิทธิ์'
         :afterW.unlocked>beforeW.unlocked?'ปลดล็อกสิทธิ์ Want +'+cash(afterW.unlocked-beforeW.unlocked)
-        :nextVal>beforeW.min&&afterW.raw>beforeW.raw?'เก็บเครดิต +'+cash(afterW.raw-beforeW.raw)+' (รอเพิ่มงบ)'
+        :afterW.raw>beforeW.raw?'เก็บเครดิต +'+cash(afterW.raw-beforeW.raw)+' (รอเพิ่มงบ)'
         :'';
       if(tip&&typeof vaultetSnack==='function')vaultetSnack(tip,{duration:2200,compact:true,dot:true});
     }
@@ -129,11 +127,8 @@
       : `<div class="wp-cfg-empty"><small>ยังไม่ได้ตั้งงบรายจ่ายเดือนนี้</small><button type="button" id="wpCfgOpenBudget" class="wp-link-btn">ไปตั้งงบเดือนนี้</button></div>`;
     modal.innerHTML=`<div class="modal-header"><span class="modal-title">ตั้งค่า Want</span><button class="close-btn" id="closeWantCfgBtn" type="button" aria-label="ปิด">${IC_CLOSE}</button></div>
       <div class="wp-sheet-body">
-        <div class="wp-sw-row"><div><strong>เปิดใช้ระบบ Want</strong><small>ปลดล็อกสิทธิ์ใช้จ่ายจากคลิป YouTube</small></div><input type="checkbox" id="wpOn" class="v-switch" ${(w.on||preEnable)?'checked':''}></div>
-        <div class="wp-grid-2">
-          <div><label class="field-label" for="wpMin">เป้าปกติ / วัน (คลิป)</label><input required id="wpMin" class="text-input" type="number" inputmode="numeric" min="1" max="9999" value="${w.min}"></div>
-          <div><label class="field-label" for="wpRate">คลิปเกินได้ (บาท)</label><input required id="wpRate" class="text-input" type="number" inputmode="decimal" min="0.01" step=".01" max="1000000" value="${w.rate/100}"></div>
-        </div>
+        <div class="wp-sw-row"><div><strong>เปิดใช้ระบบ Want</strong><small>กด + เฉพาะคลิปเสริมที่ทำเกินเป้าปกติ</small></div><input type="checkbox" id="wpOn" class="v-switch" ${(w.on||preEnable)?'checked':''}></div>
+        <div class="wp-rate-field"><label class="field-label" for="wpRate">คลิปเสริมละ (บาท)</label><input required id="wpRate" class="text-input" type="number" inputmode="decimal" min="0.01" step=".01" max="1000000" value="${w.rate/100}"></div>
         <div id="wpExample" class="wp-example"></div>
         <div class="wp-cfg-sec">
           <div class="field-label">เลือกงบ Want (${esc(thMonth(month))})</div>
@@ -155,9 +150,8 @@
     const cfgHint=modal.querySelector('#wpCfgHint');
     const exEl=modal.querySelector('#wpExample');
     const updateExample=()=>{
-      const m=Math.max(0,parseInt(modal.querySelector('#wpMin').value,10)||0);
       const r=toCents(modal.querySelector('#wpRate').value||0);
-      exEl.textContent=m>0&&r>0?`ทำ ${m+2} คลิปวันนี้ → +${cash(r*2)} (เกินเป้า 2)`:'กรอกเป้าปกติและบาทต่อคลิปเกินเพื่อดูตัวอย่าง';
+      exEl.textContent=r>0?`ทำคลิปเสริม 3 คลิป → ปลดล็อก +${cash(r*3)}`:'กรอกจำนวนบาทต่อคลิปเสริมเพื่อดูตัวอย่าง';
     };
     const updateCatState=()=>{
       const picked=new Set(catInputs.filter(x=>x.checked).map(x=>names[+x.value]));
@@ -170,7 +164,7 @@
         cfgHint.hidden=true;
       }
     };
-    modal.oninput=e=>{if(e.target.id==='wpMin'||e.target.id==='wpRate')updateExample();};
+    modal.oninput=e=>{if(e.target.id==='wpRate')updateExample();};
     modal.onchange=e=>{
       if(e.target.name==='wpBudget'){
         const bi=+e.target.value,b=w.rows[bi];
@@ -204,8 +198,8 @@
         const cats=catInputs.filter(x=>x.checked).map(x=>names[+x.value]);
         const ids=bdgInputs.filter(x=>x.checked).map(x=>w.rows[+x.value].id);
         const on=modal.querySelector('#wpOn').checked;
-        const min=+modal.querySelector('#wpMin').value,rate=toCents(modal.querySelector('#wpRate').value);
-        if(!min||!rate||modal.querySelector(':invalid')||(on&&!cats.length))return showToast('ตรวจเป้า อัตรา และเลือกงบหรือหมวด Want');
+        const rate=toCents(modal.querySelector('#wpRate').value);
+        if(!rate||modal.querySelector(':invalid')||(on&&!cats.length))return showToast('ตรวจจำนวนบาทต่อคลิปและเลือกงบหรือหมวด Want');
         if(on&&ids.length){
           const matched=new Set();
           for(const b of w.rows.filter(row=>ids.includes(row.id))){
@@ -213,7 +207,7 @@
             b.categories.forEach(c=>matched.add(c));
           }
         }
-        if(!save(rules,{id:month,on,min,rate,cats,ids:ids.length?ids:null}))return;
+        if(!save(rules,{id:month,on,rate,cats,ids:ids.length?ids:null}))return;
         ov.classList.remove('open');
         window.vaultetHaptic?.(10);
         window.refreshPlayer?.();
@@ -234,12 +228,12 @@
       .filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.id)&&x.id<=today&&x.n>0)
       .sort((a,b)=>b.id.localeCompare(a.id))
       .map(x=>`<button type="button" class="wp-hist-row${x.id===day?' is-on':''}" data-day="${x.id}"><span>${esc(thDay(x.id))}</span><strong>${Number(x.n)} คลิป</strong></button>`).join('');
-    modal.innerHTML=`<div class="modal-header"><span class="modal-title">ประวัติคลิป YouTube</span><button class="close-btn" id="closeWantHistBtn" type="button" aria-label="ปิด">${IC_CLOSE}</button></div>
+    modal.innerHTML=`<div class="modal-header"><span class="modal-title">ประวัติคลิปเสริม</span><button class="close-btn" id="closeWantHistBtn" type="button" aria-label="ปิด">${IC_CLOSE}</button></div>
       <div class="wp-sheet-body">
         <div class="wp-hist-edit">
           <div class="wp-head"><label class="field-label" for="wpDay">วันที่ที่เลือก</label>${date?'<button type="button" id="wpHistToday" class="wp-today-btn">กลับวันนี้</button>':''}</div>
           <input type="date" required aria-label="วันที่คลิป" max="${today}" value="${day}" id="wpDay">
-          ${w.on?`<div class="wp-hist-step"><span>จำนวนคลิป · ${esc(thDay(day))}</span><div class="wp-stepper"><button type="button" data-hstep="-1" aria-label="ลดคลิป" ${!n?'disabled':''}>−</button><strong class="wp-count" aria-live="polite">${n}/${w.min}</strong><button type="button" data-hstep="1" aria-label="เพิ่มคลิป">+</button></div></div>`:''}
+          ${w.on?`<div class="wp-hist-step"><span>คลิปเสริม · ${esc(thDay(day))}</span><div class="wp-stepper"><button type="button" data-hstep="-1" aria-label="ลดคลิปเสริม" ${!n?'disabled':''}>−</button><strong class="wp-count" aria-live="polite">${n}</strong><button type="button" data-hstep="1" aria-label="เพิ่มคลิปเสริม">+</button></div></div>`:''}
         </div>
         <div class="wp-hist-list">${histRows||'<small class="wp-empty">ยังไม่มีประวัติการจดคลิป</small>'}</div>
       </div>`;
@@ -276,16 +270,15 @@
     if(!w.on){
       root.innerHTML=`<section class="v-card wp wp-off">
         <div class="wp-head"><strong>สิทธิ์ Want</strong><button type="button" id="wpOpenCfg" class="wp-start-btn" data-enable="1">เปิดใช้งาน</button></div>
-        <p class="wp-intro">ทำคลิปเกินเป้าประจำวัน เพื่อปลดล็อกสิทธิ์ซื้อของจากงบเดิม</p>
+        <p class="wp-intro">จดเฉพาะคลิปเสริมที่ทำเกินเป้าปกติ เพื่อปลดล็อกสิทธิ์ซื้อของจากงบเดิม</p>
       </section>`;
       root.onclick=e=>{if(e.target.closest('#wpOpenCfg'))openWantCfg(true);};
       return;
     }
     const delta=Math.min(w.rate,w.cap-w.unlocked);
-    const next=!w.cap?'คลิปเกินเก็บเป็นเครดิต · ยังไม่ปลดล็อก'
-      :!delta?'เต็มเพดานแล้ว · คลิปเกินเก็บเป็นเครดิต'
-      :n<w.min?`อีก ${w.min-n} คลิปถึงเป้า · ถัดไป +${cash(delta)}`
-      :`คลิปถัดไปปลดล็อก +${cash(delta)}`;
+    const next=!w.cap?'คลิปเสริมเก็บเป็นเครดิต · ยังไม่ปลดล็อก'
+      :!delta?'เต็มเพดานแล้ว · คลิปเสริมเก็บเป็นเครดิต'
+      :`คลิปเสริมถัดไป +${cash(delta)}`;
     const overAllow=w.spent>w.unlocked?w.spent-w.unlocked:0;
     const overCap=w.cap&&w.spent>w.cap?w.spent-w.cap:0;
     const pillHtml=overAllow?`<span class="wp-pill is-warn">เกินสิทธิ์ ${cash(overAllow)}</span>`
@@ -327,13 +320,13 @@
       </div>
       <div class="wp-clip-bar">
         <div class="wp-clip-info">
-          <div class="wp-clip-day">${esc(thDay(day))} · YouTube</div>
+          <div class="wp-clip-day">${esc(thDay(day))} · คลิปเสริม</div>
           <div class="wp-next">${next}</div>
         </div>
         <div class="wp-stepper">
-          <button type="button" id="wpMinus" aria-label="ลดคลิป" ${!n?'disabled':''}>−</button>
-          <strong class="wp-count" aria-live="polite">${n}/${w.min}</strong>
-          <button type="button" id="wpPlus" aria-label="เพิ่มคลิป">+</button>
+          <button type="button" id="wpMinus" aria-label="ลดคลิปเสริม" ${!n?'disabled':''}>−</button>
+          <strong class="wp-count" aria-live="polite">${n}</strong>
+          <button type="button" id="wpPlus" aria-label="เพิ่มคลิปเสริม">+</button>
         </div>
       </div>
     </section>`;

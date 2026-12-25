@@ -79,18 +79,14 @@ function getWantForAI(){
     const rows = Array.isArray(raw) ? raw.filter(r => typeof r?.id === "string") : [];
     const dedup = [...new Map(rows.map(x => [x.id, x])).values()]
       .filter(x => isValidISODate(x.id) && monthKey(x.id) === mk && x.id <= today && Number.isInteger(x.n) && x.n >= 0 && x.n <= 9999);
-    const todayClips = (dedup.find(x => x.id === today)?.n) || 0;
-    const monthTotalClips = dedup.reduce((s, x) => s + x.n, 0);
-    const monthExtraClips = dedup.reduce((s, x) => s + Math.max(0, x.n - w.min), 0);
+    const todayExtraClips = (dedup.find(x => x.id === today)?.n) || 0;
+    const monthExtraClips = dedup.reduce((s, x) => s + x.n, 0);
     return {
       on: true,
       month: mk,
-      minClipsPerDay: w.min,
       ratePerExtraClip: w.rate / 100,
       categories: [...w.cats],
-      todayClips,
-      todayGoalMet: todayClips >= w.min,
-      monthTotalClips,
+      todayExtraClips,
       monthExtraClips,
       unlocked: w.unlocked / 100,
       cap: w.cap / 100,

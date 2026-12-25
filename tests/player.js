@@ -42,10 +42,10 @@ await pg.waitForTimeout(250);
 await pg.click('#wpPlus');
 await pg.waitForFunction(n=>JSON.parse(localStorage.vaultet_want_clips_v1||"[]")[0]?.n===n,1);
 const balance=()=>pg.evaluate(()=>wantWallet(monthKey(todayISO())).left);
-ok('first clip earns nothing',await balance()===0);
+ok('first extra clip unlocks 100 immediately without slash',await balance()===10000&&(await pg.innerText('#wantPanel .wp-count')).trim()==='1');
 await pg.click('#wpPlus');
 await pg.waitForFunction(n=>JSON.parse(localStorage.vaultet_want_clips_v1||"[]")[0]?.n===n,2);
-ok('one extra unlocks 100',await balance()===10000);
+ok('second extra clip unlocks 200',await balance()===20000&&(await pg.innerText('#wantPanel .wp-count')).trim()==='2');
 ok('credit note hidden when not capped',!await pg.isVisible('#wantPanel .wp-credit'));
 await pg.evaluate(()=>scrollTo(0,0));
 for(const width of [360,393,430]){
@@ -66,8 +66,8 @@ await pg.click('#uxAvatarBtn');await pg.waitForTimeout(3000);await shot('over');
 const checks=await pg.evaluate(()=>{
   const out={},today=todayISO(),m=monthKey(today),w=()=>wantWallet(m);
   const set=n=>localStorage.vaultet_want_clips_v1=JSON.stringify([{id:today,n}]);
-  set(9);out.example=w().left===50000;
-  set(26);out.cap=w().unlocked===200000;
+  set(8);out.example=w().left===50000;
+  set(25);out.cap=w().unlocked===200000;
   budgets[0].amount=2500;out.raise=w().unlocked===250000;
   budgets[0].amount=200;out.lower=w().left===0&&w().raw===250000;
   budgets[0].enabled=false;out.disabled=w().cap===0;
@@ -102,7 +102,7 @@ const checks=await pg.evaluate(()=>{
   entries.push({id:"future",date:addDaysISO(todayISO(),2),type:"saving",amount:1});
   out.future=rhythm().totalExp===base;
   localStorage.vaultet_want_clips_v1=JSON.stringify([{id:start,n:0},{id:addDaysISO(start,1),n:3}]);
-  out.daily=wantWallet(monthKey(start)).raw===20000;
+  out.daily=wantWallet(monthKey(start)).raw===30000;
   const dec='2025-12-01';
   todayISO=()=>addDaysISO(dec,5);
   for(let i=0;i<5;i++) entries.push({id:'test'+i,date:addDaysISO(dec,i),type:'income',amount:10});
@@ -117,7 +117,7 @@ const checks=await pg.evaluate(()=>{
   const restored=collectVaultetLocalStorage();
   localStorage.removeItem("vaultet_want_clips_v1");
   applyImportedBackup({entries:[],appState:{localStorage:restored}});
-  out.restore=wantWallet(monthKey(start)).raw===20000;
+  out.restore=wantWallet(monthKey(start)).raw===30000;
   mergeWantCategory("custom","ใหม่");
   out.rename=wantWallet(monthKey(start)).cats.has("ใหม่");
   localStorage.vaultet_want_clips_v1=bk.vaultet_want_clips_v1;
@@ -138,8 +138,8 @@ await pg.evaluate(()=>{
   const m=monthKey(todayISO());
   CATS_BY_TYPE.expense.push('งานอดิเรก');
   budgets=[normalizeBudget({id:'a',category:'คาเฟ่',amount:150}),normalizeBudget({id:'h',category:'งานอดิเรก',amount:75})];
-  localStorage.vaultet_want_clips_v1=JSON.stringify([{id:todayISO(),n:2}]);
-  localStorage.vaultet_want_rules_v1=JSON.stringify([{id:m,cats:['คาเฟ่'],min:1,rate:10000,on:true}]);
+  localStorage.vaultet_want_clips_v1=JSON.stringify([{id:todayISO(),n:1}]);
+  localStorage.vaultet_want_rules_v1=JSON.stringify([{id:m,cats:['คาเฟ่'],rate:10000,on:true}]);
   refreshPlayer();
 });
 ok('partial delta',(await pg.innerText('.wp-next')).includes('+฿50'));
@@ -154,9 +154,10 @@ await pg.click('#gameBody > details:last-of-type summary');
 await scrollShot('.wp-log','history');
 await pg.click('#wpOpenCfg');
 await pg.waitForTimeout(250);
-await pg.fill('#wpMin','2');await pg.fill('#wpRate','75.25');
-ok('live example updates on input',await pg.evaluate(()=>{const t=document.getElementById('wpExample')?.textContent||'';return t.includes('ทำ 4 คลิปวันนี้')&&t.includes('+฿150.5');}));
-await scrollShot('#wpMin','rules');
+ok('wpMin removed from cfg sheet',await pg.evaluate(()=>!document.getElementById('wpMin')));
+await pg.fill('#wpRate','75.25');
+ok('live example updates on input',await pg.evaluate(()=>{const t=document.getElementById('wpExample')?.textContent||'';return t.includes('ทำคลิปเสริม 3 คลิป')&&t.includes('+฿225.75');}));
+await scrollShot('#wpRate','rules');
 await pg.locator('#wantCfgOverlay .wp-bchip').nth(1).click();
 await pg.waitForTimeout(100);
 await scrollShot('#wpSave','settings');
@@ -164,7 +165,7 @@ await pg.click('#wpSave');
 await pg.waitForTimeout(250);
 ok('custom and multi via UI',await pg.evaluate(()=>{
   const w=wantWallet(monthKey(todayISO()));
-  return !document.getElementById('wantCfgOverlay').classList.contains('open')&&w.cats.size===2&&w.cats.has('งานอดิเรก')&&w.selected.length===2&&w.cap===22500&&w.raw===0&&w.rate===7525;
+  return !document.getElementById('wantCfgOverlay').classList.contains('open')&&w.cats.size===2&&w.cats.has('งานอดิเรก')&&w.selected.length===2&&w.cap===22500&&w.raw===7525&&w.rate===7525;
 }));
 await pg.click('#wpOpenHist');
 await pg.waitForTimeout(250);
@@ -184,7 +185,7 @@ if(!await other.isVisible('#wpPlus'))await other.evaluate(()=>vaultetGo('game'))
 await other.waitForSelector('#wpPlus',{timeout:5000});
 await Promise.all([pg,other].map(p=>p.evaluate(()=>document.querySelector('#wpPlus').click())));
 await pg.waitForTimeout(500);
-ok('concurrent click across tabs',await pg.evaluate(()=>JSON.parse(localStorage.vaultet_want_clips_v1)[0].n===4));
+ok('concurrent click across tabs',await pg.evaluate(()=>JSON.parse(localStorage.vaultet_want_clips_v1)[0].n===3));
 await other.close();
 const more=await pg.evaluate(()=>{
   const result={},day=todayISO(),month=monthKey(day);
@@ -192,7 +193,7 @@ const more=await pg.evaluate(()=>{
   const data={entries:[],appState:{localStorage:{vaultet_want_clips_v1:JSON.stringify(incoming)}}};
   applyImportedBackup(data);applyImportedBackup(data);
   const rows=JSON.parse(localStorage.vaultet_want_clips_v1);
-  result.union=rows.length===2&&rows.find(r=>r.id===day).n===4;
+  result.union=rows.length===2&&rows.find(r=>r.id===day).n===3;
   const g={id:'z',name:'test',saved:30,target:100};
   const future=addDaysISO(day,1);
   entries.push(...['saving','income','transfer','saving'].map((type,i)=>({id:'goal'+i,type,category:WITHDRAW_CAT,goalId:g.id,amount:[60,10,20,50][i],date:i===3?future:day})));
@@ -209,7 +210,7 @@ const more=await pg.evaluate(()=>{
   result.uncovered=!computeVaultetRhythm().awards.some(a=>a.id==='m:2020-02:budget');
   const entry={id:'edit',type:'expense',category:'คาเฟ่',amount:50,accountId:'a',date:day};
   entries=[entry];reservedItems=[{id:'r',amount:4990}];
-  localStorage.vaultet_want_clips_v1=JSON.stringify([{id:day,n:4}]);
+  localStorage.vaultet_want_clips_v1=JSON.stringify([{id:day,n:2}]);
   openForm(entry);
   return result;
 });
@@ -250,7 +251,11 @@ ok('selecting history row keeps wantHistOverlay open',await pg.evaluate(()=>docu
 const prevClip=await pg.evaluate(()=>JSON.parse(localStorage.vaultet_want_clips_v1||'[]')[0]?.n||0);
 await pg.click('#wantHistOverlay button[data-hstep="1"]');
 await pg.waitForTimeout(250);
-ok('hist mini stepper updates clip and stays open',await pg.evaluate(p=>document.getElementById('wantHistOverlay').classList.contains('open')&&(JSON.parse(localStorage.vaultet_want_clips_v1||'[]')[0]?.n||0)===p+1,prevClip));
+ok('hist mini stepper updates clip and stays open without slash',await pg.evaluate(p=>{
+  const ov=document.getElementById('wantHistOverlay');
+  const txt=ov.querySelector('.wp-count')?.textContent?.trim()||'';
+  return ov.classList.contains('open')&&(JSON.parse(localStorage.vaultet_want_clips_v1||'[]')[0]?.n||0)===p+1&&txt===String(p+1);
+},prevClip));
 const closedByBack=await pg.evaluate(()=>{const ok=vaultetBackStep();return ok&&!document.getElementById('wantHistOverlay').classList.contains('open');});
 ok('vaultetBackStep closes wantHistOverlay in 1 step',closedByBack);
 
@@ -259,7 +264,7 @@ await pg.evaluate(()=>{
   const m=monthKey(todayISO());
   CATS_BY_TYPE.expense.push('ฟุ่มเฟือย','อื่นๆ');
   budgets=[normalizeBudget({id:'grp',name:'ฟุ่มเฟือยและอื่นๆ',categories:['ฟุ่มเฟือย','อื่นๆ'],amount:500,month:m})];
-  localStorage.vaultet_want_rules_v1=JSON.stringify([{id:m,on:true,min:1,rate:10000,cats:['ฟุ่มเฟือย']}]);
+  localStorage.vaultet_want_rules_v1=JSON.stringify([{id:m,on:true,rate:10000,cats:['ฟุ่มเฟือย']}]);
   refreshPlayer();
 });
 await pg.click('#wpOpenCfg');
@@ -304,7 +309,7 @@ ok('wpOpenBudget opens budgetOverlay on matching month',bdgOk);
 await pg.click('#closeBudgetBtn');
 await pg.waitForTimeout(200);
 
-// ds126: clip quests, saving budget quest, goal quest, closed-month Want & bills quests, grouped EXP log
+// ds129: extra-clip quests (3/week, 10/month), saving budget quest, goal quest, closed-month Want & bills quests, grouped EXP log
 const questChecks=await pg.evaluate(()=>{
   const out={};
   const realToday=todayISO;
@@ -312,10 +317,11 @@ const questChecks=await pg.evaluate(()=>{
   todayISO=()=>d;
   localStorage.removeItem('vaultet_awards_v1');
   localStorage.setItem('vaultet_rhythm_v1',JSON.stringify({noSpendDays:[]}));
-  localStorage.setItem('vaultet_want_rules_v1',JSON.stringify([{id:'2026-05',on:true,min:1,rate:10000,cats:['คาเฟ่']}]));
+  localStorage.setItem('vaultet_want_rules_v1',JSON.stringify([{id:'2026-05',on:true,rate:10000,cats:['คาเฟ่']}]));
   localStorage.setItem('vaultet_want_clips_v1',JSON.stringify([
-    {id:'2026-05-10',n:2},
-    {id:'2026-06-08',n:1},{id:'2026-06-09',n:1},{id:'2026-06-10',n:1},{id:'2026-06-11',n:1},{id:'2026-06-12',n:1}
+    {id:'2026-05-10',n:1},
+    {id:'2026-06-02',n:7},
+    {id:'2026-06-08',n:1},{id:'2026-06-09',n:2}
   ]));
   budgets=[
     normalizeBudget({id:'be1',category:'คาเฟ่',month:'2026-05',amount:500}),
@@ -335,6 +341,7 @@ const questChecks=await pg.evaluate(()=>{
   const r=computeVaultetRhythm();
   const ids=new Set(r.awards.map(a=>a.id));
   out.weeklyClips=ids.has('w:2026-06-08:clips')&&r.awards.find(a=>a.id==='w:2026-06-08:clips').exp===50;
+  out.monthlyClips=ids.has('m:2026-06:clips')&&r.awards.find(a=>a.id==='m:2026-06:clips').exp===100;
   out.savingQuest=ids.has('m:2026-06:save')&&r.awards.find(a=>a.id==='m:2026-06:save').exp===100;
   out.goalQuest=ids.has('m:2026-06:goal')&&r.awards.find(a=>a.id==='m:2026-06:goal').exp===60;
   out.closedWant=ids.has('m:2026-05:want')&&!ids.has('m:2026-06:want');
@@ -345,7 +352,7 @@ const questChecks=await pg.evaluate(()=>{
   const logRows=[...document.querySelectorAll('.wp-log .wp-line')].map(el=>el.textContent);
   const junDayRows=logRows.filter(t=>t.includes('บันทึกหรือปิดวัน')&&t.includes('มิถุนายน'));
   out.groupedLog=junDayRows.length===1&&junDayRows[0].includes('(4 วัน)')&&junDayRows[0].includes('+40');
-  out.clipLabel=logRows.some(t=>t.includes('ทำคลิปครบเป้า 5 วัน'));
+  out.clipLabel=logRows.some(t=>t.includes('ทำคลิปเสริม 3 คลิป'))&&logRows.some(t=>t.includes('ทำคลิปเสริม 10 คลิป'));
   const badCls=[...document.querySelectorAll('#wantPanel *, #wantHint, #gameBody *, #wantCfgOverlay *, #wantHistOverlay *')].some(el=>{
     const c=typeof el.className==='string'?el.className:(el.className?.baseVal||'');
     return /primary|income|positive|expense|negative/.test(c);

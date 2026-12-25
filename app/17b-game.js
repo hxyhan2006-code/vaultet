@@ -89,7 +89,7 @@
       if(kind === "ms") label = r.milestones.find(m => m.id === a.id)?.title || "หมุดหมายเดิม";
       else if(kind === "legacy") label = "รักษาระดับเดิม";
       else if(task === "log") label = kind === "w" ? "ติดตามรายจ่าย 3 วัน" : "จดตามจริง 12 วัน";
-      else if(task === "clips") label = kind === "w" ? "ทำคลิปครบเป้า 5 วัน" : "ทำคลิปครบเป้า 20 วัน";
+      else if(task === "clips") label = kind === "w" ? "ทำคลิปเสริม 3 คลิป" : "ทำคลิปเสริม 10 คลิป";
       else if(TASK_LABEL[task]) label = TASK_LABEL[task];
       const when = (kind === "ms" || kind === "legacy") ? (a.recorded || "") : (period || "");
       const sortKey = /^\d{4}-\d{2}-\d{2}$/.test(when) ? when

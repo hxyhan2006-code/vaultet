@@ -86,9 +86,8 @@
     const rule = allRules.filter(r => r.id <= month).sort((a, b) => b.id.localeCompare(a.id))[0] || {};
     const on = !!rule.on;
     const cats = new Set(Array.isArray(rule.cats) ? rule.cats.filter(c => typeof c === "string") : []);
-    const min = Number.isInteger(rule.min) && rule.min >= 1 && rule.min <= 9999 ? rule.min : 1;
     const rate = Number.isInteger(rule.rate) && rule.rate > 0 && rule.rate <= 100000000 ? rule.rate : 10000;
-    if(!on) return { on: false, min, cap: 0, raw: 0, unlocked: 0, spent: 0 };
+    if(!on) return { on: false, cap: 0, raw: 0, unlocked: 0, spent: 0 };
     const rows = computeBudgetSummary(month, "expense", today).rows;
     const linked = rows.filter(b => b.categories.some(c => cats.has(c)));
     const selected = rule.id === month && Array.isArray(rule.ids) ? rule.ids : null;
@@ -103,11 +102,11 @@
     if(conflict) cap = 0;
     let extra = 0;
     for(const [d, n] of clipMap){
-      if(d <= today && monthKey(d) === month) extra += Math.max(0, n - min);
+      if(d <= today && monthKey(d) === month) extra += n;
     }
     const raw = extra * rate;
     const spent = entries.reduce((s, e) => e && e.type === "expense" && isIso(e.date) && e.date <= today && monthKey(e.date) === month && cats.has(e.category) ? s + toCents(e.amount) : s, 0);
-    return { on: true, min, cap, raw, unlocked: Math.min(raw, cap), spent };
+    return { on: true, cap, raw, unlocked: Math.min(raw, cap), spent };
   }
 
   function computeVaultetRhythm(){
@@ -167,12 +166,17 @@
     for(const x of readJsonRows(WANT_CLIPS_KEY)){
       if(isIso(x.id) && x.id <= today && Number.isInteger(x.n) && x.n > 0 && x.n <= 9999) clipMap.set(x.id, x.n);
     }
-    const clipTargetDays = new Set();
+    const clipWeeks = new Map(), clipMonths = new Map();
+    let totalExtraClips = 0;
     for(const [d, n] of clipMap){
       const rm = monthKey(d);
       const r = allWantRules.filter(x => x.id <= rm).sort((a, b) => b.id.localeCompare(a.id))[0] || {};
-      const rMin = Number.isInteger(r.min) && r.min >= 1 && r.min <= 9999 ? r.min : 1;
-      if(r.on && n >= rMin) clipTargetDays.add(d);
+      if(r.on && n > 0){
+        const wk = weekStartISO(d);
+        clipWeeks.set(wk, (clipWeeks.get(wk) || 0) + n);
+        clipMonths.set(rm, (clipMonths.get(rm) || 0) + n);
+        totalExtraClips += n;
+      }
     }
     const curWant = wantEvalMonth(mk, allWantRules, clipMap, today);
 
@@ -201,14 +205,14 @@
       }
     ];
     if(curWant.on){
-      const clipsThisWeek = weekDays.filter(w => !w.isFuture && clipTargetDays.has(w.iso)).length;
+      const clipsThisWeek = clipWeeks.get(weekMon) || 0;
       weekly.push({
-        id: `w:${weekMon}:clips`, title: "ทำคลิปครบเป้า 5 วัน",
-        sub: `ทำคลิปถึงเป้าวันละ ${curWant.min} คลิป อย่างน้อย 5 วัน`,
-        cur: Math.min(5, clipsThisWeek), target: 5,
-        pct: Math.min(100, Math.round(clipsThisWeek / 5 * 100)),
-        done: clipsThisWeek >= 5, exp: 50,
-        status: clipsThisWeek >= 5 ? "ผ่านแล้ว" : `${clipsThisWeek}/5 วัน`
+        id: `w:${weekMon}:clips`, title: "ทำคลิปเสริม 3 คลิป",
+        sub: "สะสมคลิปเสริมสัปดาห์นี้อย่างน้อย 3 คลิป",
+        cur: Math.min(3, clipsThisWeek), target: 3,
+        pct: Math.min(100, Math.round(clipsThisWeek / 3 * 100)),
+        done: clipsThisWeek >= 3, exp: 50,
+        status: clipsThisWeek >= 3 ? "ผ่านแล้ว" : `${clipsThisWeek}/3 คลิป`
       });
     }
 
@@ -221,13 +225,13 @@
       status: logged >= 12 ? "ผ่านแล้ว" : `${logged}/12 วัน`
     }];
     if(curWant.on){
-      const clipsThisMonth = [...clipTargetDays].filter(d => monthKey(d) === mk).length;
+      const clipsThisMonth = clipMonths.get(mk) || 0;
       monthly.push({
-        id: `m:${mk}:clips`, title: "ทำคลิปครบเป้า 20 วัน",
-        sub: "ทำคลิปถึงเป้าในเดือนนี้อย่างน้อย 20 วัน",
-        pct: Math.min(100, Math.round(clipsThisMonth * 100 / 20)),
-        done: clipsThisMonth >= 20, exp: 100,
-        status: clipsThisMonth >= 20 ? "ผ่านแล้ว" : `${clipsThisMonth}/20 วัน`
+        id: `m:${mk}:clips`, title: "ทำคลิปเสริม 10 คลิป",
+        sub: "สะสมคลิปเสริมเดือนนี้อย่างน้อย 10 คลิป",
+        pct: Math.min(100, Math.round(clipsThisMonth * 100 / 10)),
+        done: clipsThisMonth >= 10, exp: 100,
+        status: clipsThisMonth >= 10 ? "ผ่านแล้ว" : `${clipsThisMonth}/10 คลิป`
       });
     }
     if(sv.budgetCount > 0){
@@ -333,18 +337,18 @@
         status: goalDoneCount >= 1 ? "ผ่านแล้ว" : (goalsList.length ? `${goalDoneCount}/1 เป้า` : "ยังไม่มีเป้าหมาย")
       }
     ];
-    if(curWant.on || clipTargetDays.size > 0 || awards.has("ms:clips:30")){
+    if(curWant.on || totalExtraClips > 0 || awards.has("ms:clips:30")){
       milestones.push({
-        id: "ms:clips:30", title: "ทำคลิปครบเป้าสะสม 30 วัน",
-        pct: Math.min(100, Math.round(clipTargetDays.size / 30 * 100)),
-        done: clipTargetDays.size >= 30, exp: 150,
-        status: clipTargetDays.size >= 30 ? "ผ่านแล้ว" : `${clipTargetDays.size}/30 วัน`
+        id: "ms:clips:30", title: "ทำคลิปเสริมสะสม 30 คลิป",
+        pct: Math.min(100, Math.round(totalExtraClips / 30 * 100)),
+        done: totalExtraClips >= 30, exp: 150,
+        status: totalExtraClips >= 30 ? "ผ่านแล้ว" : `${totalExtraClips}/30 คลิป`
       });
     }
 
     const legacyQuests = weekly.filter(q => q.done).length * 40 + monthly.filter(q => q.exp && q.done).length * 100;
     const pastSavingMonths = sortedSavMonths.filter(m => m < mk).length;
-    const weeks = new Map(), months = new Map(), clipWeeks = new Map(), clipMonths = new Map();
+    const weeks = new Map(), months = new Map();
     for(const d of caredDays){
       const wk = weekStartISO(d), month = monthKey(d);
       const group = weeks.get(wk) || { logged: 0, expenses: 0 };
@@ -353,18 +357,13 @@
       weeks.set(wk, group);
       months.set(month, (months.get(month) || 0) + 1);
     }
-    for(const d of clipTargetDays){
-      const wk = weekStartISO(d), month = monthKey(d);
-      clipWeeks.set(wk, (clipWeeks.get(wk) || 0) + 1);
-      clipMonths.set(month, (clipMonths.get(month) || 0) + 1);
-    }
     for(const [wk, g] of weeks){
       if(g.logged >= 5) earn("w:" + wk + ":rhythm", 40);
       if(g.expenses >= 3) earn("w:" + wk + ":log", 40);
     }
     for(const [month, n] of months) if(n >= 12) earn("m:" + month + ":log", 100);
-    for(const [wk, n] of clipWeeks) if(n >= 5) earn("w:" + wk + ":clips", 50);
-    for(const [month, n] of clipMonths) if(n >= 20) earn("m:" + month + ":clips", 100);
+    for(const [wk, n] of clipWeeks) if(n >= 3) earn("w:" + wk + ":clips", 50);
+    for(const [month, n] of clipMonths) if(n >= 10) earn("m:" + month + ":clips", 100);
     for(const day of caredDays) earn("day:" + day, 10);
 
     const legacy = st.seenLevel != null && !initial;
