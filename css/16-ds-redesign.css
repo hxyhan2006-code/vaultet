@@ -235,6 +235,8 @@ html body .v-date-day { height: 42px; padding: 0; background: none !important; b
 html body .v-date-day.is-today { box-shadow: inset 0 0 0 1px var(--v-accent); }
 html body .v-date-day.is-on { background: var(--v-accent) !important; color: var(--v-accent-ink); font-weight: 600; box-shadow: none; }
 html body .v-date-day:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 1px; }
+html body .v-date-day:disabled { opacity: .28; cursor: default; pointer-events: none; }
+html body .v-date-nav:disabled { opacity: .28; pointer-events: none; }
 
 /* แจ้งผลลอยล่างจอ (toast สั้นปัดปิดได้ + แถบพร้อมปุ่มทำต่อ) */
 .v-snack { position: fixed; left: 16px; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 100001; max-width: 448px; margin: 0 auto; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; background: var(--v-fg); color: var(--v-bg); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.45); font-family: var(--v-font); font-size: 14px; opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .2s ease, transform .2s ease; touch-action: none; user-select: none; -webkit-user-select: none; }

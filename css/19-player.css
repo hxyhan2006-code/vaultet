@@ -1,38 +1,55 @@
-html body #wantPanel .wp {margin:12px 0;overflow-wrap:anywhere;color:var(--v-fg);font-size:14px}
-.wp-line,.wp label {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.wp label {justify-content:flex-start;min-height:44px}
-.wp small {display:block;color:var(--v-muted);font-size:13px;line-height:1.6}
-.wp-wallet {padding:16px;margin:12px 0;border-radius:18px;background:linear-gradient(125deg,color-mix(in srgb,var(--v-accent) 15%,var(--v-surface)),var(--v-surface-2))}
-.wp-wallet b {display:block;font:600 30px/1.5 monospace;color:var(--v-in)}
-.wp-wallet progress {width:100%;height:9px;accent-color:var(--v-accent);margin-bottom:8px}
-.wp-wallet p,#wantHint {color:var(--v-out);font-size:13px;margin:6px 0}
-#wantHint:empty {display:none}
-#gameBody summary {cursor:pointer;line-height:44px;font-weight:600}
-html body .wp button,.wp input:not([type=checkbox]) {border:1px solid var(--v-line);background:var(--v-surface-2);color:var(--v-fg);min-height:44px;min-width:46px;padding:6px 12px;border-radius:14px;font:inherit;max-width:100%}
-html body .wp #wpPlus,html body .wp #wpSave {background:var(--v-accent);color:var(--v-accent-ink);font-weight:700}
-.wp fieldset {border:1px solid var(--v-line);border-radius:14px;min-width:0;margin:12px 0}
-.wp input[type=checkbox] {accent-color:var(--v-accent);width:20px;height:20px}
-#gameBody {padding-bottom:calc(32px + env(safe-area-inset-bottom))}
-#ux-game .wp-line:first-child {margin-bottom:12px}
-#ux-game .wp-line:nth-child(2) strong {font-size:20px}
-#ux-game .wp-wallet .wp-line {line-height:1.85}
-#ux-game .v-q-rtop {flex-wrap:wrap}
-#ux-game .wp details[open] {max-height:60vh;overflow:auto}
-#ux-game .wp details button[data-day] {display:block;width:100%;margin-top:6px}
-#ux-game .wp #wpSave {width:100%;position:sticky;bottom:0}
-#ux-game .wp small {color:color-mix(in srgb,var(--v-muted),var(--v-fg) 25%)}
-.wp-log {max-height:45vh;overflow:auto;font-size:13px;line-height:2.5}
-/* ใช้ชุดสีเดียวกับแถบนำทาง */
-#ux-game .wp .wp-next {margin:6px auto 0;text-align:center;color:var(--v-in)}
-#ux-game .wp-wallet {margin:12px -6px 6px;padding:14px;border:1px solid color-mix(in srgb,var(--v-accent) 24%,transparent);background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--v-accent) 22%,transparent),transparent 78%),var(--v-surface-2)}
-#ux-game .wp-wallet .wp-line {margin:0}
-#ux-game .wp-wallet b {font:600 32px/1.3 var(--v-mono);letter-spacing:-1px}
-#ux-game .wp-wallet progress {display:block;appearance:none;height:5px;border-radius:8px;overflow:hidden;margin:8px 0 12px}
-.wp-wallet progress::-webkit-progress-bar {background:var(--v-line)}
-.wp-wallet progress::-webkit-progress-value {background:var(--v-accent)}
-.wp-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-bottom:10px;margin-bottom:8px;border-bottom:1px solid var(--v-line)}
-.wp-metrics strong {font:500 14px var(--v-mono)}
-.wp-metrics div:last-child {text-align:right}
-#ux-game .wp summary {border-top:1px solid var(--v-line);margin-top:5px}
-#ux-game .wp #wpMinus,#ux-game .wp #wpPlus {border-radius:50%;font-size:20px}
-#ux-game .wp-log .wp-line {margin:0;border-bottom:1px solid var(--v-line)}
+/* Vaultet — css/19-player.css : สไตล์หน้าผู้เล่น, การ์ด Want และแถบแจ้งสิทธิ์ในฟอร์ม (ds126) */
+#gameBody { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+#ux-game .v-q-rtop { flex-wrap: wrap; }
+#gameBody summary { cursor: pointer; line-height: 44px; font-weight: 600; }
+
+html body #wantPanel .wp { margin: 12px 0; overflow-wrap: anywhere; color: var(--v-fg); font-size: 14px; }
+#ux-game .wp-line, #ux-game .wp label { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+#ux-game .wp-line:first-child { margin-bottom: 12px; }
+#ux-game .wp-counter strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+#ux-game .wp label { justify-content: flex-start; min-height: 44px; }
+#ux-game .wp small { display: block; color: color-mix(in srgb, var(--v-muted), var(--v-fg) 22%); font-size: 12.5px; line-height: 1.55; }
+#ux-game .wp .wp-next { margin: 8px auto 0; text-align: center; color: var(--v-in); }
+#ux-game .wp .wp-intro { margin: 4px 0 8px; color: var(--v-muted); font-size: 13.5px; line-height: 1.55; }
+#ux-game .wp .wp-note { margin-top: 4px; }
+#ux-game .wp .wp-empty { padding: 8px 0; color: var(--v-muted); }
+
+#ux-game .wp-wallet { margin: 12px -4px 8px; padding: 14px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--v-accent) 24%, transparent); background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--v-accent) 20%, transparent), transparent 78%), var(--v-surface-2); }
+#ux-game .wp-wallet .wp-line { margin: 0; line-height: 1.6; }
+#ux-game .wp-wallet b { display: block; font: 600 32px/1.3 var(--v-mono); letter-spacing: -1px; color: var(--v-in); }
+#ux-game .wp-wallet progress { display: block; appearance: none; -webkit-appearance: none; width: 100%; height: 5px; border: 0; border-radius: 8px; overflow: hidden; accent-color: var(--v-accent); margin: 8px 0 12px; background: var(--v-line); }
+#ux-game .wp-wallet progress::-webkit-progress-bar { background: var(--v-line); }
+#ux-game .wp-wallet progress::-webkit-progress-value { background: var(--v-accent); }
+#ux-game .wp-wallet p { color: var(--v-out); font-size: 13px; line-height: 1.5; margin: 6px 0 0; }
+.wp-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--v-line); }
+.wp-metrics strong { font: 500 14px var(--v-mono); color: var(--v-fg); }
+.wp-metrics div:last-child { text-align: right; }
+
+html body #ux-game .wp button { border: 1px solid var(--v-line) !important; background: var(--v-surface-2) !important; color: var(--v-fg) !important; min-height: 44px; min-width: 44px; padding: 6px 12px; border-radius: 14px; font: inherit; max-width: 100%; cursor: pointer; }
+html body #ux-game .wp #wpMinus, html body #ux-game .wp #wpPlus { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; display: grid; place-items: center; }
+html body #ux-game .wp #wpMinus:disabled { opacity: .38; cursor: default; }
+html body #ux-game .wp #wpPlus, html body #ux-game .wp #wpSave { background: var(--v-accent) !important; color: var(--v-accent-ink) !important; border-color: var(--v-accent) !important; font-weight: 700; }
+html body #ux-game .wp .wp-link-btn { width: 100%; min-height: 40px; margin-top: 10px; border-radius: 12px; font-size: 13.5px; font-weight: 600; color: var(--v-accent) !important; border-color: color-mix(in srgb, var(--v-accent) 42%, transparent) !important; }
+html body #ux-game .wp .v-fbtn-auto[data-for="wpDay"] { width: 100%; margin: 6px 0 8px; }
+html body #ux-game .wp details button[data-day] { display: block; width: 100%; margin-top: 6px; text-align: left; }
+html body #ux-game .wp #wpSave { width: 100%; position: sticky; bottom: 0; margin-top: 8px; }
+
+html body #ux-game .wp input:not([type=checkbox]) { background: var(--v-surface-2) !important; border: 1px solid var(--v-line) !important; color: var(--v-fg) !important; border-radius: 12px; min-height: 44px; padding: 8px 12px; font: inherit; max-width: 100%; box-sizing: border-box; }
+html body #ux-game .wp input[type=checkbox] { background: transparent !important; border: 0 !important; accent-color: var(--v-accent); width: 20px; height: 20px; flex: none; margin: 0; }
+#ux-game .wp fieldset { border: 1px solid var(--v-line); border-radius: 14px; min-width: 0; margin: 12px 0; padding: 8px 12px; }
+#ux-game .wp fieldset legend { font-size: 13px; font-weight: 600; color: var(--v-fg); padding: 0 4px; }
+#ux-game .wp summary { border-top: 1px solid var(--v-line); margin-top: 6px; }
+#ux-game .wp details[open] { max-height: 60vh; overflow: auto; }
+
+.wp-log { max-height: 45vh; overflow: auto; font-size: 13px; line-height: 2.3; margin-top: 6px; }
+#ux-game .wp-log .wp-line { margin: 0; padding: 2px 0; border-bottom: 1px solid var(--v-line); flex-wrap: nowrap; }
+#ux-game .wp-log .wp-line span { min-width: 0; }
+#ux-game .wp-log .wp-line b { flex: none; font-family: var(--v-mono); color: var(--v-accent); }
+
+#wantHint { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.5; border: 1px solid var(--v-line); background: var(--v-surface-2); color: var(--v-fg); }
+#wantHint[hidden] { display: none !important; }
+#wantHint.is-ok { border-color: color-mix(in srgb, var(--v-accent) 32%, transparent); background: color-mix(in srgb, var(--v-accent) 10%, var(--v-surface-2)); }
+#wantHint.is-ok .wp-hint-main { color: var(--v-in); }
+#wantHint.is-warn { border-color: color-mix(in srgb, var(--v-out) 42%, transparent); background: color-mix(in srgb, var(--v-out) 10%, var(--v-surface-2)); }
+#wantHint.is-warn .wp-hint-main { color: var(--v-fg); font-weight: 500; }
+.wp-hint-warn { margin-top: 3px; color: var(--v-out); }

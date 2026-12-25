@@ -198,10 +198,126 @@ const more=await pg.evaluate(()=>{
 for(const [name,value] of Object.entries(more))ok(name,value);
 await pg.waitForTimeout(400);
 const msg=await pg.innerText('#wantHint');
-ok('edit original and reserved cash '+msg,msg.includes('ก่อนแก้ ฿100.5')&&msg.includes('หลังแก้ ฿100.5')&&msg.includes('หักเงินกันไว้'));
+ok('edit original and reserved cash '+msg.replace(/\s+/g,' '),msg.includes('ก่อนแก้ ฿100.5')&&msg.includes('หลังแก้ ฿100.5')&&msg.includes('หักเงินกันไว้'));
 await shot('editing');
 await pg.evaluate(()=>{document.getElementById("amount").value="120";document.getElementById("amount").dispatchEvent(new Event("input",{bubbles:true}));});
 ok("edited amount excludes old expense exactly once",(await pg.innerText("#wantHint")).includes("หลังแก้ ฿30.5"));
+ok('wantHint warns when reserved cash is insufficient',await pg.evaluate(()=>{const h=document.getElementById('wantHint');return h.classList.contains('is-warn')&&!h.classList.contains('is-ok');}));
+await pg.evaluate(()=>{reservedItems=[];document.getElementById('amount').value='50';document.getElementById('amount').dispatchEvent(new Event('input',{bubbles:true}));});
+await pg.waitForTimeout(200);
+ok('wantHint uses calm ok state within allowance',await pg.evaluate(()=>{const h=document.getElementById('wantHint');return h.classList.contains('is-ok')&&!h.classList.contains('is-warn');}));
+await pg.evaluate(()=>{closeForm();vaultetGo('game');});
+await pg.waitForTimeout(300);
+
+// ds126: calendar min/max blocks future dates and hides clear button
+if(!await pg.evaluate(()=>!!document.getElementById('wpHistDet')?.open)) await pg.click('#wantPanel details:first-of-type summary');
+await pg.waitForTimeout(200);
+await pg.click('.v-fbtn-auto[data-for="wpDay"]');
+await pg.waitForTimeout(250);
+const calCheck=await pg.evaluate(()=>{
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const today=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+  const hasClear=[...document.querySelectorAll('.v-date-quick button')].some(b=>b.textContent.includes('ไม่ระบุวัน'));
+  const futureBtns=[...document.querySelectorAll('.v-date-day')].filter(b=>b.dataset.date>today);
+  const futureBlocked=futureBtns.every(b=>b.disabled);
+  const nextDisabled=!!document.querySelector('.v-date-nav[aria-label="เดือนถัดไป"]')?.disabled;
+  return {hasClear,futureBlocked,nextDisabled};
+});
+ok('wpDay calendar hides clear button and blocks future dates',!calCheck.hasClear&&calCheck.futureBlocked&&calCheck.nextDisabled);
+await pg.keyboard.press('Escape');
+await pg.waitForTimeout(200);
+
+// ds126: picking a past date or clicking + keeps history details open; saving settings closes cfg details
+const histBtn=pg.locator('#wpHistDet button[data-day]').first();
+await histBtn.click();
+await pg.waitForTimeout(200);
+ok('selecting history date keeps wpHistDet open',await pg.evaluate(()=>!!document.getElementById('wpHistDet')?.open));
+await pg.click('#wpPlus');
+await pg.waitForTimeout(250);
+ok('clicking + keeps wpHistDet open',await pg.evaluate(()=>!!document.getElementById('wpHistDet')?.open));
+await pg.click('#wantPanel details:last-child summary');
+await pg.waitForTimeout(200);
+await pg.click('#wpSave');
+await pg.waitForTimeout(250);
+ok('saving Want rules closes wpCfgDet',await pg.evaluate(()=>!document.getElementById('wpCfgDet')?.open));
+
+// ds126: decrementing clips to 0 removes record so backup merge can restore it
+const zeroMerge=await pg.evaluate(async()=>{
+  const d=todayISO();
+  localStorage.vaultet_want_clips_v1=JSON.stringify([{id:d,n:1}]);
+  renderWant();
+  document.getElementById('wpMinus').click();
+  await new Promise(r=>setTimeout(r,200));
+  const afterZero=JSON.parse(localStorage.vaultet_want_clips_v1||'[]').find(x=>x.id===d);
+  applyImportedBackup({entries:[],appState:{localStorage:{vaultet_want_clips_v1:JSON.stringify([{id:d,n:3}])}}});
+  const afterMerge=JSON.parse(localStorage.vaultet_want_clips_v1||'[]').find(x=>x.id===d);
+  return {removed:!afterZero,restored:afterMerge?.n===3};
+});
+ok('decrementing clip to 0 deletes row and allows backup merge restore',zeroMerge.removed&&zeroMerge.restored);
+
+// ds126: #wpOpenBudget appears when cap is 0 and opens budgetOverlay on the active month
+await pg.evaluate(()=>{budgets.forEach(b=>b.enabled=false);refreshPlayer();});
+await pg.waitForTimeout(200);
+ok('wpOpenBudget visible when cap is 0',await pg.isVisible('#wpOpenBudget'));
+await pg.click('#wpOpenBudget');
+await pg.waitForTimeout(250);
+const bdgOk=await pg.evaluate(()=>document.getElementById('budgetOverlay').classList.contains('open')&&document.getElementById('budgetMonthInput').value===monthKey(todayISO()));
+ok('wpOpenBudget opens budgetOverlay on matching month',bdgOk);
+await pg.click('#closeBudgetBtn');
+await pg.waitForTimeout(200);
+
+// ds126: clip quests, saving budget quest, goal quest, closed-month Want & bills quests, grouped EXP log
+const questChecks=await pg.evaluate(()=>{
+  const out={};
+  const realToday=todayISO;
+  const d='2026-06-15';
+  todayISO=()=>d;
+  localStorage.removeItem('vaultet_awards_v1');
+  localStorage.setItem('vaultet_rhythm_v1',JSON.stringify({noSpendDays:[]}));
+  localStorage.setItem('vaultet_want_rules_v1',JSON.stringify([{id:'2026-05',on:true,min:1,rate:10000,cats:['คาเฟ่']}]));
+  localStorage.setItem('vaultet_want_clips_v1',JSON.stringify([
+    {id:'2026-05-10',n:2},
+    {id:'2026-06-08',n:1},{id:'2026-06-09',n:1},{id:'2026-06-10',n:1},{id:'2026-06-11',n:1},{id:'2026-06-12',n:1}
+  ]));
+  budgets=[
+    normalizeBudget({id:'be1',category:'คาเฟ่',month:'2026-05',amount:500}),
+    normalizeBudget({id:'be2',category:'คาเฟ่',month:'2026-06',amount:500}),
+    normalizeBudget({id:'bs1',kind:'saving',category:'เงินออม',month:'2026-06',amount:1000})
+  ];
+  recurringExpenses=[{id:'rec1',name:'เน็ต',amount:500,category:'บิล',accountId:'a',frequency:'monthly',startDate:'2026-05-01',nextDueDate:'2026-06-20',status:'active'}];
+  localStorage.setItem('vaultet_goals_v1',JSON.stringify([{id:'g1',name:'หูฟัง',target:500,saved:0}]));
+  entries=[
+    {id:'may-w',type:'expense',category:'คาเฟ่',amount:80,date:'2026-05-12',accountId:'a'},
+    {id:'may-r',type:'expense',category:'บิล',amount:500,date:'2026-05-15',accountId:'a',recurringId:'rec1'},
+    {id:'jun-d1',type:'expense',category:'กิน',amount:50,date:'2026-06-08',accountId:'a'},
+    {id:'jun-d2',type:'expense',category:'กิน',amount:50,date:'2026-06-09',accountId:'a'},
+    {id:'jun-s1',type:'saving',category:'เงินออม',amount:1000,date:'2026-06-10',accountId:'a'},
+    {id:'jun-g1',type:'saving',category:'เป้าหมายเก็บเงิน',amount:100,date:'2026-06-11',accountId:'a',goalId:'g1'}
+  ];
+  const r=computeVaultetRhythm();
+  const ids=new Set(r.awards.map(a=>a.id));
+  out.weeklyClips=ids.has('w:2026-06-08:clips')&&r.awards.find(a=>a.id==='w:2026-06-08:clips').exp===50;
+  out.savingQuest=ids.has('m:2026-06:save')&&r.awards.find(a=>a.id==='m:2026-06:save').exp===100;
+  out.goalQuest=ids.has('m:2026-06:goal')&&r.awards.find(a=>a.id==='m:2026-06:goal').exp===60;
+  out.closedWant=ids.has('m:2026-05:want')&&!ids.has('m:2026-06:want');
+  out.closedBills=ids.has('m:2026-05:bills')&&!ids.has('m:2026-06:bills');
+  out.billsProvisional=r.monthly.some(q=>q.id==='m:2026-06:bills'&&q.exp===0&&!q.done);
+  out.wantProvisional=r.monthly.some(q=>q.id==='m:2026-06:want'&&q.exp===0&&!q.done);
+  refreshPlayer();
+  const logRows=[...document.querySelectorAll('.wp-log .wp-line')].map(el=>el.textContent);
+  const junDayRows=logRows.filter(t=>t.includes('บันทึกหรือปิดวัน')&&t.includes('มิถุนายน'));
+  out.groupedLog=junDayRows.length===1&&junDayRows[0].includes('(4 วัน)')&&junDayRows[0].includes('+40');
+  out.clipLabel=logRows.some(t=>t.includes('ทำคลิปครบเป้า 5 วัน'));
+  const badCls=[...document.querySelectorAll('#wantPanel *, #wantHint, #gameBody *')].some(el=>{
+    const c=typeof el.className==='string'?el.className:(el.className?.baseVal||'');
+    return /primary|income|positive|expense|negative/.test(c);
+  });
+  const hasMark=/[✓✔✗✕]/.test((document.getElementById('gameBody')?.innerText||'')+(document.getElementById('wantHint')?.innerText||''));
+  out.hygiene=!badCls&&!hasMark;
+  todayISO=realToday;
+  return out;
+});
+for(const [name,value] of Object.entries(questChecks))ok(name,value);
 ok('no errors '+errs.join(','),!errs.length&&!native.n);
 await b.close();srv.close();
 })().catch(e=>{console.log('FAIL '+e.message);process.exit(1)});

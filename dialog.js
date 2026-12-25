@@ -284,9 +284,11 @@ window.vaultetPick = function(opts){
   window.vaultetCalendar = function(host, o){
     o = o || {};
     const sel = parse(o.value);
+    const minIso = parse(o.min) ? o.min : "", maxIso = parse(o.max) ? o.max : "";
+    const blocked = v => !!v && ((minIso && v < minIso) || (maxIso && v > maxIso));
     let view = sel ? new Date(sel.getFullYear(), sel.getMonth(), 1, 12) : new Date(today().getFullYear(), today().getMonth(), 1, 12);
     const quick = document.createElement("div"); quick.className = "v-date-quick";
-    const chips = [["วันนี้", 0], ["เมื่อวาน", -1], ["2 วันก่อน", -2]].map(([label, n]) => [label, iso(shift(today(), n))]);
+    const chips = [["วันนี้", 0], ["เมื่อวาน", -1], ["2 วันก่อน", -2]].map(([label, n]) => [label, iso(shift(today(), n))]).filter(([, v]) => !blocked(v));
     if(o.clearable) chips.push(["ไม่ระบุวัน", ""]);
     chips.forEach(([label, v]) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "v-fchip" + ((sel ? iso(sel) : "") === v && (v || o.clearable) ? " is-on" : ""); b.textContent = label; b.dataset.date = v;
@@ -301,21 +303,27 @@ window.vaultetPick = function(opts){
     host.append(quick, head, grid);
     const draw = () => {
       title.textContent = TH_MONTH[view.getMonth()] + " " + (view.getFullYear() + 543);
+      prev.disabled = !!(minIso && iso(new Date(view.getFullYear(), view.getMonth(), 0, 12)) < minIso);
+      next.disabled = !!(maxIso && iso(new Date(view.getFullYear(), view.getMonth() + 1, 1, 12)) > maxIso);
       grid.innerHTML = WK.map(w => '<span class="v-date-wk">' + w + "</span>").join("");
       for(let i = 0; i < view.getDay(); i++) grid.insertAdjacentHTML("beforeend", "<span></span>");
       const days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
       const t = iso(today()), s = sel ? iso(sel) : "";
       for(let d = 1; d <= days; d++){
         const v = view.getFullYear() + "-" + pad(view.getMonth() + 1) + "-" + pad(d);
+        const dis = blocked(v);
         const b = document.createElement("button"); b.type = "button"; b.className = "v-date-day" + (v === s ? " is-on" : "") + (v === t ? " is-today" : "");
         b.textContent = d; b.dataset.date = v; b.setAttribute("aria-label", d + " " + TH_MONTH[view.getMonth()] + " " + (view.getFullYear() + 543));
-        if(v === s) b.setAttribute("data-autofocus", "");
-        b.addEventListener("click", () => o.onPick && o.onPick(v));
+        if(dis){ b.disabled = true; b.setAttribute("aria-disabled", "true"); }
+        else {
+          if(v === s) b.setAttribute("data-autofocus", "");
+          b.addEventListener("click", () => o.onPick && o.onPick(v));
+        }
         grid.append(b);
       }
     };
-    prev.addEventListener("click", () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1, 12); draw(); });
-    next.addEventListener("click", () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1, 12); draw(); });
+    prev.addEventListener("click", () => { if(prev.disabled) return; view = new Date(view.getFullYear(), view.getMonth() - 1, 1, 12); draw(); });
+    next.addEventListener("click", () => { if(next.disabled) return; view = new Date(view.getFullYear(), view.getMonth() + 1, 1, 12); draw(); });
     draw();
   };
   window.vaultetPickDate = function(opts){
@@ -327,7 +335,7 @@ window.vaultetPick = function(opts){
       if(box.parentElement) box.parentElement.classList.add("v-dlg-back-sheet");
       box.insertAdjacentHTML("beforeend", '<div class="v-pick-grip" aria-hidden="true"></div>');
       const h = document.createElement("h2"); h.className = "v-dlg-title"; h.id = "vdlgd" + Date.now(); h.textContent = o.title || "เลือกวันที่"; box.append(h); box.setAttribute("aria-labelledby", h.id);
-      window.vaultetCalendar(box, { value: o.value, clearable: o.clearable, onPick: v => ctx.close(v) });
+      window.vaultetCalendar(box, { value: o.value, clearable: o.clearable, min: o.min, max: o.max, onPick: v => ctx.close(v) });
     });
   };
 })();
@@ -397,7 +405,7 @@ window.vaultetPick = function(opts){
           r.innerHTML = '<span class="v-pick-main"><span class="v-pick-label"></span></span><span class="v-pick-radio" aria-hidden="true"></span>';
           r.querySelector(".v-pick-label").textContent = o.label; r.addEventListener("click", () => { set(o.value); close(); }); panel.append(r);
         });
-        else if(isDate) vaultetCalendar(panel, { value: el.value, clearable: !el.required, onPick: v => { set(v); close(); } });
+        else if(isDate) vaultetCalendar(panel, { value: el.value, clearable: !el.required, min: el.min || "", max: el.max || "", onPick: v => { set(v); close(); } });
         else [...el.options].forEach(o => {
           const r = document.createElement("button"); r.type = "button"; r.className = "v-pick-row" + (o.value === el.value ? " is-on" : ""); r.dataset.value = o.value;
           r.innerHTML = '<span class="v-pick-main"><span class="v-pick-label"></span></span><span class="v-pick-radio" aria-hidden="true"></span>';
@@ -413,7 +421,7 @@ window.vaultetPick = function(opts){
         const v = await vaultetPick({ title: titleOf(el), value: el.value, options: monthOptions(el.value) });
         if(v != null && v !== el.value) set(v);
       }else if(isDate){
-        const v = await vaultetPickDate({ title: titleOf(el), value: el.value, clearable: !el.required });
+        const v = await vaultetPickDate({ title: titleOf(el), value: el.value, clearable: !el.required, min: el.min || "", max: el.max || "" });
         if(v != null && v !== el.value) set(v);
       }else{
         const v = await vaultetPick({ title: titleOf(el), value: el.value, options: [...el.options].filter(o => !o.disabled).map(o => ({ value: o.value, label: o.textContent })) });

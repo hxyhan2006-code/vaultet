@@ -57,10 +57,66 @@
     return n ? '<span class="ux-avatar-letter">' + esc(Array.from(n)[0].toUpperCase()) + "</span>" : '<span class="ux-avatar-letter">V</span>';
   }
 
+  const TASK_LABEL = {
+    rhythm: "ดูแลการเงิน 5 วัน",
+    control: "คุมรายจ่าย",
+    budget: "ปิดเดือนในงบ",
+    save: "ออมครบเป้าเดือนนี้",
+    goal: "เติมเงินเข้าเป้าหมาย",
+    bills: "ปิดเดือนไม่ค้างบิล",
+    want: "ปิดเดือนในสิทธิ์ Want"
+  };
+  function fmtPeriod(p){
+    if(/^\d{4}-\d{2}$/.test(p || "")) return typeof monthLabel === "function" ? monthLabel(p) : p;
+    if(/^\d{4}-\d{2}-\d{2}$/.test(p || "")) return typeof vaultetDateLabel === "function" ? vaultetDateLabel(p) : p;
+    return p || "เดิม";
+  }
+  function buildAwardLogHtml(r){
+    const dayGroups = new Map();
+    const items = [];
+    for(const a of r.awards){
+      if(a.id.startsWith("day:")){
+        const d = a.id.slice(4);
+        const ym = d.slice(0, 7);
+        const g = dayGroups.get(ym) || { count: 0, exp: 0 };
+        g.count++; g.exp += a.exp;
+        dayGroups.set(ym, g);
+        continue;
+      }
+      const [kind, period, task] = a.id.split(":");
+      let label = "เควสเดิม";
+      if(kind === "ms") label = r.milestones.find(m => m.id === a.id)?.title || "หมุดหมายเดิม";
+      else if(kind === "legacy") label = "รักษาระดับเดิม";
+      else if(task === "log") label = kind === "w" ? "ติดตามรายจ่าย 3 วัน" : "จดตามจริง 12 วัน";
+      else if(task === "clips") label = kind === "w" ? "ทำคลิปครบเป้า 5 วัน" : "ทำคลิปครบเป้า 20 วัน";
+      else if(TASK_LABEL[task]) label = TASK_LABEL[task];
+      const when = (kind === "ms" || kind === "legacy") ? (a.recorded || "") : (period || "");
+      const sortKey = /^\d{4}-\d{2}-\d{2}$/.test(when) ? when
+        : /^\d{4}-\d{2}$/.test(when) ? when + "-32"
+        : (a.recorded || "0000-00-00");
+      items.push({ text: `${label} · ${fmtPeriod(when)}`, exp: a.exp, sortKey });
+    }
+    for(const [ym, g] of dayGroups){
+      items.push({ text: `บันทึกหรือปิดวัน · ${fmtPeriod(ym)} (${g.count} วัน)`, exp: g.exp, sortKey: ym + "-99" });
+    }
+    if(!items.length) return '<small class="wp-empty">ยังไม่มีประวัติ EXP</small>';
+    items.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+    return items.map(x => `<div class="wp-line"><span>${esc(x.text)}</span><b>+${fmt(x.exp)}</b></div>`).join("");
+  }
+
+  function applyAvatar(r){
+    const a = document.getElementById("uxAvatarBtn");
+    if(!a) return;
+    a.dataset.lv = "Lv." + r.level;
+    a.style.setProperty("--exp", r.expPct);
+    a.setAttribute("aria-label", "โปรไฟล์เกม Lv." + r.level);
+  }
+
   function renderGame(){
     const box = ensureView();
     if(!box) return;
     const r = computeVaultetRhythm();
+    applyAvatar(r);
     const todayLine = r.dailyQuota != null
       ? `วันนี้ใช้ ฿${fmt(r.todaySpent)} · โควตา ฿${fmt(r.dailyQuota)}/วัน`
       : `วันนี้ใช้ ฿${fmt(r.todaySpent)}`;
@@ -69,6 +125,10 @@
       : "";
     const weekHtml = r.weekDays.map(w => `<span class="v-q-day${w.done ? " is-done" : ""}${w.isToday ? " is-today" : ""}${w.isFuture ? " is-fut" : ""}" aria-label="${w.label}${w.done ? " ดูแลแล้ว" : ""}">${w.label}</span>`).join("");
     const allMs = [...r.milestones].sort((a, b) => (a.done - b.done) || (b.pct - a.pct));
+    const statusQuests = r.monthly.filter(q => !q.exp);
+    const statusSec = statusQuests.length
+      ? `<section class="v-card v-g-sec"><div class="v-q-ghead"><span>สถานะการเงินเดือนนี้</span></div>${statusQuests.map(questRowHtml).join("")}</section>`
+      : "";
     box.innerHTML = `
       <section class="v-card v-g-hero" id="gameHero">
         <div class="v-g-ava" style="--exp:${r.expPct}">${playerAvatar()}<span class="v-g-lv">Lv.${r.level}</span></div>
@@ -95,36 +155,22 @@
         <div class="v-q-ghead"><span>เควสสัปดาห์นี้</span></div>${r.weekly.map(questRowHtml).join("")}
       </section>
       <section class="v-card v-g-sec">
-        <div class="v-q-ghead"><span>เควสเดือนนี้</span></div>${r.monthly.filter(q=>q.exp).map(questRowHtml).join("")}
+        <div class="v-q-ghead"><span>เควสเดือนนี้</span></div>${r.monthly.filter(q => q.exp).map(questRowHtml).join("")}
       </section>
-      <section class="v-card v-g-sec">
-        <div class="v-q-ghead">สถานะการเงินเดือนนี้</div>${r.monthly.filter(q=>!q.exp).map(questRowHtml).join("")}
-      </section>
+      ${statusSec}
       <details class="v-card v-g-sec">
         <summary>หมุดหมาย · <span class="v-q-gcnt">ผ่านแล้ว ${r.milestonesDone}/${r.milestonesTotal}</span></summary>${allMs.map(questRowHtml).join("")}
       </details>
       <details class="v-card v-g-sec"><summary>ประวัติ EXP · ${fmt(r.totalExp)}</summary>
         <small>เลเวลสะท้อนกิจกรรม · เมื่อแก้รายการจะปรับความคืบหน้า แต่รางวัลเดิมยังอยู่</small>
-        <div class="wp-log">${r.awards.slice().reverse().map(a=>{
-          const [kind,period,task]=a.id.split(":");
-          const label=kind==="day"?"บันทึกหรือปิดวัน":kind==="ms"?(r.milestones.find(m=>m.id===a.id)?.title||"หมุดหมายเดิม"):
-            kind==="legacy"?"รักษาระดับเดิม":task==="budget"?"ปิดเดือนในงบ":task==="rhythm"?"ดูแลการเงิน 5 วัน":
-            task==="log"?(kind==="w"?"ติดตามรายจ่าย 3 วัน":"จดตามจริง 12 วัน"):
-            ({control:"คุมรายจ่าย",save:"ออมเงิน",goal:"เติมเป้าหมาย",bills:"ดูแลบิล"})[task]||"เควสเดิม";
-          return `<div class="wp-line"><span>${esc(String(label))} · ${esc(String(kind==="ms"||kind==="legacy"?a.recorded||"เดิม":period||""))}</span><b>+${fmt(a.exp)}</b></div>`;
-        }).join("")}</div>
+        <div class="wp-log">${buildAwardLogHtml(r)}</div>
       </details>`;
     window.renderWant();
   }
 
   // วงแหวน EXP + ป้าย Lv บนรูปโปรไฟล์หน้าหลัก (ผ่าน data-attribute + CSS จึงไม่ถูก syncTopbar ล้าง)
   function syncAvatar(){
-    const a = document.getElementById("uxAvatarBtn");
-    if(!a) return;
-    const r = computeVaultetRhythm();
-    a.dataset.lv = "Lv." + r.level;
-    a.style.setProperty("--exp", r.expPct);
-    a.setAttribute("aria-label", "โปรไฟล์เกม Lv." + r.level);
+    applyAvatar(computeVaultetRhythm());
   }
 
   window.renderGamePage = renderGame;
