@@ -87,6 +87,57 @@
     if(mi){mi.value=month;mi.dispatchEvent(new Event('change',{bubbles:true}));}
     if(typeof renderBudgetManager==='function')renderBudgetManager();
   }
+  let shownLeft=null,shownUnl=null,balRaf=0,unlRaf=0,pulseTimer=0,flashTimer=0,pendingFx=null;
+  const reducedMotion=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const cancelAnim=()=>{
+    if(balRaf){cancelAnimationFrame(balRaf);balRaf=0;}
+    if(unlRaf){cancelAnimationFrame(unlRaf);unlRaf=0;}
+    clearTimeout(pulseTimer);clearTimeout(flashTimer);
+  };
+  const restartCls=(el,cls)=>{if(!el)return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);};
+  function tweenCents(from,to,dur,getRaf,setRaf,onTick){
+    const prev=getRaf();if(prev){cancelAnimationFrame(prev);setRaf(0);}
+    if(reducedMotion()||dur<=0||from==null||from===to){onTick(to);return;}
+    const t0=performance.now(),whole=(from%100===0&&to%100===0);
+    const tick=now=>{
+      const p=Math.min(1,(now-t0)/dur);
+      const v=from+(to-from)*(1-Math.pow(1-p,3));
+      onTick(p<1?(whole?Math.round(v/100)*100:Math.round(v)):to);
+      if(p<1)setRaf(requestAnimationFrame(tick));
+      else setRaf(0);
+    };
+    setRaf(requestAnimationFrame(tick));
+  }
+  function spawnRing(card,fxLayer,btn){
+    if(!card||!fxLayer||!btn)return;
+    const cr=card.getBoundingClientRect();if(!cr.width)return;
+    const r=btn.getBoundingClientRect();
+    const ring=document.createElement('span');
+    ring.className='wp-ring';
+    ring.style.left=(r.left-cr.left+r.width/2)+'px';
+    ring.style.top=(r.top-cr.top+r.height/2)+'px';
+    ring.style.width=r.width+'px';
+    ring.style.height=r.height+'px';
+    fxLayer.appendChild(ring);
+    const kill=()=>ring.remove();
+    ring.addEventListener('animationend',kill,{once:true});
+    setTimeout(kill,600);
+  }
+  function spawnFloat(card,fxLayer,anchor,text,isMuted){
+    if(!card||!fxLayer||!anchor)return;
+    const cr=card.getBoundingClientRect();if(!cr.width)return;
+    const ar=anchor.getBoundingClientRect();
+    const el=document.createElement('span');
+    el.className='wp-float'+(isMuted?' is-muted':'');
+    el.textContent=text;
+    el.style.left=(ar.left-cr.left+12)+'px';
+    el.style.top=(ar.top-cr.top-10)+'px';
+    fxLayer.appendChild(el);
+    const kill=()=>el.remove();
+    el.addEventListener('animationend',kill,{once:true});
+    setTimeout(kill,850);
+  }
+
   async function stepClip(targetDay,step,focusSel){
     const month=monthKey(targetDay);
     const beforeW=wallet(month);
@@ -96,6 +147,7 @@
       return nextVal>=0&&nextVal<=9999&&saveClip(targetDay,nextVal);
     };
     if(!(navigator.locks?await navigator.locks.request(clips,update):update()))return;
+    pendingFx={day:targetDay,step,beforeLeft:beforeW.left,beforeUnlocked:beforeW.unlocked,beforeRaw:beforeW.raw,beforeCap:beforeW.cap};
     window.vaultetHaptic?.(step>0?10:6);
     window.refreshPlayer?.();
     if(document.getElementById('wantHistOverlay')?.classList.contains('open'))renderWantHist();
@@ -105,8 +157,7 @@
       const afterW=wallet(month);
       const tip=prog?.levelUp?'อัปเป็น Lv.'+prog.levelUp
         :prog?.newQuest?'ผ่านเควส '+prog.newQuest
-        :afterW.unlocked>beforeW.unlocked?'ปลดล็อกสิทธิ์ Want +'+cash(afterW.unlocked-beforeW.unlocked)
-        :afterW.raw>beforeW.raw?'เก็บเครดิต +'+cash(afterW.raw-beforeW.raw)+' (รอเพิ่มงบ)'
+        :(afterW.unlocked===beforeW.unlocked&&afterW.raw>beforeW.raw)?'เก็บเครดิต +'+cash(afterW.raw-beforeW.raw)+' (รอเพิ่มงบ)'
         :'';
       if(tip&&typeof vaultetSnack==='function')vaultetSnack(tip,{duration:2200,compact:true,dot:true});
     }
@@ -267,7 +318,9 @@
     if(!root)return;
     const today=todayISO(),day=date||today,month=monthKey(day),w=wallet(month),n=count(day);
     const esc=escapeHtml;
+    const fx=pendingFx;pendingFx=null;
     if(!w.on){
+      cancelAnim();shownLeft=null;shownUnl=null;
       root.innerHTML=`<section class="v-card wp wp-off">
         <div class="wp-head"><strong>สิทธิ์ Want</strong><button type="button" id="wpOpenCfg" class="wp-start-btn" data-enable="1">เปิดใช้งาน</button></div>
         <p class="wp-intro">จดเฉพาะคลิปเสริมที่ทำเกินเป้าปกติ เพื่อปลดล็อกสิทธิ์ซื้อของจากงบเดิม</p>
@@ -275,14 +328,56 @@
       root.onclick=e=>{if(e.target.closest('#wpOpenCfg'))openWantCfg(true);};
       return;
     }
+    let card=root.querySelector('.wp[data-live="1"]');
+    if(!card){
+      root.innerHTML=`<section class="v-card wp" data-live="1">
+        <div class="wp-fx" aria-hidden="true"></div>
+        <div class="wp-head">
+          <div class="wp-head-l"><strong>สิทธิ์ Want</strong><span class="wp-month"></span><button type="button" id="wpToday" class="wp-today-btn" hidden>กลับวันนี้</button></div>
+          <div class="wp-tools">
+            <button type="button" id="wpOpenHist" class="wp-icbtn" aria-label="ประวัติคลิปและแก้ไขวันที่" title="ประวัติคลิป">${IC_HIST}</button>
+            <button type="button" id="wpOpenCfg" class="wp-icbtn" aria-label="ตั้งค่า Want" title="ตั้งค่า Want">${IC_CFG}</button>
+          </div>
+        </div>
+        <div class="wp-wallet">
+          <div class="wp-wbg" aria-hidden="true"><div class="wp-wglow"></div></div>
+          <div class="wp-wtop"><span class="wp-wlabel">เหลือใช้ได้</span><span class="wp-pill" hidden></span></div>
+          <div class="wp-bal-row"><b class="wp-bal"></b><span class="wp-fx-anchor" aria-hidden="true"></span></div>
+          <div class="wp-bar" role="progressbar" aria-label="ปลดล็อกเทียบงบ" aria-valuemin="0"><div class="wp-fill"><i class="wp-fill-sheen" aria-hidden="true"></i></div></div>
+          <div class="wp-summary">ใช้ไป <strong class="wp-sum-spent"></strong> · ปลดล็อก <strong class="wp-sum-unl"></strong> / งบ <strong class="wp-sum-cap"></strong></div>
+          <div class="wp-credit" hidden></div>
+          <div class="wp-warns" hidden></div>
+        </div>
+        <div class="wp-clip-bar">
+          <div class="wp-clip-info">
+            <div class="wp-clip-day"></div>
+            <div class="wp-next"></div>
+          </div>
+          <div class="wp-stepper">
+            <button type="button" id="wpMinus" aria-label="ลดคลิปเสริม">−</button>
+            <span class="wp-count-box"><strong class="wp-count" aria-live="polite"></strong></span>
+            <button type="button" id="wpPlus" aria-label="เพิ่มคลิปเสริม">+</button>
+          </div>
+        </div>
+      </section>`;
+      card=root.querySelector('.wp[data-live="1"]');
+      root.onclick=async e=>{
+        const btn=e.target.closest('button');
+        if(!btn||!root.contains(btn))return;
+        const id=btn.id,curDay=date||todayISO(),curMonth=monthKey(curDay);
+        if(id==='wpOpenCfg'||id==='wpFixCfg'){openWantCfg(false);return;}
+        if(id==='wpOpenHist'){openWantHist();return;}
+        if(id==='wpOpenBudget'){openBudgetFor(curMonth);return;}
+        if(id==='wpToday'){date='';renderWant();return;}
+        if(id==='wpPlus'||id==='wpMinus'){await stepClip(curDay,id==='wpPlus'?1:-1,'#'+id);}
+      };
+    }
     const delta=Math.min(w.rate,w.cap-w.unlocked);
     const next=!w.cap?'คลิปเสริมเก็บเป็นเครดิต · ยังไม่ปลดล็อก'
       :!delta?'เต็มเพดานแล้ว · คลิปเสริมเก็บเป็นเครดิต'
       :`คลิปเสริมถัดไป +${cash(delta)}`;
     const overAllow=w.spent>w.unlocked?w.spent-w.unlocked:0;
     const overCap=w.cap&&w.spent>w.cap?w.spent-w.cap:0;
-    const pillHtml=overAllow?`<span class="wp-pill is-warn">เกินสิทธิ์ ${cash(overAllow)}</span>`
-      :(w.cap&&w.unlocked>=w.cap?'<span class="wp-pill is-ok">เต็มเพดานงบ</span>':'');
     const missingCat=[...w.cats].some(c=>!CATS_BY_TYPE.expense.includes(c));
     const warns=[];
     let actionBtn='';
@@ -300,46 +395,85 @@
         actionBtn='<button type="button" id="wpFixCfg" class="wp-link-btn">เลือกงบ Want ใหม่</button>';
       }
     }
-    const creditHtml=w.raw>w.cap?`<div class="wp-credit">เครดิตจากคลิป ${cash(w.raw)} · เพิ่มงบเพื่อปลดล็อกเพิ่ม</div>`:'';
-    root.innerHTML=`<section class="v-card wp">
-      <div class="wp-head">
-        <div class="wp-head-l"><strong>สิทธิ์ Want</strong><span class="wp-month">${esc(thMonth(month))}</span>${date?'<button type="button" id="wpToday" class="wp-today-btn">กลับวันนี้</button>':''}</div>
-        <div class="wp-tools">
-          <button type="button" id="wpOpenHist" class="wp-icbtn" aria-label="ประวัติคลิปและแก้ไขวันที่" title="ประวัติคลิป">${IC_HIST}</button>
-          <button type="button" id="wpOpenCfg" class="wp-icbtn" aria-label="ตั้งค่า Want" title="ตั้งค่า Want">${IC_CFG}</button>
-        </div>
-      </div>
-      <div class="wp-wallet">
-        <div class="wp-wtop"><span class="wp-wlabel">เหลือใช้ได้</span>${pillHtml}</div>
-        <b class="wp-bal${overAllow?' is-warn':''}">${cash(w.left)}</b>
-        <progress max="${w.cap||1}" value="${w.unlocked}" aria-label="ปลดล็อกเทียบงบ"></progress>
-        <div class="wp-summary">ใช้ไป <strong>${cash(w.spent)}</strong> · ปลดล็อก <strong>${cash(w.unlocked)}</strong> / งบ <strong>${cash(w.cap)}</strong></div>
-        ${creditHtml}
-        ${warns.map(x=>`<p class="wp-warn">${esc(x)}</p>`).join('')}
-        ${actionBtn}
-      </div>
-      <div class="wp-clip-bar">
-        <div class="wp-clip-info">
-          <div class="wp-clip-day">${esc(thDay(day))} · คลิปเสริม</div>
-          <div class="wp-next">${next}</div>
-        </div>
-        <div class="wp-stepper">
-          <button type="button" id="wpMinus" aria-label="ลดคลิปเสริม" ${!n?'disabled':''}>−</button>
-          <strong class="wp-count" aria-live="polite">${n}</strong>
-          <button type="button" id="wpPlus" aria-label="เพิ่มคลิปเสริม">+</button>
-        </div>
-      </div>
-    </section>`;
-    root.onclick=async e=>{
-      const btn=e.target.closest('button');
-      if(!btn||!root.contains(btn))return;
-      const id=btn.id;
-      if(id==='wpOpenCfg'||id==='wpFixCfg'){openWantCfg(false);return;}
-      if(id==='wpOpenHist'){openWantHist();return;}
-      if(id==='wpOpenBudget'){openBudgetFor(month);return;}
-      if(id==='wpToday'){date='';renderWant();return;}
-      if(id==='wpPlus'||id==='wpMinus'){await stepClip(day,id==='wpPlus'?1:-1,'#'+id);}
-    };
+    const fxLayer=card.querySelector('.wp-fx');
+    const walletEl=card.querySelector('.wp-wallet');
+    const pillEl=card.querySelector('.wp-pill');
+    const balEl=card.querySelector('.wp-bal');
+    const anchorEl=card.querySelector('.wp-fx-anchor');
+    const barEl=card.querySelector('.wp-bar');
+    const fillEl=card.querySelector('.wp-fill');
+    const spentEl=card.querySelector('.wp-sum-spent');
+    const unlEl=card.querySelector('.wp-sum-unl');
+    const capEl=card.querySelector('.wp-sum-cap');
+    const creditEl=card.querySelector('.wp-credit');
+    const warnsEl=card.querySelector('.wp-warns');
+    const nextEl=card.querySelector('.wp-next');
+    const minusBtn=card.querySelector('#wpMinus');
+    const plusBtn=card.querySelector('#wpPlus');
+    const countEl=card.querySelector('.wp-count');
+
+    card.querySelector('.wp-month').textContent=thMonth(month);
+    card.querySelector('#wpToday').hidden=!date;
+    const prevPill=pillEl.textContent,wasPillHidden=pillEl.hidden;
+    if(overAllow){
+      pillEl.textContent='เกินสิทธิ์ '+cash(overAllow);
+      pillEl.className='wp-pill is-warn';pillEl.hidden=false;
+    }else if(w.cap&&w.unlocked>=w.cap){
+      pillEl.textContent='เต็มเพดานงบ';
+      pillEl.className='wp-pill is-ok';pillEl.hidden=false;
+    }else{
+      pillEl.textContent='';pillEl.hidden=true;
+    }
+    balEl.classList.toggle('is-warn',overAllow>0);
+    barEl.setAttribute('aria-valuemax',String(w.cap||1));
+    barEl.setAttribute('aria-valuenow',String(w.unlocked));
+    fillEl.style.width=(w.cap>0?Math.min(100,w.unlocked/w.cap*100):0)+'%';
+    spentEl.textContent=cash(w.spent);
+    capEl.textContent=cash(w.cap);
+    if(w.raw>w.cap){
+      creditEl.textContent=`เครดิตจากคลิป ${cash(w.raw)} · เพิ่มงบเพื่อปลดล็อกเพิ่ม`;
+      creditEl.hidden=false;
+    }else creditEl.hidden=true;
+    const warnsHtml=warns.map(x=>`<p class="wp-warn">${esc(x)}</p>`).join('')+actionBtn;
+    if(warnsEl.dataset.h!==warnsHtml){warnsEl.innerHTML=warnsHtml;warnsEl.dataset.h=warnsHtml;}
+    warnsEl.hidden=!warnsHtml;
+    card.querySelector('.wp-clip-day').textContent=`${thDay(day)} · คลิปเสริม`;
+    nextEl.textContent=next;
+    nextEl.classList.toggle('is-cap',!w.cap||!delta);
+    minusBtn.disabled=!n;
+    countEl.textContent=String(n);
+
+    if(fx&&fx.day===day&&!reducedMotion()){
+      tweenCents(shownLeft??fx.beforeLeft,w.left,fx.step>0?340:260,()=>balRaf,id=>{balRaf=id;},c=>{shownLeft=c;balEl.textContent=cash(c);});
+      tweenCents(shownUnl??fx.beforeUnlocked,w.unlocked,fx.step>0?300:240,()=>unlRaf,id=>{unlRaf=id;},c=>{shownUnl=c;unlEl.textContent=cash(c);});
+      if(!pillEl.hidden&&(wasPillHidden||pillEl.textContent!==prevPill)&&fx.step>0&&w.cap&&w.unlocked>=w.cap&&fx.beforeUnlocked<w.cap)restartCls(pillEl,'is-pop');
+      walletEl.classList.remove('is-pulse','is-pulse-dn');
+      if(fx.step>0){
+        restartCls(plusBtn,'is-bump');
+        restartCls(balEl,'is-pop');
+        restartCls(countEl,'is-up');
+        restartCls(walletEl,'is-pulse');
+        clearTimeout(pulseTimer);pulseTimer=setTimeout(()=>walletEl.classList.remove('is-pulse'),480);
+        if(w.unlocked>fx.beforeUnlocked){
+          restartCls(fillEl,'is-sheen');
+          restartCls(unlEl,'is-flash');
+          clearTimeout(flashTimer);flashTimer=setTimeout(()=>unlEl.classList.remove('is-flash'),340);
+          spawnFloat(card,fxLayer,anchorEl,'+'+cash(w.unlocked-fx.beforeUnlocked),false);
+        }else if(w.raw>fx.beforeRaw){
+          spawnFloat(card,fxLayer,anchorEl,'เครดิต +'+cash(w.raw-fx.beforeRaw),true);
+        }
+        spawnRing(card,fxLayer,plusBtn);
+      }else if(fx.step<0){
+        restartCls(balEl,'is-pop-dn');
+        restartCls(countEl,'is-dn');
+        restartCls(walletEl,'is-pulse-dn');
+        clearTimeout(pulseTimer);pulseTimer=setTimeout(()=>walletEl.classList.remove('is-pulse-dn'),300);
+      }
+    }else{
+      cancelAnim();shownLeft=w.left;shownUnl=w.unlocked;
+      balEl.textContent=cash(w.left);
+      unlEl.textContent=cash(w.unlocked);
+    }
   };
 
   const hint=document.createElement('div');

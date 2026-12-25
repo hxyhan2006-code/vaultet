@@ -363,6 +363,53 @@ const questChecks=await pg.evaluate(()=>{
   return out;
 });
 for(const [name,value] of Object.entries(questChecks))ok(name,value);
+// ds130: in-place Want card mount, Style A ripple/float/bar FX, rapid double tap settle, and minus settle
+await pg.evaluate(()=>{
+  const m=monthKey(todayISO()),d=todayISO();
+  budgets=[normalizeBudget({id:'b_anim',category:'คาเฟ่',month:m,amount:500})];
+  entries=[{id:'e_anim',type:'expense',category:'คาเฟ่',amount:90,date:d,accountId:'a'}];
+  localStorage.setItem('vaultet_want_rules_v1',JSON.stringify([{id:m,on:true,rate:10000,cats:['คาเฟ่']}]));
+  localStorage.setItem('vaultet_want_clips_v1','[]');
+  todayISO=todayISO;
+  refreshPlayer();
+});
+await pg.waitForTimeout(200);
+const ds130Start=await pg.evaluate(()=>{
+  window.__wpNode=document.querySelector('#wantPanel .wp[data-live="1"]');
+  return !!window.__wpNode;
+});
+await pg.click('#wpPlus');
+await pg.waitForTimeout(60);
+const ds130Mid=await pg.evaluate(()=>{
+  const cur=document.querySelector('#wantPanel .wp[data-live="1"]');
+  const fillW=cur?.querySelector('.wp-fill')?.style.width||'';
+  const hasFx=!!(cur?.querySelector('.wp-ring')||cur?.querySelector('.wp-float'));
+  const hasAnimCls=!!(cur?.querySelector('#wpPlus.is-bump')||cur?.querySelector('.wp-wallet.is-pulse'));
+  return {sameNode:cur===window.__wpNode,fillW,hasFx,hasAnimCls};
+});
+await pg.waitForTimeout(450);
+const ds130Settled1=await pg.evaluate(()=>({
+  bal:document.querySelector('#wantPanel .wp-bal')?.textContent?.trim(),
+  unl:document.querySelector('#wantPanel .wp-sum-unl')?.textContent?.trim()
+}));
+await pg.evaluate(()=>{document.getElementById('wpPlus').click();setTimeout(()=>document.getElementById('wpPlus').click(),40);});
+await pg.waitForTimeout(550);
+const ds130Rapid=await pg.evaluate(()=>({
+  bal:document.querySelector('#wantPanel .wp-bal')?.textContent?.trim(),
+  unl:document.querySelector('#wantPanel .wp-sum-unl')?.textContent?.trim(),
+  cnt:document.querySelector('#wantPanel .wp-count')?.textContent?.trim()
+}));
+await pg.click('#wpMinus');
+await pg.waitForTimeout(400);
+const ds130Minus=await pg.evaluate(()=>({
+  bal:document.querySelector('#wantPanel .wp-bal')?.textContent?.trim(),
+  unl:document.querySelector('#wantPanel .wp-sum-unl')?.textContent?.trim(),
+  cnt:document.querySelector('#wantPanel .wp-count')?.textContent?.trim()
+}));
+ok('ds130: Want card stays mounted in place and triggers Style A FX',ds130Start&&ds130Mid.sameNode&&ds130Mid.hasFx&&ds130Mid.hasAnimCls&&parseFloat(ds130Mid.fillW)>0);
+ok('ds130: balance and unlocked settle to exact values after +',ds130Settled1.bal==='฿10'&&ds130Settled1.unl==='฿100');
+ok('ds130: rapid double tap settles cleanly to 3 clips / ฿210',ds130Rapid.cnt==='3'&&ds130Rapid.bal==='฿210'&&ds130Rapid.unl==='฿300');
+ok('ds130: minus button animates back cleanly to 2 clips / ฿110',ds130Minus.cnt==='2'&&ds130Minus.bal==='฿110'&&ds130Minus.unl==='฿200');
 ok('no errors '+errs.join(','),!errs.length&&!native.n);
 await b.close();srv.close();
 })().catch(e=>{console.log('FAIL '+e.message);process.exit(1)});

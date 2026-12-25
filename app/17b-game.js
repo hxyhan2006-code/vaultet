@@ -130,7 +130,7 @@
     const statusSec = statusQuests.length
       ? `<section class="v-card v-g-sec"><div class="v-q-ghead"><span>สถานะการเงินเดือนนี้</span></div>${statusQuests.map(questRowHtml).join("")}</section>`
       : "";
-    box.innerHTML = `
+    const heroHtml = `
       <section class="v-card v-g-hero" id="gameHero">
         <div class="v-g-ava" style="--exp:${r.expPct}">${playerAvatar()}<span class="v-g-lv">Lv.${r.level}</span></div>
         <div class="v-g-main">
@@ -140,8 +140,8 @@
           <div class="v-g-exp">${fmt(r.totalExp)} EXP · ${fmt(r.expInLevel)}/${fmt(r.expForNext)} ถัดไป</div>
         </div>
         <button type="button" class="v-iconbtn" id="gameSettingsBtn" aria-label="ตั้งค่า">${GEAR}</button>
-      </section>
-      <div id="wantPanel"></div>
+      </section>`;
+    const restHtml = `
       <div class="v-g-stats">
         <div><b>${r.streak}</b><span>ต่อเนื่อง (วัน)</span></div>
         <div><b>${r.bestStreak}</b><span>ดีที่สุด (วัน)</span></div>
@@ -170,6 +170,15 @@
           <div class="wp-log">${buildAwardLogHtml(r)}</div>
         </div>
       </details>`;
+    const wp = box.querySelector("#wantPanel");
+    if(!wp){
+      box.innerHTML = heroHtml + '<div id="wantPanel"></div>' + restHtml;
+    }else{
+      while(wp.previousSibling) wp.previousSibling.remove();
+      while(wp.nextSibling) wp.nextSibling.remove();
+      wp.insertAdjacentHTML("beforebegin", heroHtml);
+      wp.insertAdjacentHTML("afterend", restHtml);
+    }
     window.renderWant();
   }
 

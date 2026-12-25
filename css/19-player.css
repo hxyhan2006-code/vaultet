@@ -1,12 +1,13 @@
-/* Vaultet — css/19-player.css : สไตล์หน้าผู้เล่น, การ์ด Want แบบกระชับ (จดเฉพาะคลิปเสริม), แผ่นล่างตั้งค่า/ประวัติ และแถบแจ้งสิทธิ์ในฟอร์ม (ds129) */
+/* Vaultet — css/19-player.css : สไตล์หน้าผู้เล่น, การ์ด Want แบบกระชับ (ลูกเล่นแบบ A นุ่มพรีเมียม), แผ่นล่างตั้งค่า/ประวัติ และแถบแจ้งสิทธิ์ในฟอร์ม (ds130) */
 #gameBody { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
 #ux-game .v-q-rtop { flex-wrap: wrap; }
 html body #ux-game .v-g-exp { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* การ์ด Want ในหน้าเกม (2 ส่วน: ยอดสิทธิ์ + แถบกดคลิปเสริมวันนี้) */
-html body #wantPanel .wp { margin: 12px 0; padding: 14px 16px; overflow-wrap: anywhere; color: var(--v-fg); font-size: 14px; }
+html body #wantPanel .wp { position: relative; margin: 12px 0; padding: 14px 16px; overflow-wrap: anywhere; color: var(--v-fg); font-size: 14px; overflow: hidden; }
 html body #wantPanel .wp-off { padding: 14px 16px; }
-#wantPanel .wp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#wantPanel .wp-fx { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden; z-index: 3; }
+#wantPanel .wp-head { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #wantPanel .wp-head-l { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
 #wantPanel .wp-head strong { font-size: 15px; font-weight: 600; color: var(--v-fg); }
 #wantPanel .wp-month { font-size: 12px; color: var(--v-muted); }
@@ -16,34 +17,79 @@ html body #wantPanel .wp-icbtn { width: 34px; height: 34px; padding: 0; display:
 html body #wantPanel .wp-icbtn:active { transform: scale(.94); }
 html body #wantPanel .wp-start-btn { flex: none; height: 34px; padding: 0 14px; border-radius: 999px !important; border: 0 !important; background: var(--v-accent) !important; color: var(--v-accent-ink) !important; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 html body .wp-today-btn { flex: none; height: 26px; padding: 0 10px; border-radius: 999px !important; border: 1px solid var(--v-line) !important; background: var(--v-surface-2) !important; color: var(--v-fg) !important; font: inherit; font-size: 11.5px; cursor: pointer; }
+html body .wp-today-btn[hidden], #wantPanel .wp-pill[hidden], #wantPanel .wp-credit[hidden], #wantPanel .wp-warns[hidden] { display: none !important; }
 #wantPanel .wp-intro { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--v-muted); }
 
-#wantPanel .wp-wallet { margin: 12px 0 0; padding: 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--v-accent) 22%, transparent); background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--v-accent) 18%, transparent), transparent 76%), var(--v-surface-2); }
-#wantPanel .wp-wtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#wantPanel .wp-wallet { position: relative; margin: 12px 0 0; padding: 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--v-accent) 22%, transparent); background: var(--v-surface-2); transition: border-color .28s ease, box-shadow .32s ease; }
+#wantPanel .wp-wbg { position: absolute; inset: 0; border-radius: 15px; overflow: hidden; pointer-events: none; background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--v-accent) 18%, transparent), transparent 76%); }
+#wantPanel .wp-wglow { position: absolute; inset: 0; background: radial-gradient(circle at 82% 24%, color-mix(in srgb, var(--v-in) 36%, transparent), transparent 60%); opacity: 0; }
+#wantPanel .wp-wallet.is-pulse { border-color: color-mix(in srgb, var(--v-in) 54%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--v-in) 18%, transparent), 0 8px 24px -10px color-mix(in srgb, var(--v-accent) 48%, transparent); }
+#wantPanel .wp-wallet.is-pulse .wp-wglow { animation: wpAuraFlash .48s cubic-bezier(.22,1,.36,1) both; }
+#wantPanel .wp-wallet.is-pulse-dn { border-color: color-mix(in srgb, var(--v-out) 38%, transparent); }
+@keyframes wpAuraFlash { 0% { opacity: 0; transform: scale(.86); } 30% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.12); } }
+
+#wantPanel .wp-wtop { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
 #wantPanel .wp-wlabel { font-size: 12.5px; color: color-mix(in srgb, var(--v-muted), var(--v-fg) 22%); }
 #wantPanel .wp-pill { flex: none; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 #wantPanel .wp-pill.is-warn { background: color-mix(in srgb, var(--v-out) 16%, transparent); color: var(--v-out); }
 #wantPanel .wp-pill.is-ok { background: color-mix(in srgb, var(--v-accent) 16%, transparent); color: var(--v-in); }
-#wantPanel .wp-bal { display: block; margin-top: 2px; font: 600 32px/1.2 var(--v-mono); letter-spacing: -.03em; color: var(--v-in); }
+#wantPanel .wp-pill.is-pop { animation: wpPillPop .32s cubic-bezier(.34,1.56,.64,1); }
+@keyframes wpPillPop { 0% { transform: scale(.74); opacity: .25; } 65% { transform: scale(1.07); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+
+#wantPanel .wp-bal-row { position: relative; z-index: 1; display: flex; align-items: baseline; gap: 6px; margin-top: 2px; min-height: 39px; }
+#wantPanel .wp-bal { display: inline-block; font: 600 32px/1.2 var(--v-mono); letter-spacing: -.03em; color: var(--v-in); transform-origin: left center; transition: color .24s ease; }
 #wantPanel .wp-bal.is-warn { color: var(--v-out); }
-#wantPanel .wp-wallet progress { display: block; appearance: none; -webkit-appearance: none; width: 100%; height: 5px; border: 0; border-radius: 8px; overflow: hidden; accent-color: var(--v-accent); margin: 10px 0 9px; background: rgba(255,255,255,.08); }
-#wantPanel .wp-wallet progress::-webkit-progress-bar { background: rgba(255,255,255,.08); }
-#wantPanel .wp-wallet progress::-webkit-progress-value { background: var(--v-accent); border-radius: 8px; }
-#wantPanel .wp-summary { font-size: 12.5px; line-height: 1.5; color: var(--v-muted); font-variant-numeric: tabular-nums; }
-#wantPanel .wp-summary strong { color: var(--v-fg); font-weight: 500; font-family: var(--v-mono); }
-#wantPanel .wp-credit { margin-top: 6px; font-size: 12px; color: color-mix(in srgb, var(--v-muted), var(--v-fg) 20%); }
+#wantPanel .wp-bal.is-pop { animation: wpBalPop .32s cubic-bezier(.22,1,.36,1); }
+#wantPanel .wp-bal.is-pop-dn { animation: wpBalDn .22s ease-out; }
+#wantPanel .wp-fx-anchor { position: relative; display: inline-block; width: 0; height: 1em; }
+@keyframes wpBalPop { 0% { transform: translateY(2px) scale(1); } 40% { transform: translateY(-2px) scale(1.03); filter: brightness(1.18); } 100% { transform: translateY(0) scale(1); filter: brightness(1); } }
+@keyframes wpBalDn { 0% { transform: translateY(0); } 40% { transform: translateY(3px) scale(.97); opacity: .78; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+
+#wantPanel .wp-bar { position: relative; z-index: 1; width: 100%; height: 6px; margin: 10px 0 9px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+#wantPanel .wp-fill { position: relative; height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--v-accent), var(--v-in)); transition: width .38s cubic-bezier(.22,1,.36,1); overflow: hidden; }
+#wantPanel .wp-fill-sheen { position: absolute; right: 0; top: 0; bottom: 0; width: 26px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.72)); opacity: 0; }
+#wantPanel .wp-fill.is-sheen .wp-fill-sheen { animation: wpBarSheen .48s ease-out both; }
+@keyframes wpBarSheen { 0% { transform: translateX(-120px); opacity: 0; } 30% { opacity: .95; } 100% { transform: translateX(18px); opacity: 0; } }
+
+#wantPanel .wp-summary { position: relative; z-index: 1; font-size: 12.5px; line-height: 1.5; color: var(--v-muted); font-variant-numeric: tabular-nums; }
+#wantPanel .wp-summary strong { color: var(--v-fg); font-weight: 500; font-family: var(--v-mono); transition: color .24s ease; }
+#wantPanel .wp-sum-unl.is-flash { color: var(--v-in); }
+#wantPanel .wp-credit { position: relative; z-index: 1; margin-top: 6px; font-size: 12px; color: color-mix(in srgb, var(--v-muted), var(--v-fg) 20%); }
+#wantPanel .wp-warns { position: relative; z-index: 1; }
 #wantPanel .wp-warn { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--v-out); }
 html body .wp-link-btn { width: 100%; min-height: 40px; margin-top: 10px; padding: 8px 12px; border-radius: 999px !important; border: 1px solid color-mix(in srgb, var(--v-accent) 44%, transparent) !important; background: color-mix(in srgb, var(--v-accent) 10%, transparent) !important; color: var(--v-accent) !important; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 
-#wantPanel .wp-clip-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--v-line); }
+#wantPanel .wp-clip-bar { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--v-line); }
 #wantPanel .wp-clip-info { min-width: 0; }
 #wantPanel .wp-clip-day { font-size: 13.5px; font-weight: 600; color: var(--v-fg); }
-#wantPanel .wp-next { margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--v-in); }
+#wantPanel .wp-next { margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--v-in); transition: color .2s ease; }
+#wantPanel .wp-next.is-cap { color: var(--v-muted); }
 .wp-stepper { display: flex; align-items: center; gap: 8px; flex: none; }
-html body .wp-stepper button { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50% !important; border: 1px solid var(--v-line) !important; background: var(--v-surface-2) !important; color: var(--v-fg) !important; font-size: 20px; line-height: 1; cursor: pointer; }
+html body .wp-stepper button { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50% !important; border: 1px solid var(--v-line) !important; background: var(--v-surface-2) !important; color: var(--v-fg) !important; font-size: 20px; line-height: 1; cursor: pointer; transition: transform .15s cubic-bezier(.34,1.56,.64,1), opacity .18s ease; }
 html body .wp-stepper button[id="wpPlus"], html body .wp-stepper button[data-hstep="1"] { background: var(--v-accent) !important; color: var(--v-accent-ink) !important; border-color: var(--v-accent) !important; font-weight: 700; }
+html body .wp-stepper button:not(:disabled):active { transform: scale(.9); }
 html body .wp-stepper button:disabled { opacity: .36; cursor: default; }
-.wp-count { min-width: 28px; text-align: center; font: 600 15px var(--v-mono); color: var(--v-fg); font-variant-numeric: tabular-nums; }
+html body #wantPanel #wpPlus.is-bump { animation: wpBtnBump .28s cubic-bezier(.22,1,.36,1); }
+@keyframes wpBtnBump { 0% { transform: scale(.9); } 55% { transform: scale(1.06); } 100% { transform: scale(1); } }
+
+.wp-count-box { min-width: 28px; height: 22px; display: grid; place-items: center; overflow: hidden; }
+.wp-count { min-width: 28px; text-align: center; font: 600 15px var(--v-mono); color: var(--v-fg); font-variant-numeric: tabular-nums; display: inline-block; }
+#wantPanel .wp-count.is-up { animation: wpCntUp .24s cubic-bezier(.22,1,.36,1) both; }
+#wantPanel .wp-count.is-dn { animation: wpCntDn .22s cubic-bezier(.22,1,.36,1) both; }
+@keyframes wpCntUp { 0% { transform: translateY(11px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+@keyframes wpCntDn { 0% { transform: translateY(-11px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+
+#wantPanel .wp-ring { position: absolute; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--v-in) 75%, transparent); transform: translate(-50%, -50%) scale(.75); animation: wpRing .48s cubic-bezier(.22,1,.36,1) forwards; }
+@keyframes wpRing { 0% { transform: translate(-50%, -50%) scale(.75); opacity: .9; } 100% { transform: translate(-50%, -50%) scale(2.1); opacity: 0; } }
+#wantPanel .wp-float { position: absolute; font: 700 13px/1 var(--v-mono); white-space: nowrap; color: var(--v-in); animation: wpFloat .72s cubic-bezier(.22,1,.36,1) forwards; }
+#wantPanel .wp-float.is-muted { color: color-mix(in srgb, var(--v-fg) 84%, var(--v-muted)); }
+@keyframes wpFloat { 0% { transform: translate(0, 6px) scale(.92); opacity: 0; } 20% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { transform: translate(0, -24px) scale(1); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  #wantPanel .wp-wallet, #wantPanel .wp-fill, #wantPanel .wp-bal, #wantPanel .wp-summary strong, #wantPanel .wp-next, html body .wp-stepper button { transition: none !important; }
+  #wantPanel .wp-wglow, #wantPanel .wp-pill.is-pop, #wantPanel .wp-bal.is-pop, #wantPanel .wp-bal.is-pop-dn, #wantPanel .wp-fill-sheen, #wantPanel #wpPlus.is-bump, #wantPanel .wp-count.is-up, #wantPanel .wp-count.is-dn, #wantPanel .wp-ring, #wantPanel .wp-float { animation: none !important; }
+  #wantPanel .wp-ring, #wantPanel .wp-float { display: none !important; }
+}
 
 /* แผ่นล่างตั้งค่า & ประวัติ Want */
 html body #wantCfgOverlay .sheet-modal, html body #wantHistOverlay .sheet-modal { display: flex; flex-direction: column; max-height: 88dvh; padding: 16px 18px 0 !important; overflow: hidden; }
