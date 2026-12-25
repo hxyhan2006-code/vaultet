@@ -31,11 +31,7 @@
   }
 
   function rankTitle(lv){
-    if(lv <= 2) return "เริ่มต้นวางระบบ";
-    if(lv <= 4) return "รักษาวินัยได้ดี";
-    if(lv <= 7) return "คุมเกมการเงิน";
-    if(lv <= 11) return "วางรากฐานมั่นคง";
-    return "เชี่ยวชาญการเงิน";
+    return lv<=2?"เริ่มเดินทาง":lv<=4?"นักสำรวจ":lv<=7?"นักเดินทาง":lv<=11?"นักบุกเบิก":"ดาวนำทาง";
   }
 
   function levelFromExp(totalExp){
@@ -93,7 +89,7 @@
     let monthSavingCents = 0, todaySpentCents = 0, hasExpenseToday = false, hasGoalContributionThisMonth = false;
 
     for(const e of entries){
-      if(!e || !isIso(e.date)) continue;
+      if(!e || !isIso(e.date)||e.date>today) continue;
       caredDays.add(e.date);
       if(!entriesByDay.has(e.date)) entriesByDay.set(e.date, []);
       entriesByDay.get(e.date).push(e);
@@ -108,7 +104,7 @@
         }
       }
     }
-    for(const l of loans){ if(l && isIso(l.date)) caredDays.add(l.date); }
+    for(const l of loans){ if(l && l.date<=today && isIso(l.date)) caredDays.add(l.date); }
 
     const cleanedNoSpend = st.noSpendDays.filter(d => !expenseDays.has(d));
     if(cleanedNoSpend.length !== st.noSpendDays.length){
@@ -116,7 +112,7 @@
       writeRhythm(st);
     }
     const noSpendSet = new Set(st.noSpendDays);
-    for(const d of st.noSpendDays) caredDays.add(d);
+    for(const d of st.noSpendDays) if(d<=today) caredDays.add(d);
 
     const sortedDays = [...caredDays].sort();
     const bestStreak = computeBestRun(sortedDays, dayDiff);
@@ -223,7 +219,11 @@
     const emMonths = Math.max(0, Number(ef.reserveCoverageMonths) || 0);
     const sortedSavMonths = [...savingMonths].sort();
     const bestSavMonths = computeBestRun(sortedSavMonths, monthDiff);
-    const goalDoneCount = goalsList.filter(g => Number(g.target) > 0 && goalSaved(g) >= Number(g.target)).length;
+    const goalNow=g=>Number(g.saved||0)+Math.max(0,entries.reduce((sum,e)=>{
+      if(e.date>today||!g.id||e.goalId!==g.id)return sum;
+      return sum+(e.type==="saving"?1:e.type==="income"&&e.category===WITHDRAW_CAT?-1:0)*toCents(e.amount);
+    },0))/100;
+    const goalDoneCount = goalsList.filter(g => Number(g.target) > 0 && goalNow(g) >= Number(g.target)).length;
 
     const milestones = [
       ...[7, 30, 90].map(t => ({
@@ -246,19 +246,82 @@
       })),
       {
         id: "ms:goal:1", title: "เก็บครบเป้าหมายแรก",
-        pct: goalDoneCount >= 1 ? 100 : (goalsList.length ? Math.min(99, Math.max(...goalsList.map(g => Number(g.target) > 0 ? Math.round(goalSaved(g) / Number(g.target) * 100) : 0))) : 0),
+        pct: goalDoneCount >= 1 ? 100 : (goalsList.length ? Math.min(99, Math.max(...goalsList.map(g => Number(g.target) > 0 ? Math.round(goalNow(g) / Number(g.target) * 100) : 0))) : 0),
         done: goalDoneCount >= 1, exp: 150,
         status: goalDoneCount >= 1 ? "ผ่านแล้ว" : (goalsList.length ? `${goalDoneCount}/1 เป้า` : "ยังไม่มีเป้าหมาย")
       }
     ];
 
+    const legacyQuests=weekly.filter(q=>q.done).length*40+monthly.filter(q=>q.done).length*100;
+    const review=weekly[1];
+    const days=weekDays.filter(w=>w.done&&!w.isFuture&&(noSpendSet.has(w.iso)||entriesByDay.get(w.iso)?.some(e=>e.type==="expense"))).length;
+    Object.assign(review,{id:"w:"+weekMon+":log",title:"ติดตามรายจ่าย 3 วัน",sub:"จดตามจริง หรือปิดวันเมื่อไม่มีรายจ่าย",cur:Math.min(3,days),pct:Math.min(100,Math.round(days*100/3)),done:days>=3,status:days>=3?"ผ่านแล้ว":days+"/3 วัน"});
+    for(const q of monthly){
+      q.exp=0;
+      if(q.id.endsWith(":budget")||q.id.endsWith(":bills")){
+        if(q.done) q.status="อยู่ในเกณฑ์ · ยังไม่จบรอบ";
+        q.done=false;
+        q.sub=q.id.endsWith(":budget")?"สรุปหลังสิ้นเดือน · 100 EXP เมื่ออยู่ในงบ":"สถานะปัจจุบัน · ตรวจบิลก่อนสิ้นเดือน";
+      }
+    }
+    const logged=[...caredDays].filter(d=>monthKey(d)===mk).length;
+    monthly.unshift({id:"m:"+mk+":log",title:"จดตามจริง 12 วัน",sub:"ไม่ต้องติดกัน",pct:Math.min(100,Math.round(logged*100/12)),done:logged>=12,exp:100,status:logged+"/12 วัน"});
     const pastSavingMonths = sortedSavMonths.filter(m => m < mk).length;
     const weeklyDone = weekly.filter(q => q.done).length;
-    const monthlyDone = monthly.filter(q => q.done).length;
-    const milestonesDone = milestones.filter(q => q.done).length;
-    const totalExp = caredDays.size * 10 + pastSavingMonths * 60 + weeklyDone * 40 + monthlyDone * 100 + milestonesDone * 150;
+    const monthlyDone = monthly.filter(q => q.exp && q.done).length;
+    // รางวัลครั้งเดียวต่อรหัส เก็บแยกจากความคืบหน้าปัจจุบัน
+    const key="vaultet_awards_v1";
+    let rows=[];
+    try{ rows=JSON.parse(localStorage.getItem(key)||"[]"); }catch{}
+    const awards=new Map((Array.isArray(rows)?rows:[]).filter(x=>x&&typeof x.id==="string"&&Number.isSafeInteger(x.exp)&&x.exp>=0&&x.exp<=100000000).map(x=>[x.id,x]));
+    const initial=awards.size;
+    const earn=(id,exp)=>{ if(!awards.has(id)) awards.set(id,{id,exp,recorded:today}); };
+    if(!initial&&st.seenLevel==null) earn("legacy",0);
+    const weeks=new Map(),months=new Map();
+    for(const d of caredDays){
+      const wk=weekStartISO(d),month=monthKey(d);
+      const group=weeks.get(wk)||{logged:0,expenses:0};
+      group.logged++;
+      if(noSpendSet.has(d)||entriesByDay.get(d)?.some(e=>e.type==="expense"))group.expenses++;
+      weeks.set(wk,group);
+      months.set(month,(months.get(month)||0)+1);
+    }
+    for(const [wk,g] of weeks){
+      if(g.logged>=5)earn("w:"+wk+":rhythm",40);
+      if(g.expenses>=3)earn("w:"+wk+":log",40);
+    }
+    for(const [month,n] of months) if(n>=12)earn("m:"+month+":log",100);
+    for(const day of caredDays) earn("day:"+day,10);
+    const legacy=st.seenLevel!=null&&!initial;
+    for(const q of [...weekly,...monthly,...milestones]){
+      if(q.done&&q.exp&&!(q.id.startsWith("ms:ef")&&entries.some(e=>e.date>today))) earn(q.id,q.exp);
+      if(q.id.startsWith("ms:")&&awards.has(q.id)&&!q.done){
+        q.status="เคยผ่าน · ตอนนี้ "+q.status;
+        q.done=true;
+      }
+    }
+    // ตรวจงบเฉพาะรอบที่ปิดแล้ว และมีรายจ่ายจริง
+    for(const m of new Set(budgets.map(b=>b.month).filter(m=>m<mk))){
+      const closed=computeBudgetSummary(m,"expense");
+      if(closed.totalSpent>0&&!closed.overCount) earn("m:"+m+":budget",100);
+    }
+    const sum=()=>Array.from(awards.values()).reduce((s,a)=>s+a.exp,0);
+    if(legacy){
+      for(const id of st.seenQuests||[]){
+        if(/^(ms:|w:|m:)/.test(id)) earn(id,id.startsWith("ms:")?150:id.startsWith("w:")?40:100);
+      }
+      const n=Math.max(0,Math.min(100000,st.seenLevel-1));
+      const floor=n<5?n*(n+1)*100:2000+(n-4)*1000;
+      const prior=caredDays.size*10+pastSavingMonths*60+legacyQuests+milestones.filter(q=>q.done).length*150;
+      earn("legacy",Math.max(0,Math.max(floor,prior)-sum()));
+    }
+    if(initial!==awards.size){
+      try{ localStorage.setItem(key,JSON.stringify([...awards.values()])); }catch{}
+    }
+    const milestonesDone=milestones.filter(q=>q.done).length;
+    const totalExp=sum();
     const lv = levelFromExp(totalExp);
-    const activeQuests = [...weekly, ...monthly];
+    const activeQuests = [...weekly, ...monthly.filter(q=>q.exp)];
     const doneQuestIds = [...activeQuests, ...milestones].filter(q => q.done).map(q => q.id);
 
     return {
@@ -266,7 +329,7 @@
       hasExpenseToday, noSpendToday: noSpendSet.has(today),
       todaySpent: todaySpentCents / 100, dailyQuota,
       streak, bestStreak, weekDays,
-      weekly, monthly, milestones,
+      weekly, monthly, milestones, awards:[...awards.values()].filter(x=>x.exp),
       nextMilestones: milestones.filter(m => !m.done).sort((a, b) => b.pct - a.pct).slice(0, 2),
       doneQ: weeklyDone + monthlyDone, totalQ: activeQuests.length,
       milestonesDone, milestonesTotal: milestones.length,
@@ -295,7 +358,7 @@
       return { levelUp: null, newQuest: null, streak: r.streak };
     }
     const prevSet = new Set(st.seenQuests);
-    const allItems = [...r.weekly, ...r.monthly, ...r.milestones];
+    const allItems = [...r.weekly, ...r.monthly.filter(q=>q.exp), ...r.milestones];
     const newlyDone = allItems.find(q => q.done && !prevSet.has(q.id));
     const levelUp = r.level > st.seenLevel ? r.level : null;
     if(newlyDone || levelUp || r.doneQuestIds.some(id => !prevSet.has(id))){

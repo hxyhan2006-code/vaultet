@@ -212,9 +212,9 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
     render();
     const r = computeVaultetRhythm();
     const bq = r.monthly.find(q => q.id.endsWith(':bills'));
-    return bq && bq.done && bq.status === 'ผ่านแล้ว';
+    return bq && !bq.done && bq.status.includes('ยังไม่จบรอบ');
   });
-  ok('clearing overdue bill marks monthly bills quest as ผ่านแล้ว', billAfter);
+  ok('clearing overdue bill leaves bills provisional', billAfter);
 
   // 7) Settings no longer has the quest switch; gear on game page reaches settings
   await pg.evaluate(() => vaultetGo('game'));

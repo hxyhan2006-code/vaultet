@@ -20,6 +20,7 @@ async function mergeCategories(){
     saveBudgets();
   }
   if(type==="expense"){
+    window.mergeWantCategory?.(src,dst);
     recurringExpenses.forEach(r=>{if(r.category===src)r.category=dst;}); saveRecurring();
     const ess=(emergencyFundConfig.essentialCategories||[]);
     if(ess.includes(src)){emergencyFundConfig.essentialCategories=[...new Set(ess.map(c=>c===src?dst:c))];saveEmergencyFundConfig();}

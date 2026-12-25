@@ -1,0 +1,28 @@
+html body #wantPanel .wp {margin:12px 0;overflow-wrap:anywhere;color:var(--v-fg);font-size:14px}
+.wp-line,.wp label {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wp label {justify-content:flex-start;min-height:44px}
+.wp small {display:block;color:var(--v-muted);font-size:13px;line-height:1.6}
+.wp-wallet {padding:16px;margin:12px 0;border-radius:18px;background:linear-gradient(125deg,color-mix(in srgb,var(--v-accent) 15%,var(--v-surface)),var(--v-surface-2))}
+.wp-wallet b {display:block;font:600 30px/1.5 monospace;color:var(--v-in)}
+.wp-wallet progress {width:100%;height:9px;accent-color:var(--v-accent);margin-bottom:8px}
+.wp-wallet p,#wantHint {color:var(--v-out);font-size:13px;margin:6px 0}
+#wantHint:empty {display:none}
+#gameBody summary {cursor:pointer;line-height:44px;font-weight:600}
+html body .wp button,.wp input:not([type=checkbox]) {border:1px solid var(--v-line);background:var(--v-surface-2);color:var(--v-fg);min-height:44px;min-width:46px;padding:6px 12px;border-radius:14px;font:inherit;max-width:100%}
+html body .wp #wpPlus,html body .wp #wpSave {background:var(--v-accent);color:var(--v-accent-ink);font-weight:700}
+.wp fieldset {border:1px solid var(--v-line);border-radius:14px;min-width:0;margin:12px 0}
+.wp input[type=checkbox] {accent-color:var(--v-accent);width:20px;height:20px}
+#gameBody {padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+#ux-game .wp-line:first-child {margin-bottom:12px}
+#ux-game .wp-line:nth-child(2) strong {font-size:20px}
+#ux-game .wp-wallet .wp-line {line-height:1.85}
+#ux-game .v-q-rtop {flex-wrap:wrap}
+#ux-game .wp details[open] {max-height:60vh;overflow:auto}
+#ux-game .wp details button[data-day] {display:block;width:100%;margin-top:6px}
+#ux-game .wp #wpSave {width:100%;position:sticky;bottom:0}
+#ux-game .wp small {color:color-mix(in srgb,var(--v-muted),var(--v-fg) 25%)}
+@media (prefers-color-scheme:light){
+  html body #ux-game {--v-surface:#fff;--v-surface-2:#edf3ef;--v-fg:#13281c;--v-muted:#475b51;--v-in:#006c36;--v-out:#a22c25;--v-accent:#08783f;--v-accent-ink:#fff;--v-line:#cfddd4;background:#ecf2ef;color:var(--v-fg);color-scheme:light}
+  html body #ux-game .v-card {background:var(--v-surface)!important;color:var(--v-fg)!important}
+}
+.wp-log {max-height:45vh;overflow:auto;font-size:13px;line-height:2.5}

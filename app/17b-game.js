@@ -43,7 +43,7 @@
     return `<div class="v-q-row${q.done ? " is-done" : ""}">
       <div class="v-q-rtop"><span class="v-q-title">${esc(q.title)}</span><span class="v-q-st">${esc(q.status)}</span></div>
       <div class="v-bar v-bar-xs"><i style="width:${q.pct}%;background:${q.done ? "var(--v-accent)" : "var(--v-save)"}"></i></div>
-      <div class="v-q-sub">${q.sub ? esc(q.sub) + " " : ""}<span class="v-q-exp">+${q.exp} EXP</span></div>
+      <div class="v-q-sub">${q.sub ? esc(q.sub) + " " : ""}${q.exp ? `<span class="v-q-exp">+${q.exp} EXP</span>` : ""}</div>
     </div>`;
   }
 
@@ -76,10 +76,11 @@
           <div class="v-g-name">${esc(profileName() || "ผู้เล่น")}</div>
           <div class="v-g-rank">${esc(r.rank)}</div>
           <div class="v-bar v-q-bar"><i style="width:${r.expPct}%;background:var(--v-accent)"></i></div>
-          <div class="v-g-exp">EXP ${fmt(r.expInLevel)} / ${fmt(r.expForNext)} สู่อีกระดับ</div>
+          <div class="v-g-exp">สะสม ${fmt(r.totalExp)} EXP · ${fmt(r.expInLevel)} / ${fmt(r.expForNext)} สู่อีกระดับ</div>
         </div>
         <button type="button" class="v-iconbtn" id="gameSettingsBtn" aria-label="ตั้งค่า">${GEAR}</button>
       </section>
+      <div id="wantPanel"></div>
       <div class="v-g-stats">
         <div><b>${r.streak}</b><span>ต่อเนื่อง (วัน)</span></div>
         <div><b>${r.bestStreak}</b><span>ดีที่สุด (วัน)</span></div>
@@ -94,11 +95,23 @@
         <div class="v-q-ghead"><span>เควสสัปดาห์นี้</span></div>${r.weekly.map(questRowHtml).join("")}
       </section>
       <section class="v-card v-g-sec">
-        <div class="v-q-ghead"><span>เควสเดือนนี้</span></div>${r.monthly.map(questRowHtml).join("")}
+        <div class="v-q-ghead"><span>เควสเดือนนี้</span></div>${r.monthly.filter(q=>q.exp).map(questRowHtml).join("")}
       </section>
       <section class="v-card v-g-sec">
-        <div class="v-q-ghead"><span>หมุดหมาย</span><span class="v-q-gcnt">ผ่านแล้ว ${r.milestonesDone}/${r.milestonesTotal}</span></div>${allMs.map(questRowHtml).join("")}
-      </section>`;
+        <div class="v-q-ghead">สถานะการเงินเดือนนี้</div>${r.monthly.filter(q=>!q.exp).map(questRowHtml).join("")}
+      </section>
+      <details class="v-card v-g-sec">
+        <summary>หมุดหมาย</span><span class="v-q-gcnt">ผ่านแล้ว ${r.milestonesDone}/${r.milestonesTotal}</span></summary>${allMs.map(questRowHtml).join("")}
+      </details>
+      <details class="v-card v-g-sec"><summary>ประวัติ EXP · ${fmt(r.totalExp)}</summary>
+        <small>เลเวลสะท้อนกิจกรรม · เมื่อแก้รายการจะปรับความคืบหน้า แต่รางวัลเดิมยังอยู่</small>
+        <div class="wp-log">${r.awards.slice().reverse().map(a=>{
+          const [kind,period,task]=a.id.split(":");
+          const label=kind==="day"?"จดรายวัน":kind==="ms"?"หมุดหมาย":kind==="legacy"?"รักษาระดับเดิม":task==="budget"?"ปิดงบ":kind==="w"?"เควสสัปดาห์":"เควสเดือน";
+          return `<div class="wp-line"><span>${label} · ${esc(String(kind==="ms"||kind==="legacy"?a.recorded||"เดิม":period||""))}</span><b>+${fmt(a.exp)}</b></div>`;
+        }).join("")}</div>
+      </details>`;
+    window.renderWant();
   }
 
   // วงแหวน EXP + ป้าย Lv บนรูปโปรไฟล์หน้าหลัก (ผ่าน data-attribute + CSS จึงไม่ถูก syncTopbar ล้าง)
@@ -112,6 +125,7 @@
   }
 
   window.renderGamePage = renderGame;
+  window.refreshPlayer=renderGame;
   registerViewRenderer("game", renderGame);
   registerViewRenderer("home", syncAvatar);
   document.addEventListener("vaultet-avatar-changed", () => { syncAvatar(); if(document.getElementById("ux-game")?.classList.contains("active")) renderGame(); });
