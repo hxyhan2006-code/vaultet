@@ -123,7 +123,18 @@ function takePendingActions(){ const a=__pendingActions; __pendingActions=[]; re
 function sanitizeAiAction(a){
   if(!a||typeof a!=="object") return null;
   const month=/^\d{4}-\d{2}$/.test(String(a.month||""))?String(a.month):monthKey(todayISO());
-  const valid=new Set(a.kind==="saving"?(CATS_BY_TYPE.saving||[]):(CATS_BY_TYPE.expense||[])), kind=(a.kind==="saving"?"saving":"expense"), cats=Array.isArray(a.categories)?Array.from(new Set(a.categories.map(String))).filter(c=>valid.has(c)):[];
+  const valid=new Set(a.kind==="saving"?(CATS_BY_TYPE.saving||[]):(CATS_BY_TYPE.expense||[])), kind=(a.kind==="saving"?"saving":"expense");
+  const rawCats=Array.isArray(a.categories)?a.categories:(typeof a.category==="string"&&a.category.trim()?[a.category]:[]);
+  const expandedCats=[];
+  rawCats.forEach(raw=>{
+    const c=String(raw||"").trim(); if(!c) return;
+    if(valid.has(c)){ expandedCats.push(c); return; }
+    if((a.type==="set_budget"||a.type==="delete_budget")&&Array.isArray(budgets)){
+      const grp=budgets.find(b=>b&&b.enabled!==false&&(b.kind||"expense")===kind&&(b.name===c||b.category===c));
+      if(grp&&Array.isArray(grp.categories)) grp.categories.forEach(x=>{ if(valid.has(x)) expandedCats.push(x); });
+    }
+  });
+  const cats=Array.from(new Set(expandedCats));
   const n=v=>{v=Number(v);return isFinite(v)&&v>=0&&v<=100?Math.round(v):null;};
   if(a.type==="set_budget"){ const amount=Number(a.amount); if(!cats.length||!isFinite(amount)||amount<0) return null; return {type:a.type,kind,month,categories:cats,name:String(a.name||"").slice(0,30),amount:Math.round(amount*100)/100,status:"pending"}; }
   if(a.type==="delete_budget"){ if(!cats.length) return null; return {type:a.type,kind,month,categories:cats,status:"pending"}; }
@@ -311,7 +322,7 @@ function isAiActionRedundant(a,history){
   return false;
 }
 function processAiReplyForMemory(text,history){
-  { const acts=[]; const seen=new Set(); const hist=Array.isArray(history)?history:loadAIChatHistory(); const re=/^@@ACTION@@\s*(\{.*\})\s*$/gm; let m; while((m=re.exec(text||""))){ try{ const s=sanitizeAiAction(JSON.parse(m[1])); if(s){ const sig=__aiActionSig(s); if(seen.has(sig)||isAiActionRedundant(s,hist)) continue; seen.add(sig); acts.push(s); } }catch(e){} } __pendingActions=acts.slice(0,12); text=String(text||"").replace(/^@@ACTION@@.*$/gm,""); }
+  { const acts=[]; const seen=new Set(); const hist=Array.isArray(history)?history:loadAIChatHistory(); const re=/^\s*(?:[-*•]\s*)?@@ACTION@@\s*(\{.*\})\s*$/gm; let m; while((m=re.exec(text||""))){ try{ const s=sanitizeAiAction(JSON.parse(m[1])); if(s){ const sig=__aiActionSig(s); if(seen.has(sig)||isAiActionRedundant(s,hist)) continue; seen.add(sig); acts.push(s); } }catch(e){} } __pendingActions=acts.slice(0,12); text=String(text||"").replace(/^\s*(?:[-*•]\s*)?@@ACTION@@.*$/gm,""); }
   const { cleaned, adds, dels, updates } = extractMemoryDirectives(text);
   applyMemoryDirectives(adds, dels, updates);
   return cleaned;

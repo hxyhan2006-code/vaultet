@@ -154,6 +154,32 @@ const capRes = await pg.evaluate(() => {
   return takePendingActions().length;
 });
 ok('ds131: processAiReplyForMemory keeps up to 12 distinct action proposals (got ' + capRes + ')', capRes === 12);
+// ds132: indented/bulleted @@ACTION@@ parsing + aiStreamDisplayText + group-name & singular category fallbacks
+const ds132 = await pg.evaluate(() => {
+  const exp = CATS_BY_TYPE.expense || [];
+  const c1 = exp[0] || 'กิน', c2 = exp[1] || c1;
+  const raw = 'สรุปให้ครับ\n  - @@ACTION@@ ' + JSON.stringify({ type: 'add_entry', entryType: 'expense', category: c1, amount: 77, date: '2026-10-16', note: 'bulleted' });
+  const hidden = aiStreamDisplayText(raw);
+  const cleaned = processAiReplyForMemory(raw, []);
+  const acts = takePendingActions();
+  budgets.push({ id: 'b_grp_test', kind: 'expense', name: 'กลุ่มทดสอบ', category: 'กลุ่มทดสอบ', categories: [c1, c2], amount: 2500, period: 'monthly', month: '2026-11', enabled: true });
+  saveBudgets();
+  const byGroup = sanitizeAiAction({ type: 'set_budget', month: '2026-12', categories: ['กลุ่มทดสอบ'], amount: 3000 });
+  const bySingular = sanitizeAiAction({ type: 'set_budget', month: '2026-12', category: c1, amount: 1200 });
+  const badCat = sanitizeAiAction({ type: 'set_budget', month: '2026-12', categories: ['ไม่มีจริง'], amount: 500 });
+  return {
+    c1, c2,
+    hiddenClean: hidden === 'สรุปให้ครับ',
+    cleanedOk: !cleaned.includes('@@ACTION@@') && cleaned.includes('สรุปให้ครับ'),
+    parsedCount: acts.length,
+    parsedAmt: acts[0] && acts[0].amount,
+    byGroupCats: byGroup && byGroup.categories,
+    bySingularCats: bySingular && bySingular.categories,
+    badCat
+  };
+});
+ok('ds132: indented/bulleted @@ACTION@@ parsed and stripped during streaming', ds132.hiddenClean && ds132.cleanedOk && ds132.parsedCount === 1 && ds132.parsedAmt === 77);
+ok('ds132: set_budget expands known group name and singular category while rejecting unknown', Array.isArray(ds132.byGroupCats) && ds132.byGroupCats.includes(ds132.c1) && ds132.byGroupCats.includes(ds132.c2) && Array.isArray(ds132.bySingularCats) && ds132.bySingularCats[0] === ds132.c1 && ds132.badCat === null);
 ok('toast ไม่มีติ๊ก',native.msgs.every(m=>!/[✓✔]/.test(m)));
 ok('ไม่มี error',errs.length===0);
 await b.close();srv.close();

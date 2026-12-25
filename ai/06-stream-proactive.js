@@ -3,7 +3,7 @@
 // ===== คำตอบ AI แบบค่อยๆ พิมพ์ (สตรีม) =====
 // ซ่อนคำสั่งหลังบ้านท้ายคำตอบ (@@ACTION@@ / @@MEMORY_*@@) ไม่ให้ผู้ใช้เห็นตอนกำลังพิมพ์
 function aiStreamDisplayText(t){
-  return String(t||"").replace(/^@@[A-Z_]+@@.*$/gm, "").replace(/@@[^\n]*$/, "").replace(/\s+$/, "");
+  return String(t||"").replace(/^\s*(?:[-*•]\s*)?@@[A-Z_]+@@.*$/gm, "").replace(/@@[^\n]*$/, "").replace(/\s+$/, "");
 }
 function createAiStreamUI(chatId){
   let target = "", shown = 0, raf = 0, el = null, drainers = [];

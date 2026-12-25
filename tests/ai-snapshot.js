@@ -127,17 +127,31 @@ ok('ds128: goals expose id and buildFinancialBrainContext carries real goals', p
 ok('ds128: live chat prompt wires queryContext + wantCheck (and omits on casual greeting)', p5.affHasCtx && p5.allocHasCtx && p5.casualNoCtx && p5.qcAff.wantCheck && p5.qcAff.wantCheck.extraClipsNeeded === p5.expClips && p5.qcAff.wantCheck.exceedsBudgetCap === p5.expExceedsCap);
 ok('ds128: system prompt drops set_brain_targets and documents want/player/recurring/goal', p5.promptClean);
 ok('ds128: proactive prompt removes duplicate Financial Brain Context snapshot dump', p5.proNoDup);
-// ds131: natural monthly income planning phrases, wantCategories, Want-safe budget grouping rule
+// ds131 + ds132: natural monthly income planning phrases, plannedIncome/targetMonth/wantsBudgetActions, budget_planning follow-up, Want-safe prompt rule
 const p6 = await pg.evaluate(() => {
   const s = buildFinancialSnapshot();
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1);
+  const nextMk = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const thisMk = monthKey(todayISO());
   const qc1 = buildAdvisorQueryContext('เดือนนี้รายรับ 20,000 จัดงบให้หน่อย', s, {});
   const qc2 = buildAdvisorQueryContext('เดือนนี้ได้เงินประมาณ 15k แบ่งเงินหน่อย', s, {});
+  const qcNoSp = buildAdvisorQueryContext('เดือนนี้รายรับ20k จัดงบให้หน่อย', s, {});
+  const qcNext = buildAdvisorQueryContext('ลองจัดของเดือนหน้าล่วงหน้า', s, {});
+  const qcHypo = buildAdvisorQueryContext('สมมติเดือนนี้มีเงินเข้า 25000', s, {});
   const qcLog = buildAdvisorQueryContext('จดรายรับ 5000 เงินเดือน', s, {});
-  const sys = buildAIChatSystemPrompt(s, {}, 'เดือนนี้รายรับ 20,000 จัดงบให้หน่อย');
-  return { qc1, qc2, qcLog, hasWantRule: sys.includes('ห้ามเอาหมวดนอก Want มามัดรวม') && sys.includes('ผู้ใช้แจ้งหรือสมมติรายรับเพื่อจัดงบ') };
+  const sys = buildAIChatSystemPrompt(s, {}, 'เดือนนี้รายรับ20k จัดงบให้หน่อย');
+  return {
+    nextMk, thisMk, qc1, qc2, qcNoSp, qcNext, qcHypo, qcLog,
+    hasWantRule: sys.includes('ห้ามเอาหมวดนอก Want มามัดรวม') && sys.includes('queryContext.mode=income_allocation หรือ budget_planning'),
+    hasPromptPlan: sys.includes('"plannedIncome":20000') && sys.includes('"wantsBudgetActions":true') && sys.includes('ออกการ์ด @@ACTION@@ ให้ครบชุดทันที') && sys.includes('โหมดจัดงบทั้งเดือน')
+  };
 });
-ok('ds131: natural monthly income planning phrases trigger income_allocation with wantCategories', p6.qc1.mode === 'income_allocation' && p6.qc1.hypotheticalIncome === 20000 && Array.isArray(p6.qc1.wantCategories) && p6.qc1.wantCategories.includes('คาเฟ่') && p6.qc2.mode === 'income_allocation' && p6.qc2.hypotheticalIncome === 15000 && Array.isArray(p6.qc2.wantCategories) && p6.qc2.wantCategories.includes('คาเฟ่'));
+ok('ds131: natural monthly income planning phrases trigger income_allocation with wantCategories', p6.qc1.mode === 'income_allocation' && p6.qc1.plannedIncome === 20000 && Array.isArray(p6.qc1.wantCategories) && p6.qc1.wantCategories.includes('คาเฟ่') && p6.qc2.mode === 'income_allocation' && p6.qc2.plannedIncome === 15000 && Array.isArray(p6.qc2.wantCategories) && p6.qc2.wantCategories.includes('คาเฟ่'));
 ok('ds131: plain income logging phrase does not trigger income_allocation', p6.qcLog.mode !== 'income_allocation');
 ok('ds131: system prompt protects Want categories from being mixed with non-Want budgets', p6.hasWantRule);
+ok('ds132: no-space income planning sets plannedIncome, targetMonth, wantsBudgetActions', p6.qcNoSp.mode === 'income_allocation' && p6.qcNoSp.plannedIncome === 20000 && p6.qcNoSp.targetMonth === p6.thisMk && p6.qcNoSp.wantsBudgetActions === true && Array.isArray(p6.qcNoSp.wantCategories) && p6.qcNoSp.wantCategories.includes('คาเฟ่'));
+ok('ds132: follow-up next-month planning triggers budget_planning with next targetMonth', p6.qcNext.mode === 'budget_planning' && p6.qcNext.targetMonth === p6.nextMk && p6.qcNext.wantsBudgetActions === true && Array.isArray(p6.qcNext.wantCategories) && p6.qcNext.wantCategories.includes('คาเฟ่'));
+ok('ds132: hypothetical income without budget request sets wantsBudgetActions false', p6.qcHypo.mode === 'income_allocation' && p6.qcHypo.plannedIncome === 25000 && p6.qcHypo.wantsBudgetActions === false);
+ok('ds132: live system prompt instructs immediate action cards and allows 3-4 line summary', p6.hasPromptPlan);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();
