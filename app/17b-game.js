@@ -101,14 +101,17 @@
         <div class="v-q-ghead">สถานะการเงินเดือนนี้</div>${r.monthly.filter(q=>!q.exp).map(questRowHtml).join("")}
       </section>
       <details class="v-card v-g-sec">
-        <summary>หมุดหมาย</span><span class="v-q-gcnt">ผ่านแล้ว ${r.milestonesDone}/${r.milestonesTotal}</span></summary>${allMs.map(questRowHtml).join("")}
+        <summary>หมุดหมาย · <span class="v-q-gcnt">ผ่านแล้ว ${r.milestonesDone}/${r.milestonesTotal}</span></summary>${allMs.map(questRowHtml).join("")}
       </details>
       <details class="v-card v-g-sec"><summary>ประวัติ EXP · ${fmt(r.totalExp)}</summary>
         <small>เลเวลสะท้อนกิจกรรม · เมื่อแก้รายการจะปรับความคืบหน้า แต่รางวัลเดิมยังอยู่</small>
         <div class="wp-log">${r.awards.slice().reverse().map(a=>{
           const [kind,period,task]=a.id.split(":");
-          const label=kind==="day"?"จดรายวัน":kind==="ms"?"หมุดหมาย":kind==="legacy"?"รักษาระดับเดิม":task==="budget"?"ปิดงบ":kind==="w"?"เควสสัปดาห์":"เควสเดือน";
-          return `<div class="wp-line"><span>${label} · ${esc(String(kind==="ms"||kind==="legacy"?a.recorded||"เดิม":period||""))}</span><b>+${fmt(a.exp)}</b></div>`;
+          const label=kind==="day"?"บันทึกหรือปิดวัน":kind==="ms"?(r.milestones.find(m=>m.id===a.id)?.title||"หมุดหมายเดิม"):
+            kind==="legacy"?"รักษาระดับเดิม":task==="budget"?"ปิดเดือนในงบ":task==="rhythm"?"ดูแลการเงิน 5 วัน":
+            task==="log"?(kind==="w"?"ติดตามรายจ่าย 3 วัน":"จดตามจริง 12 วัน"):
+            ({control:"คุมรายจ่าย",save:"ออมเงิน",goal:"เติมเป้าหมาย",bills:"ดูแลบิล"})[task]||"เควสเดิม";
+          return `<div class="wp-line"><span>${esc(String(label))} · ${esc(String(kind==="ms"||kind==="legacy"?a.recorded||"เดิม":period||""))}</span><b>+${fmt(a.exp)}</b></div>`;
         }).join("")}</div>
       </details>`;
     window.renderWant();

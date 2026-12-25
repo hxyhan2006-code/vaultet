@@ -20,6 +20,7 @@
   };
   const cash=n=>'฿'+(n/100).toLocaleString('th-TH',{maximumFractionDigits:2});
   const count=d=>{const n=read(clips).find(x=>x.id===d)?.n;return Number.isInteger(n)&&n>=0&&n<=9999?n:0;};
+  const readyCash=()=>toCents(getTotalMoneyAllAccounts(addDaysISO(todayISO(),1)))-toCents(getTotalReserved());
   function wallet(month,skip=null){
     const rule=read(rules).filter(r=>r.id<=month).sort((a,b)=>b.id.localeCompare(a.id))[0]||{};
     const cats=new Set(Array.isArray(rule.cats)?rule.cats.filter(c=>typeof c==="string"):[]);
@@ -40,7 +41,7 @@
     const extra=[...new Map(read(clips).map(x=>[x.id,x])).values()].filter(x=>isValidISODate(x.id)&&monthKey(x.id)===month&&x.id<=todayISO()&&Number.isInteger(x.n)&&x.n<=9999)
       .reduce((s,x)=>s+Math.max(0,x.n-min),0);
     const raw=extra*rate;
-    const spent=entries.reduce((s,e)=>e.type==='expense'&&e.id!==skip&&monthKey(e.date)===month&&cats.has(e.category)?s+toCents(e.amount):s,0);
+    const spent=entries.reduce((s,e)=>e.type==='expense'&&e.id!==skip&&e.date<=todayISO()&&monthKey(e.date)===month&&cats.has(e.category)?s+toCents(e.amount):s,0);
     const unlocked=Math.min(raw,cap);
     return {on:!!rule.on,cats,min,rate,rows,selected,conflict,cap,raw,spent,unlocked,left:Math.max(0,unlocked-spent)};
   }
@@ -58,22 +59,27 @@
     const day=date||today,month=monthKey(day),w=wallet(month),n=count(day);
     const esc=escapeHtml;
     const names=[...new Set([...CATS_BY_TYPE.expense,...w.cats])];
+    const delta=Math.min(w.rate,w.cap-w.unlocked);
+    const next=!w.cap?"คลิปเกินเก็บเป็นเครดิต · ยังไม่ปลดล็อก":
+      !delta?"เต็มเพดานแล้ว · คลิปเกินเก็บเป็นเครดิต เพิ่มสิทธิ์เมื่อเพิ่มงบ":
+      n<w.min?"อีก "+(w.min-n)+" คลิปถึงเป้า · หลังจากนั้น +"+cash(delta):
+      "คลิปถัดไปปลดล็อก +"+cash(delta);
     const warnings=[
       w.conflict?'งบซ้อนหรือมีหมวดอื่นร่วมด้วย เลือกงบและทุกหมวดในก้อนเดียวกัน':!w.cap?'ยังไม่มีงบที่ใช้ได้ · จดคลิปไว้ก่อนได้':'',
       w.spent>w.unlocked?'เกินสิทธิ์ '+cash(w.spent-w.unlocked):'',
-      w.spent>w.cap?'เกินงบ '+cash(w.spent-w.cap):'',
-      w.left>toCents(getTotalMoneyAllAccounts())?'เงินในบัญชีรวมต่ำกว่าสิทธิ์':'',
+      w.cap&&w.spent>w.cap?'เกินงบ '+cash(w.spent-w.cap):'',
+      w.left>Math.max(0,readyCash())?'เงินพร้อมใช้หลังหักเงินกันไว้ต่ำกว่าสิทธิ์':'',
       [...w.cats].some(c=>!CATS_BY_TYPE.expense.includes(c))?'หมวดเดิมหายไป โปรดเลือกหมวดใหม่':''
     ].filter(Boolean);
     root.innerHTML=`<section class="v-card wp">
       <div class="wp-line"><strong>${day===today?'วันนี้':day} · YouTube</strong>${date?'<button id="wpToday">วันนี้</button>':'<small>จดจำนวนคลิป</small>'}</div>
       ${w.on?`<div class="wp-line"><button id="wpMinus" aria-label="ลดคลิป" ${!n?'disabled':''}>−</button>
       <strong aria-live="polite">${n} / ${w.min} คลิป</strong><button id="wpPlus" aria-label="เพิ่มคลิป">+</button></div>
-      <small>${n<w.min?'อีก '+(w.min-n)+' คลิปถึงเป้า · เริ่มได้สิทธิ์คลิปถัดจากเป้า':'ถึงเป้าแล้ว · คลิปถัดไป +'+cash(w.rate)}</small>
-      <div class="wp-wallet"><span>สิทธิ์ Want คงเหลือ · ${month}</span><b>${cash(w.left)}</b>
+      <small class="wp-next">${next}</small>
+      <div class="wp-wallet"><div class="wp-line"><span>สิทธิ์ Want คงเหลือ</span><small>${month}</small></div><b>${cash(w.left)}</b>
       <progress max="${w.cap||1}" value="${w.unlocked}" aria-label="ปลดล็อกเทียบงบ"></progress>
-      <div class="wp-line"><span>ปลดล็อก ${cash(w.unlocked)}</span><span>งบ ${cash(w.cap)}</span></div>
-      <div class="wp-line"><span>จากคลิป ${cash(w.raw)}</span><span>ใช้ไป ${cash(w.spent)}</span></div>
+      <div class="wp-metrics">${[['ปลดล็อก',w.unlocked],['เพดาน',w.cap],['ใช้ไป',w.spent]].map(([label,v])=>`<div><small>${label}</small><strong>${cash(v)}</strong></div>`).join('')}</div>
+      <small>เครดิตจากคลิป ${cash(w.raw)}</small>
       ${warnings.map(x=>'<p>'+x+'</p>').join('')}</div>`:'<p>ตั้งเป้าคลิปแล้วปลดล็อกสิทธิ์ Want ในงบที่มีอยู่</p>'}
       <small>จดเอง · สิทธิ์ไม่ใช่เงินสด · ไม่ทบเดือน</small>
       <details><summary>ประวัติและแก้ไขวันที่</summary>
@@ -126,16 +132,21 @@
   function preview(){
     hint.hidden=true;
     if(!document.querySelector('#overlay.open')||formType!=='expense'||!localStorage.getItem(rules))return;
-    const w=wallet(monthKey(document.querySelector('#date').value||todayISO()),editingId);
-    if(!w.on||!w.cats.has(selectedCategory))return;
+    const day=document.querySelector('#date').value||todayISO();
+    const month=monthKey(day),before=wallet(month);
+    if(!before.on||!before.cats.has(selectedCategory))return;
+    const w=editingId?wallet(month,editingId):before;
     const amount=toCents(document.querySelector('#amount').value||0);
     const account=document.querySelector('#entryAccount').value;
-    const old=entries.find(e=>e.id===editingId&&e.type==='expense'&&e.accountId===account);
-    const short=amount>toCents(computeAccountBalance(account))+toCents(old?.amount);
+    const old=entries.find(e=>e.id===editingId&&e.type==='expense'&&e.date<=todayISO());
+    const restored=toCents(old?.amount);
+    const short=amount>toCents(computeAccountBalance(account,addDaysISO(todayISO(),1)))+(old?.accountId===account?restored:0);
     const over=w.spent+amount-w.unlocked;
-    hint.textContent='Want · เหลือ '+cash(w.left)+' · หลังบันทึก '+cash(Math.max(0,-over))+
+    hint.textContent='Want · '+(editingId?'ก่อนแก้ ':'เหลือ ')+cash(before.left)+
+      (day>todayISO()?' · คาดการณ์เมื่อถึงวัน ':editingId?' · หลังแก้ ':' · หลังบันทึก ')+cash(Math.max(0,-over))+
       (over>0?' · เกินสิทธิ์ '+cash(over)+' ยังบันทึกได้':'')+
-      (w.spent+amount>w.cap?' · เกินงบ':'')+(short?' · เงินในบัญชีไม่พอ':'');
+      (!w.cap?' · ไม่มีงบที่ตรงกัน':w.spent+amount>w.cap?' · เกินงบ':'')+
+      (short?' · เงินในบัญชีไม่พอ':'')+(amount>readyCash()+restored?' · เกินเงินพร้อมใช้หลังหักเงินกันไว้':'');
     hint.hidden=false;
   }
   for(const event of ['click','input','change','storage'])window.addEventListener(event,()=>queueMicrotask(preview));

@@ -212,13 +212,14 @@ function getEmergencyEssentialCategories(){
   const chosen=(emergencyFundConfig.essentialCategories||[]).filter(c=>available.includes(c));
   return chosen.length ? chosen : available.filter(c=>DEFAULT_ESSENTIAL_CATS.includes(c));
 }
-function computeEssentialExpenseForMonth(month,categories){
+function computeEssentialExpenseForMonth(month,categories,through){
   const bounds=monthBoundsISO(Number(month.slice(0,4)),Number(month.slice(5,7))-1);
-  const a=computePeriodAnalysisForRange(bounds.start,bounds.end,null);
+  const a=computePeriodAnalysisForRange(bounds.start,through||bounds.end,null);
   const wanted=new Set(categories);
   return a.breakdown.filter(r=>wanted.has(r.cat)).reduce((sum,r)=>sum+Number(r.amount||0),0);
 }
-function computeEmergencyFund(){
+function computeEmergencyFund(through){
+  const until=through?addDaysISO(through,1):undefined;
   const cats=getEmergencyEssentialCategories();
   const now=new Date();
   const currentMonth=monthKey(todayISO());
@@ -227,25 +228,25 @@ function computeEmergencyFund(){
   const firstDate=[...entries.map(e=>e.date),...loans.map(l=>l.date)].filter(Boolean).sort()[0];
   const firstMonth=firstDate?monthKey(firstDate):currentMonth;
   const completed=months.filter(m=>m>=firstMonth).map(m=>computeEssentialExpenseForMonth(m,cats)).filter(v=>isFinite(v)); // ไม่เอาเดือนก่อนเริ่มใช้งานมาหาร
-  const currentEssential=computeEssentialExpenseForMonth(currentMonth,cats);
+  const currentEssential=computeEssentialExpenseForMonth(currentMonth,cats,through);
   const avgBase=completed.length && completed.some(v=>v>0) ? completed.reduce((a,b)=>a+b,0)/completed.length : currentEssential;
   const essentialMonthly=Math.max(0,avgBase||0);
   const targetMonths=Math.max(1,Number(emergencyFundConfig.targetMonths)||3);
   const recommended=Math.max(0,essentialMonthly*targetMonths);
-  const currentAvailable=Math.max(0,getTotalMoneyAllAccounts()-getTotalReserved())+getEmergencySaved();
+  const currentAvailable=Math.max(0,getTotalMoneyAllAccounts(until)-getTotalReserved())+getEmergencySaved(through);
   const coverage=essentialMonthly>0 ? currentAvailable/essentialMonthly : 0;
   const progress=recommended>0 ? Math.min(100,currentAvailable/recommended*100) : (currentAvailable>0?100:0);
   let status="CRITICAL";
   if(recommended<=0) status=currentAvailable>0?"HEALTHY":"WATCH";
   else if(currentAvailable>=recommended) status="HEALTHY";
   else if(currentAvailable>=recommended*0.5) status="WATCH";
-  return { emergencySaved:getEmergencySaved(), cashAvailable:Math.max(0,getTotalMoneyAllAccounts()-getTotalReserved()), targetMonths, essentialCategories:cats, monthlyEssentialExpense:essentialMonthly, recommendedEmergencyFund:recommended, currentAvailableReserve:currentAvailable, reserveCoverageMonths:coverage, reserveProgressPercent:progress, reserveShortfall:Math.max(0,recommended-currentAvailable), status, historicalEssentialExpenses:completed, currentMonthEssentialExpense:currentEssential };
+  return { emergencySaved:getEmergencySaved(through), cashAvailable:Math.max(0,getTotalMoneyAllAccounts(until)-getTotalReserved()), targetMonths, essentialCategories:cats, monthlyEssentialExpense:essentialMonthly, recommendedEmergencyFund:recommended, currentAvailableReserve:currentAvailable, reserveCoverageMonths:coverage, reserveProgressPercent:progress, reserveShortfall:Math.max(0,recommended-currentAvailable), status, historicalEssentialExpenses:completed, currentMonthEssentialExpense:currentEssential };
 }
 
 // ===== Round 1: Budget Engine storage + deterministic calculations =====
 function bKey(month,cats,kind){ return (kind==="saving"?"S|":"")+month+"|"+(cats||[]).slice().sort().join("+"); }
 function budgetKey(b){ return bKey(b.month,(b.categories||[b.category]),b.kind); }
-function getMonthSavingByCategories(month,cats){ const set=new Set(cats||[]); return entries.filter(e=>e.type==="saving" && monthKey(e.date)===month && set.has(e.category)).reduce((s,e)=>s+toCents(e.amount),0)/100; }
+function getMonthSavingByCategories(month,cats,through){ const set=new Set(cats||[]); return entries.filter(e=>(!through||e.date<=through)&&e.type==="saving" && monthKey(e.date)===month && set.has(e.category)).reduce((s,e)=>s+toCents(e.amount),0)/100; }
 // ===== เงินสำรองเผื่อเหตุไม่คาดฝันรายเดือน (buffer) =====
 const BUFFER_KEY="vaultet_buffer_v1";
 function __readBuffer(){ let o={}; try{o=JSON.parse(localStorage.getItem(BUFFER_KEY)||"{}");}catch(e){} o.months=o.months||{}; return o; }
@@ -289,7 +290,7 @@ function getIncomeBaseline(){
   const avg=v.reduce((a,b)=>a+b,0)/v.length, sd=Math.sqrt(v.reduce((a,b)=>a+(b-avg)*(b-avg),0)/v.length);
   return {months:v.length,avg:Math.round(avg),min:Math.round(Math.min(...v)),max:Math.round(Math.max(...v)),volatilityPct:avg>0?Math.round(sd/avg*100):0};
 }
-function getMonthExpenseByCategories(month, cats){ const set=new Set(cats||[]); return entries.filter(e=>e.type==="expense" && monthKey(e.date)===month && set.has(e.category)).reduce((s,e)=>s+toCents(e.amount),0)/100; }
+function getMonthExpenseByCategories(month, cats,through){ const set=new Set(cats||[]); return entries.filter(e=>(!through||e.date<=through)&&e.type==="expense" && monthKey(e.date)===month && set.has(e.category)).reduce((s,e)=>s+toCents(e.amount),0)/100; }
 function normalizeBudget(b){
   if(!b || typeof b !== "object") return null;
   const amount = Number(b.amount);
@@ -319,9 +320,9 @@ function getBudgetStatus(spent,budget,projected){
   if(projected>budget || spent>=budget*0.8) return "WATCH";
   return "SAFE";
 }
-function computeBudgetSummary(month=monthKey(todayISO()),kind="expense"){
+function computeBudgetSummary(month=monthKey(todayISO()),kind="expense",through){
   const rows=budgets.filter(b=>b.enabled!==false && b.period==="monthly" && b.month===month && (b.kind||"expense")===kind).map(b=>{
-    const spent=(kind==="saving"?getMonthSavingByCategories:getMonthExpenseByCategories)(month,b.categories), days=getDaysInMonth(month), elapsed=getBudgetElapsedDays(month), remainingDays=getBudgetRemainingDays(month);
+    const spent=(kind==="saving"?getMonthSavingByCategories:getMonthExpenseByCategories)(month,b.categories,through), days=getDaysInMonth(month), elapsed=getBudgetElapsedDays(month), remainingDays=getBudgetRemainingDays(month);
     const remaining=b.amount-spent, pct=b.amount>0?(spent/b.amount)*100:(spent>0?100:0), projected=elapsed>0?(spent/elapsed)*days:spent;
     return {id:b.id,category:b.category,categories:b.categories,budget:b.amount,spent,remaining,pct,projected,dailyAllowance:remainingDays>0?Math.max(0,remaining)/remainingDays:0,status:kind==="saving"?(spent>=b.amount?"DONE":"SAVING"):getBudgetStatus(spent,b.amount,projected),kind,elapsedDays:elapsed,remainingDays,daysInMonth:days};
   });

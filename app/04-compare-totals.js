@@ -295,10 +295,11 @@ function getTotalMoneyAllAccounts(beforeDate){
   return accounts.reduce((s,a) => s + toCents(balances.get(a.id) || 0), 0) / 100;
 }
 // เงินออม/ลงทุนสะสม (ออกจากบัญชีแล้วแต่ยังเป็นสินทรัพย์ของเรา) แยกตามหมวด
-function getSavedByCategory(){
+function getSavedByCategory(through){
   const m = {};
   let w = 0; // ยอดถอนเงินออมสะสม (หักจากหมวดสำรองก่อน แล้วค่อยหมวดอื่น)
   entries.forEach(e => {
+    if(through && e.date>through) return;
     if(e.type === "saving"){ const c = e.category || "อื่นๆ"; m[c] = (m[c] || 0) + toCents(e.amount); }
     else if(e.type === "income" && e.category === WITHDRAW_CAT) w += toCents(e.amount);
   });
@@ -307,16 +308,16 @@ function getSavedByCategory(){
   return m;
 }
 function getTotalSaved(){ return Object.values(getSavedByCategory()).reduce((s,v) => s + toCents(v), 0) / 100; }
-function getEmergencySaved(){ return Object.entries(getSavedByCategory()).filter(([c]) => c.includes("สำรอง")).reduce((s,[,v]) => s + toCents(v), 0) / 100; }
+function getEmergencySaved(through){ return Object.entries(getSavedByCategory(through)).filter(([c]) => c.includes("สำรอง")).reduce((s,[,v]) => s + toCents(v), 0) / 100; }
 // เป้าหมายเก็บเงิน: ปุ่ม "+ เงิน" สร้างรายการออมจริง (มี goalId) เงินจึงออกจากบัญชี/ใช้ได้จริง แต่ยังนับเป็นสินทรัพย์
 // ยอดเก็บแล้ว = ยอดตั้งต้นที่จดเอง (g.saved) + รายการที่ผูกกับเป้าหมาย (ลบรายการ = ยอดคืนเอง)
 function readGoals(){ try{ const g=JSON.parse(localStorage.getItem("vaultet_goals_v1")||"[]"); return Array.isArray(g)?g:[]; }catch(e){ return []; } }
-function goalLinkedSaved(goalId){
+function goalLinkedSaved(goalId,through){
   let c = 0;
-  entries.forEach(e => { if(!goalId || e.goalId !== goalId) return; if(e.type === "saving") c += toCents(e.amount); else if(e.type === "income" && e.category === WITHDRAW_CAT) c -= toCents(e.amount); });
+  entries.forEach(e => { if((through && e.date>through) || !goalId || e.goalId !== goalId) return; if(e.type === "saving") c += toCents(e.amount); else if(e.type === "income" && e.category === WITHDRAW_CAT) c -= toCents(e.amount); });
   return Math.max(0, c) / 100;
 }
-function goalSaved(g){ return (toCents(Number(g.saved)||0) + toCents(goalLinkedSaved(g.id))) / 100; }
+function goalSaved(g,through){ return (toCents(Number(g.saved)||0) + toCents(goalLinkedSaved(g.id,through))) / 100; }
 function getGoalsHeld(){ return readGoals().reduce((s,g) => s + toCents(goalLinkedSaved(g.id)), 0) / 100; }
 function goalSavingCategory(){ if(!(CATS_BY_TYPE.saving||[]).includes(GOAL_CAT)){ CATS_BY_TYPE.saving.push(GOAL_CAT); try{ saveCategories(); }catch(e){} } return GOAL_CAT; }
 function getLastBackup(){

@@ -136,8 +136,8 @@
       if(!exps.length || exps.every(e => essSet.has(e.category))) controlledThisWeek++;
     }
 
-    const bs = computeBudgetSummary(mk, "expense");
-    const sv = computeBudgetSummary(mk, "saving");
+    const bs = computeBudgetSummary(mk, "expense",today);
+    const sv = computeBudgetSummary(mk, "saving",today);
     const dailyQuota = (bs.budgetCount > 0 && bs.remainingDays > 0 && bs.totalRemaining > 0)
       ? Math.round(bs.totalRemaining / bs.remainingDays)
       : null;
@@ -215,15 +215,11 @@
       });
     }
 
-    const ef = computeEmergencyFund();
+    const ef = computeEmergencyFund(today);
     const emMonths = Math.max(0, Number(ef.reserveCoverageMonths) || 0);
     const sortedSavMonths = [...savingMonths].sort();
     const bestSavMonths = computeBestRun(sortedSavMonths, monthDiff);
-    const goalNow=g=>Number(g.saved||0)+Math.max(0,entries.reduce((sum,e)=>{
-      if(e.date>today||!g.id||e.goalId!==g.id)return sum;
-      return sum+(e.type==="saving"?1:e.type==="income"&&e.category===WITHDRAW_CAT?-1:0)*toCents(e.amount);
-    },0))/100;
-    const goalDoneCount = goalsList.filter(g => Number(g.target) > 0 && goalNow(g) >= Number(g.target)).length;
+    const goalDoneCount = goalsList.filter(g => Number(g.target) > 0 && goalSaved(g,today) >= Number(g.target)).length;
 
     const milestones = [
       ...[7, 30, 90].map(t => ({
@@ -246,7 +242,7 @@
       })),
       {
         id: "ms:goal:1", title: "เก็บครบเป้าหมายแรก",
-        pct: goalDoneCount >= 1 ? 100 : (goalsList.length ? Math.min(99, Math.max(...goalsList.map(g => Number(g.target) > 0 ? Math.round(goalNow(g) / Number(g.target) * 100) : 0))) : 0),
+        pct: goalDoneCount >= 1 ? 100 : (goalsList.length ? Math.min(99, Math.max(...goalsList.map(g => Number(g.target) > 0 ? Math.round(goalSaved(g,today) / Number(g.target) * 100) : 0))) : 0),
         done: goalDoneCount >= 1, exp: 150,
         status: goalDoneCount >= 1 ? "ผ่านแล้ว" : (goalsList.length ? `${goalDoneCount}/1 เป้า` : "ยังไม่มีเป้าหมาย")
       }
@@ -294,7 +290,7 @@
     for(const day of caredDays) earn("day:"+day,10);
     const legacy=st.seenLevel!=null&&!initial;
     for(const q of [...weekly,...monthly,...milestones]){
-      if(q.done&&q.exp&&!(q.id.startsWith("ms:ef")&&entries.some(e=>e.date>today))) earn(q.id,q.exp);
+      if(q.done&&q.exp) earn(q.id,q.exp);
       if(q.id.startsWith("ms:")&&awards.has(q.id)&&!q.done){
         q.status="เคยผ่าน · ตอนนี้ "+q.status;
         q.done=true;
@@ -303,7 +299,10 @@
     // ตรวจงบเฉพาะรอบที่ปิดแล้ว และมีรายจ่ายจริง
     for(const m of new Set(budgets.map(b=>b.month).filter(m=>m<mk))){
       const closed=computeBudgetSummary(m,"expense");
-      if(closed.totalSpent>0&&!closed.overCount) earn("m:"+m+":budget",100);
+      if(/^\d{4}-(0[1-9]|1[0-2])$/.test(m)&&closed.rows.length&&
+         closed.rows.every(r=>r.budget>0&&r.spent<=r.budget)&&
+         closed.rows.some(r=>r.spent>0&&entries.some(e=>e.type==="expense"&&e.amount>0&&
+           isValidISODate(e.date)&&monthKey(e.date)===m&&r.categories.includes(e.category)))) earn("m:"+m+":budget",100);
     }
     const sum=()=>Array.from(awards.values()).reduce((s,a)=>s+a.exp,0);
     if(legacy){
