@@ -62,6 +62,64 @@ ok('then only the Drive banner (got '+vis3.join(',')+')', vis3.length===1&&vis3[
 await pg.click('.ux-bottom-item[data-page="plan"]'); await pg.waitForTimeout(200);
 const vis4=await pg.evaluate(()=>['backupBanner','driveDirtyBanner'].filter(i=>getComputedStyle(document.getElementById(i)).display!=='none'));
 ok('banners hidden on other tabs', vis4.length===0);
+// ds131: Drive dirty hash includes goals/want/awards/rhythm and shows dot on #gameSettingsBtn + pill on #vSetBackupNow
+const dd1 = await pg.evaluate(async () => {
+  const realFetch = window.fetch.bind(window);
+  window.__ddRealFetch = realFetch;
+  let stored = '';
+  window.fetch = (url, opts) => {
+    const u = String(url);
+    if (u.includes('upload/drive/v3/files')) {
+      const parts = String((opts && opts.body) || '').split('--finance_tracker_backup_boundary');
+      const payloadPart = parts[2] || '';
+      const idx = payloadPart.indexOf('\r\n\r\n');
+      stored = idx >= 0 ? payloadPart.slice(idx + 4).trim() : '{}';
+      return Promise.resolve(new Response(JSON.stringify({ id: 'f_test' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    }
+    if (u.includes('drive/v3/files/f_test?alt=media')) {
+      return Promise.resolve(new Response(stored, { status: 200, headers: { 'content-type': 'application/json' } }));
+    }
+    return realFetch(url, opts);
+  };
+  localStorage.setItem(GDRIVE_CLIENT_ID_KEY, 'cid_test');
+  localStorage.setItem(GDRIVE_FILE_ID_KEY, 'f_test');
+  localStorage.setItem(GDRIVE_AUTOSYNC_KEY, '0');
+  gdriveAccessToken = 'tok_test';
+  gdriveAccessTokenExpiry = Date.now() + 600000;
+  await gdriveUploadBackup();
+  const cleanAfterUpload = !window.vaultetIsDriveDirty();
+  localStorage.setItem('vaultet_want_clips_v1', JSON.stringify([{ id: todayISO(), n: 2 }]));
+  const dirtyAfterWant = window.vaultetIsDriveDirty();
+  vaultetGo('game');
+  const dOn = document.querySelector('#gameSettingsBtn .dirty-dot');
+  const gameDotOn = !!(dOn && getComputedStyle(dOn).display !== 'none');
+  vaultetGo('more');
+  return { cleanAfterUpload, dirtyAfterWant, gameDotOn };
+});
+await pg.waitForTimeout(150);
+const dd2 = await pg.evaluate(async () => {
+  try {
+    const pillText = (document.querySelector('#vSetBackupNow .v-set-side') || {}).textContent || '';
+    await gdriveUploadBackup();
+    const cleanAfterWantUpload = !window.vaultetIsDriveDirty();
+    vaultetGo('game');
+    const dOff = document.querySelector('#gameSettingsBtn .dirty-dot');
+    const gameDotOff = !dOff || getComputedStyle(dOff).display === 'none';
+    const mk = monthKey(todayISO());
+    localStorage.setItem('vaultet_goals_v1', JSON.stringify([{ id: 'g1', name: 'ทริป', target: 5000, saved: 0 }]));
+    const dirtyAfterGoal = window.vaultetIsDriveDirty();
+    await gdriveUploadBackup();
+    localStorage.setItem('vaultet_awards_v1', JSON.stringify({ q: { [mk]: ['a1'] } }));
+    const dirtyAfterAwards = window.vaultetIsDriveDirty();
+    await gdriveUploadBackup();
+    localStorage.setItem('vaultet_rhythm_v1', JSON.stringify({ noSpend: [todayISO()] }));
+    const dirtyAfterRhythm = window.vaultetIsDriveDirty();
+    return { pillText, cleanAfterWantUpload, gameDotOff, dirtyAfterGoal, dirtyAfterAwards, dirtyAfterRhythm };
+  } finally {
+    if (window.__ddRealFetch) window.fetch = window.__ddRealFetch;
+  }
+});
+ok('ds131: Drive dirty tracks want/goals/awards/rhythm and marks #gameSettingsBtn & #vSetBackupNow', dd1.cleanAfterUpload && dd1.dirtyAfterWant && dd1.gameDotOn && dd2.pillText === 'ค้างสำรอง' && !/[✓✔✗✕]/.test(dd2.pillText) && dd2.cleanAfterWantUpload && dd2.gameDotOff && dd2.dirtyAfterGoal && dd2.dirtyAfterAwards && dd2.dirtyAfterRhythm);
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

@@ -311,7 +311,7 @@ function isAiActionRedundant(a,history){
   return false;
 }
 function processAiReplyForMemory(text,history){
-  { const acts=[]; const seen=new Set(); const hist=Array.isArray(history)?history:loadAIChatHistory(); const re=/^@@ACTION@@\s*(\{.*\})\s*$/gm; let m; while((m=re.exec(text||""))){ try{ const s=sanitizeAiAction(JSON.parse(m[1])); if(s){ const sig=__aiActionSig(s); if(seen.has(sig)||isAiActionRedundant(s,hist)) continue; seen.add(sig); acts.push(s); } }catch(e){} } __pendingActions=acts.slice(0,6); text=String(text||"").replace(/^@@ACTION@@.*$/gm,""); }
+  { const acts=[]; const seen=new Set(); const hist=Array.isArray(history)?history:loadAIChatHistory(); const re=/^@@ACTION@@\s*(\{.*\})\s*$/gm; let m; while((m=re.exec(text||""))){ try{ const s=sanitizeAiAction(JSON.parse(m[1])); if(s){ const sig=__aiActionSig(s); if(seen.has(sig)||isAiActionRedundant(s,hist)) continue; seen.add(sig); acts.push(s); } }catch(e){} } __pendingActions=acts.slice(0,12); text=String(text||"").replace(/^@@ACTION@@.*$/gm,""); }
   const { cleaned, adds, dels, updates } = extractMemoryDirectives(text);
   applyMemoryDirectives(adds, dels, updates);
   return cleaned;

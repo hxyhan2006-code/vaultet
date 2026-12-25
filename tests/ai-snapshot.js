@@ -127,5 +127,17 @@ ok('ds128: goals expose id and buildFinancialBrainContext carries real goals', p
 ok('ds128: live chat prompt wires queryContext + wantCheck (and omits on casual greeting)', p5.affHasCtx && p5.allocHasCtx && p5.casualNoCtx && p5.qcAff.wantCheck && p5.qcAff.wantCheck.extraClipsNeeded === p5.expClips && p5.qcAff.wantCheck.exceedsBudgetCap === p5.expExceedsCap);
 ok('ds128: system prompt drops set_brain_targets and documents want/player/recurring/goal', p5.promptClean);
 ok('ds128: proactive prompt removes duplicate Financial Brain Context snapshot dump', p5.proNoDup);
+// ds131: natural monthly income planning phrases, wantCategories, Want-safe budget grouping rule
+const p6 = await pg.evaluate(() => {
+  const s = buildFinancialSnapshot();
+  const qc1 = buildAdvisorQueryContext('เดือนนี้รายรับ 20,000 จัดงบให้หน่อย', s, {});
+  const qc2 = buildAdvisorQueryContext('เดือนนี้ได้เงินประมาณ 15k แบ่งเงินหน่อย', s, {});
+  const qcLog = buildAdvisorQueryContext('จดรายรับ 5000 เงินเดือน', s, {});
+  const sys = buildAIChatSystemPrompt(s, {}, 'เดือนนี้รายรับ 20,000 จัดงบให้หน่อย');
+  return { qc1, qc2, qcLog, hasWantRule: sys.includes('ห้ามเอาหมวดนอก Want มามัดรวม') && sys.includes('ผู้ใช้แจ้งหรือสมมติรายรับเพื่อจัดงบ') };
+});
+ok('ds131: natural monthly income planning phrases trigger income_allocation with wantCategories', p6.qc1.mode === 'income_allocation' && p6.qc1.hypotheticalIncome === 20000 && Array.isArray(p6.qc1.wantCategories) && p6.qc1.wantCategories.includes('คาเฟ่') && p6.qc2.mode === 'income_allocation' && p6.qc2.hypotheticalIncome === 15000 && Array.isArray(p6.qc2.wantCategories) && p6.qc2.wantCategories.includes('คาเฟ่'));
+ok('ds131: plain income logging phrase does not trigger income_allocation', p6.qcLog.mode !== 'income_allocation');
+ok('ds131: system prompt protects Want categories from being mixed with non-Want budgets', p6.hasWantRule);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

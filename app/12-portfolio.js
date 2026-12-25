@@ -308,7 +308,7 @@
 
   /* ---------- เตือนเมื่อมีข้อมูลที่ยังไม่ได้สำรองขึ้น Drive ---------- */
   function coreHash(){
-    const o={entries,categories:CATS_BY_TYPE,accounts,reservedItems,loans,recurringExpenses,debts,budgets,emergencyFundConfig,pf:(lsGet(PF_OPEN_KEY)||'')+(lsGet(PF_SELL_KEY)||'')};
+    const o={entries,categories:CATS_BY_TYPE,accounts,reservedItems,loans,recurringExpenses,debts,budgets,emergencyFundConfig,pf:(lsGet(PF_OPEN_KEY)||'')+(lsGet(PF_SELL_KEY)||''),goals:lsGet('vaultet_goals_v1')||'',want:(lsGet('vaultet_want_rules_v1')||'')+'|'+(lsGet('vaultet_want_clips_v1')||''),awards:lsGet('vaultet_awards_v1')||'',rhythm:lsGet('vaultet_rhythm_v1')||''};
     return vaultetSha256(JSON.stringify(o));
   }
   const _up=gdriveUploadBackup;
@@ -322,7 +322,7 @@
   const bn=document.createElement('div'); bn.className='backup-banner dd'; bn.id='driveDirtyBanner';
   const anchor=document.getElementById('backupBanner'); if(anchor) anchor.insertAdjacentElement('afterend',bn);
   /* สถานะข้อมูลค้างซิงก์: ไม่เด้งแบนเนอร์หลังบันทึกแบบเรียลไทม์อีกต่อไป
-     - ระหว่างวัน: แสดงจุดไฟเล็กๆ ที่ปุ่มตั้งค่า (#settingsBtn) แทน
+     - ระหว่างวัน: แสดงจุดไฟเล็กๆ ที่ปุ่มตั้งค่า (#gameSettingsBtn และ #settingsBtn เดิม) + ป้าย "ค้างสำรอง" ในแถวสำรองตอนนี้แทน
      - แบนเนอร์: แสดงได้สูงสุดวันละครั้ง ตอนเปิดแอปครั้งแรกของวัน และถ้ากด ✕ จะไม่แสดงอีกทั้งวัน */
   function isDirty(){
     try{
@@ -334,22 +334,28 @@
     }catch(_){ return false; }
   }
   function updateDirtyDot(dirty){
-    const btn=document.getElementById('settingsBtn'); if(!btn) return;
-    let dot=btn.querySelector('.dirty-dot');
-    if(dirty&&!dot){
-      try{ if(getComputedStyle(btn).position==='static') btn.style.position='relative'; }catch(_){}
-      dot=document.createElement('i'); dot.className='dirty-dot'; dot.setAttribute('aria-hidden','true');
-      dot.style.cssText='position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#e9c46a;box-shadow:0 0 0 2px var(--bg,#111);pointer-events:none;display:block';
-      btn.appendChild(dot);
-    }
-    if(dot) dot.style.display=dirty?'block':'none';
-    if(dirty) btn.setAttribute('title','มีข้อมูลที่ยังไม่ได้สำรองขึ้น Google Drive'); else btn.removeAttribute('title');
+    ['gameSettingsBtn','settingsBtn'].forEach(id=>{
+      const btn=document.getElementById(id); if(!btn) return;
+      let dot=btn.querySelector('.dirty-dot');
+      if(dirty&&!dot){
+        try{ if(getComputedStyle(btn).position==='static') btn.style.position='relative'; }catch(_){}
+        dot=document.createElement('i'); dot.className='dirty-dot'; dot.setAttribute('aria-hidden','true');
+        dot.style.cssText='position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--v-xfer,#f2c94c);box-shadow:0 0 0 2px var(--v-surface,#131518);pointer-events:none;display:block';
+        btn.appendChild(dot);
+      }
+      if(dot) dot.style.display=dirty?'block':'none';
+      if(dirty) btn.setAttribute('title','มีข้อมูลที่ยังไม่ได้สำรองขึ้น Google Drive'); else btn.removeAttribute('title');
+    });
+    const side=document.querySelector('#vSetBackupNow .v-set-side');
+    if(side) side.innerHTML=dirty?'<span class="v-set-pill">ค้างสำรอง</span>':'';
   }
   function renderDirty(){
     const dirty=isDirty();
     updateDirtyDot(dirty);
     if(!dirty) bn.classList.remove('show');
   }
+  window.vaultetIsDriveDirty=isDirty;
+  window.vaultetSyncDriveDirty=renderDirty;
   function maybeShowDirtyBanner(){
     const today=todayISO();
     if(lsGet(DIRTY_DAY_KEY)===today) return; // เช็กไปแล้ววันนี้ = ไม่ใช่การเปิดแอปครั้งแรกของวัน

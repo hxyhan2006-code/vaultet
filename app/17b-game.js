@@ -180,6 +180,7 @@
       wp.insertAdjacentHTML("afterend", restHtml);
     }
     window.renderWant();
+    window.vaultetSyncDriveDirty?.();
   }
 
   // วงแหวน EXP + ป้าย Lv บนรูปโปรไฟล์หน้าหลัก (ผ่าน data-attribute + CSS จึงไม่ถูก syncTopbar ล้าง)

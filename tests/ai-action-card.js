@@ -146,6 +146,14 @@ const afterGoalUndo = await pg.evaluate(() => ({
   saved: goalSaved(readGoals()[0])
 }));
 ok('ds128: goal saving undo removes entry and restores goalSaved to 5000', !afterGoalUndo.hasEntry && afterGoalUndo.saved === 5000);
+// ds131: action proposal cap raised from 6 to 12
+const capRes = await pg.evaluate(() => {
+  const cat = (CATS_BY_TYPE.expense && CATS_BY_TYPE.expense[0]) || 'กิน';
+  const lines = Array.from({ length: 14 }, (_, i) => '@@ACTION@@ ' + JSON.stringify({ type: 'add_entry', entryType: 'expense', category: cat, amount: i + 1, date: '2026-10-16', note: 'cap' + (i + 1) }));
+  processAiReplyForMemory('จัดงบให้ครับ\n' + lines.join('\n'), []);
+  return takePendingActions().length;
+});
+ok('ds131: processAiReplyForMemory keeps up to 12 distinct action proposals (got ' + capRes + ')', capRes === 12);
 ok('toast ไม่มีติ๊ก',native.msgs.every(m=>!/[✓✔]/.test(m)));
 ok('ไม่มี error',errs.length===0);
 await b.close();srv.close();

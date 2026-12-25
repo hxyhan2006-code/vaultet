@@ -1,7 +1,7 @@
 // Vaultet — ui.js: พฤติกรรมเล็กๆ ของ UI ใหม่ (ซ่อนตัวเลข, ปุ่มเพิ่มเติม, พับ/กางสินทรัพย์, เลขเวอร์ชัน)
 // ไม่แตะข้อมูลหรือโลจิกการเงิน — อ่าน/เขียนเฉพาะ localStorage ที่ขึ้นต้นด้วย vaultet_ui_
 (function(){
-  const UI_VERSION = "ds130";
+  const UI_VERSION = "ds131";
   const K_HIDE = "vaultet_ui_hide_numbers_v1", K_ASSETS = "vaultet_ui_assets_open_v1";
   const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const set = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
@@ -214,7 +214,8 @@
     set("vSetNotif", null, n ? '<span class="v-set-badge">' + n + '</span>' : "");
     const f = timeAgo(fileBackupIso());
     const hasDrive = !!localStorage.getItem(typeof GDRIVE_FILE_ID_KEY !== "undefined" ? GDRIVE_FILE_ID_KEY : "");
-    set("vSetBackupNow", hasDrive ? "ล่าสุด: " + (document.getElementById("gdriveLastSyncStatus")?.textContent || "ยังไม่เคย") : "ยังไม่ได้เชื่อม Drive — แตะเพื่อตั้งค่า");
+    const driveDirty = typeof window.vaultetIsDriveDirty === "function" && window.vaultetIsDriveDirty();
+    set("vSetBackupNow", hasDrive ? "ล่าสุด: " + (document.getElementById("gdriveLastSyncStatus")?.textContent || "ยังไม่เคย") : "ยังไม่ได้เชื่อม Drive — แตะเพื่อตั้งค่า", driveDirty ? '<span class="v-set-pill">ค้างสำรอง</span>' : "");
     set("vSetExport", f ? "สำรองเป็นไฟล์ล่าสุด: " + f : "ยังไม่เคยสำรองเป็นไฟล์");
     const conn = document.getElementById("gdriveConnStatus")?.textContent || "ยังไม่ได้เชื่อมต่อ";
     const last = document.getElementById("gdriveLastSyncStatus")?.textContent || "";
