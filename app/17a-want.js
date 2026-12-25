@@ -1,6 +1,11 @@
-// สิทธิ์ใช้จ่ายจากคลิปที่จดเอง ไม่เขียนข้อมูลบัญชี
+// สิทธิ์ใช้จ่ายจากคลิปที่จดเอง ไม่เขียนข้อมูลบัญชี (ds127: การ์ดกระชับ + แผ่นล่างตั้งค่าและประวัติ)
 (()=>{
   const rules='vaultet_want_rules_v1', clips='vaultet_want_clips_v1';
+  const IC_HIST='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M8 14h4"/></svg>';
+  const IC_CFG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
+  const IC_CLOSE='<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+  const IC_CHEV='<svg class="v-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+
   const read=k=>{
     try{
       const rows=JSON.parse(localStorage.getItem(k)||'[]');
@@ -56,130 +61,151 @@
     return {on:!!rule.on,cats,min,rate,rows,selected,conflict,cap,raw,spent,unlocked,left:Math.max(0,unlocked-spent)};
   }
   window.wantWallet=wallet;
-  let date='',histOpen=false,cfgOpen=false,lastDay=todayISO();
+
+  let date='',lastDay=todayISO();
   setInterval(()=>{
     if(todayISO()===lastDay)return;
     lastDay=todayISO();
     if(document.querySelector('#ux-game.active'))window.refreshPlayer?.();
   },30000);
-  window.renderWant=()=>{
-    const root=document.getElementById('wantPanel');
-    if(!root)return;
-    if(!root.dataset.wpBound){
-      root.dataset.wpBound='1';
-      root.addEventListener('toggle',e=>{
-        if(!e.target.isConnected)return;
-        if(e.target.id==='wpHistDet')histOpen=e.target.open;
-        if(e.target.id==='wpCfgDet')cfgOpen=e.target.open;
-      },true);
+
+  function ensureOverlay(id){
+    let ov=document.getElementById(id);
+    if(!ov){
+      ov=document.createElement('div');
+      ov.className='overlay';ov.id=id;
+      ov.innerHTML='<div class="sheet-modal"></div>';
+      ov.addEventListener('click',()=>ov.classList.remove('open'));
+      ov.querySelector('.sheet-modal').addEventListener('click',e=>e.stopPropagation());
+      document.body.appendChild(ov);
     }
-    const today=todayISO();
-    const day=date||today,month=monthKey(day),w=wallet(month),n=count(day);
+    return ov;
+  }
+  function openBudgetFor(month){
+    if(typeof openBudgetManager!=='function')return;
+    openBudgetManager();
+    const mi=document.getElementById('budgetMonthInput');
+    if(mi){mi.value=month;mi.dispatchEvent(new Event('change',{bubbles:true}));}
+    if(typeof renderBudgetManager==='function')renderBudgetManager();
+  }
+  async function stepClip(targetDay,step,focusSel){
+    const month=monthKey(targetDay);
+    const beforeW=wallet(month);
+    let nextVal=0;
+    const update=()=>{
+      nextVal=count(targetDay)+step;
+      return nextVal>=0&&nextVal<=9999&&saveClip(targetDay,nextVal);
+    };
+    if(!(navigator.locks?await navigator.locks.request(clips,update):update()))return;
+    window.vaultetHaptic?.(step>0?10:6);
+    window.refreshPlayer?.();
+    if(document.getElementById('wantHistOverlay')?.classList.contains('open'))renderWantHist();
+    if(focusSel)document.querySelector(focusSel)?.focus({preventScroll:true});
+    if(step>0){
+      const prog=window.vaultetCheckQuestProgress?.();
+      const afterW=wallet(month);
+      const tip=prog?.levelUp?'อัปเป็น Lv.'+prog.levelUp
+        :prog?.newQuest?'ผ่านเควส '+prog.newQuest
+        :nextVal===beforeW.min?'ครบเป้าวันนี้แล้ว · คลิปต่อไปเริ่มปลดล็อกสิทธิ์'
+        :afterW.unlocked>beforeW.unlocked?'ปลดล็อกสิทธิ์ Want +'+cash(afterW.unlocked-beforeW.unlocked)
+        :nextVal>beforeW.min&&afterW.raw>beforeW.raw?'เก็บเครดิต +'+cash(afterW.raw-beforeW.raw)+' (รอเพิ่มงบ)'
+        :'';
+      if(tip&&typeof vaultetSnack==='function')vaultetSnack(tip,{duration:2200,compact:true,dot:true});
+    }
+  }
+
+  function openWantCfg(preEnable=false){
+    const ov=ensureOverlay('wantCfgOverlay');
+    const modal=ov.querySelector('.sheet-modal');
+    const today=todayISO(),day=date||today,month=monthKey(day),w=wallet(month);
     const esc=escapeHtml;
     const names=[...new Set([...CATS_BY_TYPE.expense,...w.cats])];
-    const delta=Math.min(w.rate,w.cap-w.unlocked);
-    const next=!w.cap?"คลิปเกินเก็บเป็นเครดิต · ยังไม่ปลดล็อก":
-      !delta?"เต็มเพดานแล้ว · คลิปเกินเก็บเป็นเครดิต เพิ่มสิทธิ์เมื่อเพิ่มงบ":
-      n<w.min?"อีก "+(w.min-n)+" คลิปถึงเป้า · หลังจากนั้น +"+cash(delta):
-      "คลิปถัดไปปลดล็อก +"+cash(delta);
-    const overAllow=w.spent>w.unlocked?w.spent-w.unlocked:0;
-    const overCap=w.cap&&w.spent>w.cap?w.spent-w.cap:0;
-    const overMsg=overAllow&&overCap
-      ?'เกินสิทธิ์ '+cash(overAllow)+' · เกินงบ '+cash(overCap)
-      :overAllow?'เกินสิทธิ์ '+cash(overAllow)
-      :overCap?'เกินงบ '+cash(overCap):'';
-    const warnings=[
-      w.conflict?'งบที่ผูกมีหมวดอื่นปนหรือเลือกงบซ้อน · ปรับในตั้งค่า Want หรือหน้าจัดการงบ'
-        :!w.cap?'ยังไม่มีงบหมวด Want ในเดือนนี้ · จดคลิปเก็บเครดิตไว้ก่อนได้':'',
-      overMsg,
-      w.left>Math.max(0,readyCash())?'เงินพร้อมใช้หลังหักเงินกันไว้ต่ำกว่าสิทธิ์':'',
-      [...w.cats].some(c=>!CATS_BY_TYPE.expense.includes(c))?'หมวดเดิมหายไป โปรดเลือกหมวดใหม่':''
-    ].filter(Boolean);
-    const needBudgetBtn=w.on&&(!w.cap||w.conflict)
-      ?'<button type="button" id="wpOpenBudget" class="wp-link-btn">ไปตั้ง/แก้งบเดือนนี้</button>':'';
-    const histRows=read(clips)
-      .filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.id)&&x.id<=today&&x.n>0)
-      .sort((a,b)=>b.id.localeCompare(a.id))
-      .map(x=>`<button type="button" data-day="${x.id}">${esc(thDay(x.id))} · ${Number(x.n)} คลิป</button>`).join('');
-    root.innerHTML=`<section class="v-card wp">
-      <div class="wp-line"><strong>${esc(thDay(day))} · YouTube</strong>${date?'<button type="button" id="wpToday">วันนี้</button>':'<small>จดจำนวนคลิป</small>'}</div>
-      ${w.on?`<div class="wp-line wp-counter"><button type="button" id="wpMinus" aria-label="ลดคลิป" ${!n?'disabled':''}>−</button>
-      <strong aria-live="polite">${n} / ${w.min} คลิป</strong><button type="button" id="wpPlus" aria-label="เพิ่มคลิป">+</button></div>
-      <small class="wp-next">${next}</small>
-      <div class="wp-wallet"><div class="wp-line"><span>สิทธิ์ Want คงเหลือ</span><small>${esc(thMonth(month))}</small></div><b>${cash(w.left)}</b>
-      <progress max="${w.cap||1}" value="${w.unlocked}" aria-label="ปลดล็อกเทียบงบ"></progress>
-      <div class="wp-metrics">${[['ปลดล็อก',w.unlocked],['เพดาน',w.cap],['ใช้ไป',w.spent]].map(([label,v])=>`<div><small>${label}</small><strong>${cash(v)}</strong></div>`).join('')}</div>
-      <small>เครดิตจากคลิป ${cash(w.raw)}</small>
-      ${warnings.map(x=>'<p>'+esc(x)+'</p>').join('')}
-      ${needBudgetBtn}</div>`:'<p class="wp-intro">ตั้งเป้าคลิปแล้วปลดล็อกสิทธิ์ Want ในงบที่มีอยู่</p>'}
-      <small class="wp-note">จดเอง · สิทธิ์ไม่ใช่เงินสด · ไม่ทบเดือน</small>
-      <details id="wpHistDet"${histOpen?' open':''}><summary>ประวัติและแก้ไขวันที่</summary>
-      <input type="date" required aria-label="วันที่คลิป" max="${today}" value="${day}" id="wpDay">
-      ${histRows||'<small class="wp-empty">ยังไม่มีประวัติการจดคลิป</small>'}</details>
-      <details id="wpCfgDet"${cfgOpen?' open':''}><summary>${w.on?'ตั้งค่า':'เปิดใช้'} Want</summary>
-      <small>คำนวณใหม่ทั้งเดือนที่เลือก ใช้ต่อถึงเดือนที่ตั้งกฎใหม่ จำนวนคลิปเดิมยังอยู่</small>
-      <label><input type="checkbox" id="wpOn" ${w.on?'checked':''}> เปิดใช้</label>
-      <label>เป้าต่อวัน<input required id="wpMin" type="number" min="1" max="9999" value="${w.min}"></label>
-      <label>บาทต่อคลิปเกิน<input required id="wpRate" type="number" min="0.01" step=".01" max="1000000" value="${w.rate/100}"></label>
-      <fieldset><legend>หมวดรายจ่าย Want</legend>${names.map((c,i)=>`<label><input type="checkbox" name="wpCat" value="${i}" ${w.cats.has(c)?'checked':''}>${esc(c)}</label>`).join('')}</fieldset>
-      <fieldset><legend>งบรายเดือนเดิม</legend><small>ไม่เลือก = จับคู่อัตโนมัติ · งบร่วมต้องเลือกครบทุกหมวด ห้ามซ้อนกัน</small>
-      ${w.rows.map((b,i)=>`<label><input type="checkbox" name="wpBudget" value="${i}" ${w.selected?.includes(b.id)?'checked':''}>${esc(b.categories.join(' + '))} · ${cash(toCents(b.budget))}</label>`).join('')}</fieldset>
-      <button type="button" id="wpSave">บันทึกกฎ</button></details></section>`;
-    const syncOpen=()=>{
-      const hd=root.querySelector('#wpHistDet'),cd=root.querySelector('#wpCfgDet');
-      if(hd)histOpen=hd.open;
-      if(cd)cfgOpen=cd.open;
+    const isBdgOn=b=>w.selected?w.selected.includes(b.id):(!w.conflict&&b.categories.length>0&&b.categories.every(c=>w.cats.has(c)));
+    const bdgHtml=w.rows.length
+      ? w.rows.map((b,i)=>{
+          const sub=(b.categories.length>1||b.category!==b.categories[0])?`<small>${esc(b.categories.join(' · '))}</small>`:'';
+          return `<label class="wp-bchip"><input type="checkbox" name="wpBudget" value="${i}" ${isBdgOn(b)?'checked':''}><span class="wp-bchip-box"><span class="wp-bchip-top"><b>${esc(b.category)}</b><em>${cash(toCents(b.budget))}</em></span>${sub}</span></label>`;
+        }).join('')
+      : `<div class="wp-cfg-empty"><small>ยังไม่ได้ตั้งงบรายจ่ายเดือนนี้</small><button type="button" id="wpCfgOpenBudget" class="wp-link-btn">ไปตั้งงบเดือนนี้</button></div>`;
+    modal.innerHTML=`<div class="modal-header"><span class="modal-title">ตั้งค่า Want</span><button class="close-btn" id="closeWantCfgBtn" type="button" aria-label="ปิด">${IC_CLOSE}</button></div>
+      <div class="wp-sheet-body">
+        <div class="wp-sw-row"><div><strong>เปิดใช้ระบบ Want</strong><small>ปลดล็อกสิทธิ์ใช้จ่ายจากคลิป YouTube</small></div><input type="checkbox" id="wpOn" class="v-switch" ${(w.on||preEnable)?'checked':''}></div>
+        <div class="wp-grid-2">
+          <div><label class="field-label" for="wpMin">เป้าปกติ / วัน (คลิป)</label><input required id="wpMin" class="text-input" type="number" inputmode="numeric" min="1" max="9999" value="${w.min}"></div>
+          <div><label class="field-label" for="wpRate">คลิปเกินได้ (บาท)</label><input required id="wpRate" class="text-input" type="number" inputmode="decimal" min="0.01" step=".01" max="1000000" value="${w.rate/100}"></div>
+        </div>
+        <div id="wpExample" class="wp-example"></div>
+        <div class="wp-cfg-sec">
+          <div class="field-label">เลือกงบ Want (${esc(thMonth(month))})</div>
+          <small class="wp-cfg-sub">แตะเลือกงบที่มีอยู่ ระบบจะเลือกหมวดในงบนั้นให้ครบอัตโนมัติ</small>
+          <div class="wp-bdg-list">${bdgHtml}</div>
+          <div id="wpCfgHint" class="wp-cfg-hint" hidden></div>
+        </div>
+        <details class="v-g-det wp-cat-det" id="wpCatDet"${w.rows.length===0?' open':''}>
+          <summary><span class="v-g-sum-t">ปรับหมวดรายจ่ายเอง (<span id="wpCatCnt">${w.cats.size}</span> หมวด)</span>${IC_CHEV}</summary>
+          <div class="v-g-det-body"><div class="wp-cat-chips">${names.map((c,i)=>`<label class="v-check"><input type="checkbox" name="wpCat" value="${i}" ${w.cats.has(c)?'checked':''}><span>${esc(c)}</span></label>`).join('')}</div></div>
+        </details>
+        <small class="wp-cfg-note">สิทธิ์ไม่ใช่เงินสด · ไม่ทบข้ามเดือน · คลิปเดิมยังอยู่</small>
+      </div>
+      <div class="wp-sheet-foot"><button type="button" id="wpSave" class="wp-save-btn">บันทึกการตั้งค่า</button></div>`;
+
+    const catInputs=[...modal.querySelectorAll('[name=wpCat]')];
+    const bdgInputs=[...modal.querySelectorAll('[name=wpBudget]')];
+    const catCnt=modal.querySelector('#wpCatCnt');
+    const cfgHint=modal.querySelector('#wpCfgHint');
+    const exEl=modal.querySelector('#wpExample');
+    const updateExample=()=>{
+      const m=Math.max(0,parseInt(modal.querySelector('#wpMin').value,10)||0);
+      const r=toCents(modal.querySelector('#wpRate').value||0);
+      exEl.textContent=m>0&&r>0?`ทำ ${m+2} คลิปวันนี้ → +${cash(r*2)} (เกินเป้า 2)`:'กรอกเป้าปกติและบาทต่อคลิปเกินเพื่อดูตัวอย่าง';
     };
-    root.onclick=async e=>{
+    const updateCatState=()=>{
+      const picked=new Set(catInputs.filter(x=>x.checked).map(x=>names[+x.value]));
+      catCnt.textContent=String(picked.size);
+      const partial=w.rows.find(b=>b.categories.length>1&&b.categories.some(c=>picked.has(c))&&!b.categories.every(c=>picked.has(c)));
+      if(partial){
+        cfgHint.textContent=`หมวดนี้รวมอยู่ในงบ “${partial.category}” — แตะเลือกงบด้านบนเพื่อให้เพดาน ${cash(toCents(partial.budget))} ทำงาน`;
+        cfgHint.hidden=false;
+      }else{
+        cfgHint.hidden=true;
+      }
+    };
+    modal.oninput=e=>{if(e.target.id==='wpMin'||e.target.id==='wpRate')updateExample();};
+    modal.onchange=e=>{
+      if(e.target.name==='wpBudget'){
+        const bi=+e.target.value,b=w.rows[bi];
+        if(!b)return;
+        if(e.target.checked){
+          b.categories.forEach(c=>{const ci=names.indexOf(c);if(ci>=0&&catInputs[ci])catInputs[ci].checked=true;});
+        }else{
+          const keep=new Set();
+          bdgInputs.filter(x=>x.checked).forEach(x=>w.rows[+x.value]?.categories.forEach(c=>keep.add(c)));
+          b.categories.forEach(c=>{if(!keep.has(c)){const ci=names.indexOf(c);if(ci>=0&&catInputs[ci])catInputs[ci].checked=false;}});
+        }
+        updateCatState();
+      }else if(e.target.name==='wpCat'){
+        const picked=new Set(catInputs.filter(x=>x.checked).map(x=>names[+x.value]));
+        const claimed=new Set();
+        bdgInputs.forEach(x=>{
+          const b=w.rows[+x.value];
+          const ok=!!b&&b.categories.length>0&&b.categories.every(c=>picked.has(c)&&!claimed.has(c));
+          x.checked=ok;
+          if(ok)b.categories.forEach(c=>claimed.add(c));
+        });
+        updateCatState();
+      }
+    };
+    modal.onclick=e=>{
       const btn=e.target.closest('button');
-      if(!btn||!root.contains(btn))return;
-      const id=btn.id;
-      syncOpen();
-      if(id==='wpOpenBudget'){
-        if(typeof openBudgetManager==='function'){
-          openBudgetManager();
-          const mi=document.getElementById('budgetMonthInput');
-          if(mi){mi.value=month;mi.dispatchEvent(new Event('change',{bubbles:true}));}
-          if(typeof renderBudgetManager==='function')renderBudgetManager();
-        }
-        return;
-      }
-      if(id==='wpToday'||btn.dataset.day){
-        date=btn.dataset.day||'';
-        renderWant();
-        document.getElementById(id)?.focus({preventScroll:true});
-        return;
-      }
-      if(id==='wpPlus'||id==='wpMinus'){
-        const beforeW=wallet(month);
-        let nextVal=0;
-        const update=()=>{
-          nextVal=count(day)+(id==='wpPlus'?1:-1);
-          return nextVal>=0&&nextVal<=9999&&saveClip(day,nextVal);
-        };
-        if(!(navigator.locks?await navigator.locks.request(clips,update):update()))return;
-        window.vaultetHaptic?.(id==='wpPlus'?10:6);
-        window.refreshPlayer?.();
-        document.getElementById(id)?.focus({preventScroll:true});
-        if(id==='wpPlus'){
-          const prog=window.vaultetCheckQuestProgress?.();
-          const afterW=wallet(month);
-          const tip=prog?.levelUp?'อัปเป็น Lv.'+prog.levelUp
-            :prog?.newQuest?'ผ่านเควส '+prog.newQuest
-            :nextVal===beforeW.min?'ครบเป้าวันนี้แล้ว · คลิปต่อไปเริ่มปลดล็อกสิทธิ์'
-            :afterW.unlocked>beforeW.unlocked?'ปลดล็อกสิทธิ์ Want +'+cash(afterW.unlocked-beforeW.unlocked)
-            :nextVal>beforeW.min&&afterW.raw>beforeW.raw?'เก็บเครดิต +'+cash(afterW.raw-beforeW.raw)+' (รอเพิ่มงบ)'
-            :'';
-          if(tip&&typeof vaultetSnack==='function')vaultetSnack(tip,{duration:2200,compact:true,dot:true});
-        }
-        return;
-      }
-      if(id==='wpSave'){
-        const checked=name=>[...root.querySelectorAll('[name='+name+']:checked')].map(x=>+x.value);
-        const cats=checked('wpCat').map(i=>names[i]),ids=checked('wpBudget').map(i=>w.rows[i].id);
-        const on=root.querySelector('#wpOn').checked;
-        const min=+root.querySelector('#wpMin').value,rate=toCents(root.querySelector('#wpRate').value);
-        if(!min||!rate||root.querySelector(':invalid')||(on&&!cats.length))return showToast('ตรวจเป้า อัตรา และเลือกหมวด Want');
+      if(!btn)return;
+      if(btn.id==='closeWantCfgBtn'){ov.classList.remove('open');return;}
+      if(btn.id==='wpCfgOpenBudget'){ov.classList.remove('open');openBudgetFor(month);return;}
+      if(btn.id==='wpSave'){
+        const cats=catInputs.filter(x=>x.checked).map(x=>names[+x.value]);
+        const ids=bdgInputs.filter(x=>x.checked).map(x=>w.rows[+x.value].id);
+        const on=modal.querySelector('#wpOn').checked;
+        const min=+modal.querySelector('#wpMin').value,rate=toCents(modal.querySelector('#wpRate').value);
+        if(!min||!rate||modal.querySelector(':invalid')||(on&&!cats.length))return showToast('ตรวจเป้า อัตรา และเลือกงบหรือหมวด Want');
         if(on&&ids.length){
           const matched=new Set();
           for(const b of w.rows.filter(row=>ids.includes(row.id))){
@@ -188,21 +214,141 @@
           }
         }
         if(!save(rules,{id:month,on,min,rate,cats,ids:ids.length?ids:null}))return;
-        cfgOpen=false;
+        ov.classList.remove('open');
         window.vaultetHaptic?.(10);
         window.refreshPlayer?.();
-        window.vaultetSnack?.('บันทึกกฎ Want แล้ว',{duration:2000,compact:true,dot:true});
+        window.vaultetSnack?.('บันทึกการตั้งค่า Want แล้ว',{duration:2000,compact:true,dot:true});
       }
     };
-    const dayInput=root.querySelector('#wpDay');
+    updateExample();
+    updateCatState();
+    ov.classList.add('open');
+  }
+
+  function renderWantHist(){
+    const ov=ensureOverlay('wantHistOverlay');
+    const modal=ov.querySelector('.sheet-modal');
+    const today=todayISO(),day=date||today,month=monthKey(day),w=wallet(month),n=count(day);
+    const esc=escapeHtml;
+    const histRows=read(clips)
+      .filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.id)&&x.id<=today&&x.n>0)
+      .sort((a,b)=>b.id.localeCompare(a.id))
+      .map(x=>`<button type="button" class="wp-hist-row${x.id===day?' is-on':''}" data-day="${x.id}"><span>${esc(thDay(x.id))}</span><strong>${Number(x.n)} คลิป</strong></button>`).join('');
+    modal.innerHTML=`<div class="modal-header"><span class="modal-title">ประวัติคลิป YouTube</span><button class="close-btn" id="closeWantHistBtn" type="button" aria-label="ปิด">${IC_CLOSE}</button></div>
+      <div class="wp-sheet-body">
+        <div class="wp-hist-edit">
+          <div class="wp-head"><label class="field-label" for="wpDay">วันที่ที่เลือก</label>${date?'<button type="button" id="wpHistToday" class="wp-today-btn">กลับวันนี้</button>':''}</div>
+          <input type="date" required aria-label="วันที่คลิป" max="${today}" value="${day}" id="wpDay">
+          ${w.on?`<div class="wp-hist-step"><span>จำนวนคลิป · ${esc(thDay(day))}</span><div class="wp-stepper"><button type="button" data-hstep="-1" aria-label="ลดคลิป" ${!n?'disabled':''}>−</button><strong class="wp-count" aria-live="polite">${n}/${w.min}</strong><button type="button" data-hstep="1" aria-label="เพิ่มคลิป">+</button></div></div>`:''}
+        </div>
+        <div class="wp-hist-list">${histRows||'<small class="wp-empty">ยังไม่มีประวัติการจดคลิป</small>'}</div>
+      </div>`;
+    const dayInput=modal.querySelector('#wpDay');
     if(dayInput)dayInput.onchange=e=>{
       if(e.target.value&&e.target.value<=today&&e.target.validity.valid){
-        syncOpen();
-        date=e.target.value;
-        renderWant();
+        date=e.target.value===today?'':e.target.value;
+        renderWantHist();renderWant();
       }
     };
+    modal.onclick=async e=>{
+      const btn=e.target.closest('button');
+      if(!btn)return;
+      if(btn.id==='closeWantHistBtn'){ov.classList.remove('open');return;}
+      if(btn.id==='wpHistToday'){date='';renderWantHist();renderWant();return;}
+      if(btn.dataset.day){date=btn.dataset.day===today?'':btn.dataset.day;renderWantHist();renderWant();return;}
+      if(btn.dataset.hstep){
+        const st=Number(btn.dataset.hstep);
+        await stepClip(day,st,`#wantHistOverlay button[data-hstep="${st}"]`);
+      }
+    };
+  }
+  function openWantHist(){
+    const ov=ensureOverlay('wantHistOverlay');
+    renderWantHist();
+    ov.classList.add('open');
+  }
+
+  window.renderWant=()=>{
+    const root=document.getElementById('wantPanel');
+    if(!root)return;
+    const today=todayISO(),day=date||today,month=monthKey(day),w=wallet(month),n=count(day);
+    const esc=escapeHtml;
+    if(!w.on){
+      root.innerHTML=`<section class="v-card wp wp-off">
+        <div class="wp-head"><strong>สิทธิ์ Want</strong><button type="button" id="wpOpenCfg" class="wp-start-btn" data-enable="1">เปิดใช้งาน</button></div>
+        <p class="wp-intro">ทำคลิปเกินเป้าประจำวัน เพื่อปลดล็อกสิทธิ์ซื้อของจากงบเดิม</p>
+      </section>`;
+      root.onclick=e=>{if(e.target.closest('#wpOpenCfg'))openWantCfg(true);};
+      return;
+    }
+    const delta=Math.min(w.rate,w.cap-w.unlocked);
+    const next=!w.cap?'คลิปเกินเก็บเป็นเครดิต · ยังไม่ปลดล็อก'
+      :!delta?'เต็มเพดานแล้ว · คลิปเกินเก็บเป็นเครดิต'
+      :n<w.min?`อีก ${w.min-n} คลิปถึงเป้า · ถัดไป +${cash(delta)}`
+      :`คลิปถัดไปปลดล็อก +${cash(delta)}`;
+    const overAllow=w.spent>w.unlocked?w.spent-w.unlocked:0;
+    const overCap=w.cap&&w.spent>w.cap?w.spent-w.cap:0;
+    const pillHtml=overAllow?`<span class="wp-pill is-warn">เกินสิทธิ์ ${cash(overAllow)}</span>`
+      :(w.cap&&w.unlocked>=w.cap?'<span class="wp-pill is-ok">เต็มเพดานงบ</span>':'');
+    const missingCat=[...w.cats].some(c=>!CATS_BY_TYPE.expense.includes(c));
+    const warns=[];
+    let actionBtn='';
+    if(w.conflict){
+      warns.push('งบที่ผูกมีหมวดอื่นปนหรือเลือกงบซ้อน');
+      actionBtn='<button type="button" id="wpFixCfg" class="wp-link-btn">เลือกงบ Want ใหม่</button>';
+    }else if(!w.cap){
+      warns.push('ยังไม่มีงบหมวด Want ในเดือนนี้ · จดคลิปเก็บเครดิตไว้ก่อนได้');
+      actionBtn='<button type="button" id="wpOpenBudget" class="wp-link-btn">ไปตั้ง/แก้งบเดือนนี้</button>';
+    }else{
+      if(overCap)warns.push('เกินงบเดือนนี้ '+cash(overCap));
+      if(w.left>Math.max(0,readyCash()))warns.push('เงินพร้อมใช้หลังหักเงินกันไว้ต่ำกว่าสิทธิ์');
+      if(missingCat){
+        warns.push('หมวดเดิมหายไป โปรดเลือกใหม่');
+        actionBtn='<button type="button" id="wpFixCfg" class="wp-link-btn">เลือกงบ Want ใหม่</button>';
+      }
+    }
+    const creditHtml=w.raw>w.cap?`<div class="wp-credit">เครดิตจากคลิป ${cash(w.raw)} · เพิ่มงบเพื่อปลดล็อกเพิ่ม</div>`:'';
+    root.innerHTML=`<section class="v-card wp">
+      <div class="wp-head">
+        <div class="wp-head-l"><strong>สิทธิ์ Want</strong><span class="wp-month">${esc(thMonth(month))}</span>${date?'<button type="button" id="wpToday" class="wp-today-btn">กลับวันนี้</button>':''}</div>
+        <div class="wp-tools">
+          <button type="button" id="wpOpenHist" class="wp-icbtn" aria-label="ประวัติคลิปและแก้ไขวันที่" title="ประวัติคลิป">${IC_HIST}</button>
+          <button type="button" id="wpOpenCfg" class="wp-icbtn" aria-label="ตั้งค่า Want" title="ตั้งค่า Want">${IC_CFG}</button>
+        </div>
+      </div>
+      <div class="wp-wallet">
+        <div class="wp-wtop"><span class="wp-wlabel">เหลือใช้ได้</span>${pillHtml}</div>
+        <b class="wp-bal${overAllow?' is-warn':''}">${cash(w.left)}</b>
+        <progress max="${w.cap||1}" value="${w.unlocked}" aria-label="ปลดล็อกเทียบงบ"></progress>
+        <div class="wp-summary">ใช้ไป <strong>${cash(w.spent)}</strong> · ปลดล็อก <strong>${cash(w.unlocked)}</strong> / งบ <strong>${cash(w.cap)}</strong></div>
+        ${creditHtml}
+        ${warns.map(x=>`<p class="wp-warn">${esc(x)}</p>`).join('')}
+        ${actionBtn}
+      </div>
+      <div class="wp-clip-bar">
+        <div class="wp-clip-info">
+          <div class="wp-clip-day">${esc(thDay(day))} · YouTube</div>
+          <div class="wp-next">${next}</div>
+        </div>
+        <div class="wp-stepper">
+          <button type="button" id="wpMinus" aria-label="ลดคลิป" ${!n?'disabled':''}>−</button>
+          <strong class="wp-count" aria-live="polite">${n}/${w.min}</strong>
+          <button type="button" id="wpPlus" aria-label="เพิ่มคลิป">+</button>
+        </div>
+      </div>
+    </section>`;
+    root.onclick=async e=>{
+      const btn=e.target.closest('button');
+      if(!btn||!root.contains(btn))return;
+      const id=btn.id;
+      if(id==='wpOpenCfg'||id==='wpFixCfg'){openWantCfg(false);return;}
+      if(id==='wpOpenHist'){openWantHist();return;}
+      if(id==='wpOpenBudget'){openBudgetFor(month);return;}
+      if(id==='wpToday'){date='';renderWant();return;}
+      if(id==='wpPlus'||id==='wpMinus'){await stepClip(day,id==='wpPlus'?1:-1,'#'+id);}
+    };
   };
+
   const hint=document.createElement('div');
   hint.id='wantHint';hint.setAttribute('role','status');hint.hidden=true;
   document.querySelector('#catGrid').after(hint);
@@ -241,6 +387,9 @@
   }
   window.addEventListener('storage',e=>{
     queueMicrotask(preview);
-    if([rules,clips].includes(e.key)&&document.querySelector('#ux-game.active'))window.refreshPlayer?.();
+    if([rules,clips].includes(e.key)){
+      if(document.querySelector('#ux-game.active'))window.refreshPlayer?.();
+      if(document.getElementById('wantHistOverlay')?.classList.contains('open'))renderWantHist();
+    }
   });
 })();

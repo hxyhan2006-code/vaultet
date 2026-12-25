@@ -28,10 +28,17 @@ const shot=async name=>{
 await pg.click('#uxAvatarBtn');await pg.waitForTimeout(350);
 ok('opt in only',!await pg.isVisible('#wpPlus'));
 await shot('off');
-await pg.click('#wantPanel details:last-child summary');
-await pg.check('#wpOn');
-await pg.locator('#wantPanel label').filter({hasText:'คาเฟ่'}).first().click();
+await pg.click('#wpOpenCfg');
+await pg.waitForTimeout(250);
+ok('cfg sheet opens pre-enabled with switch and no fieldset',await pg.evaluate(()=>{
+  const ov=document.getElementById('wantCfgOverlay');
+  const sw=document.getElementById('wpOn');
+  return ov?.classList.contains('open')&&sw?.checked&&sw.classList.contains('v-switch')&&!ov.querySelector('fieldset');
+}));
+await pg.locator('#wantCfgOverlay .wp-bchip').first().click();
+await pg.waitForTimeout(150);
 await pg.click('#wpSave');
+await pg.waitForTimeout(250);
 await pg.click('#wpPlus');
 await pg.waitForFunction(n=>JSON.parse(localStorage.vaultet_want_clips_v1||"[]")[0]?.n===n,1);
 const balance=()=>pg.evaluate(()=>wantWallet(monthKey(todayISO())).left);
@@ -39,6 +46,7 @@ ok('first clip earns nothing',await balance()===0);
 await pg.click('#wpPlus');
 await pg.waitForFunction(n=>JSON.parse(localStorage.vaultet_want_clips_v1||"[]")[0]?.n===n,2);
 ok('one extra unlocks 100',await balance()===10000);
+ok('credit note hidden when not capped',!await pg.isVisible('#wantPanel .wp-credit'));
 await pg.evaluate(()=>scrollTo(0,0));
 for(const width of [360,393,430]){
   await pg.setViewportSize({width,height:Math.round(width*2.17)});
@@ -65,6 +73,7 @@ const checks=await pg.evaluate(()=>{
   budgets[0].enabled=false;out.disabled=w().cap===0;
   budgets[0].enabled=true;
   const rule=JSON.parse(localStorage.vaultet_want_rules_v1)[0];
+  delete rule.ids;
   rule.cats.push('custom');
   localStorage.vaultet_want_rules_v1=JSON.stringify([rule]);
   budgets.push(normalizeBudget({id:'b',category:'custom',amount:100.25}));
@@ -121,6 +130,7 @@ const checks=await pg.evaluate(()=>{
 for(const [name,value] of Object.entries(checks))ok(name,value);
 await shot('full');
 ok('cap notice', (await pg.innerText('.wp-next')).includes('เต็มเพดาน'));
+ok('credit note shown when capped',await pg.isVisible('#wantPanel .wp-credit'));
 await pg.evaluate(()=>{budgets[0].enabled=false;renderWant();});
 await shot('none');
 ok('no budget notice',(await pg.innerText('.wp-next')).includes('ยังไม่ปลดล็อก'));
@@ -142,22 +152,30 @@ await pg.click('#gameBody > details:first-of-type summary');
 await scrollShot('#gameBody > details:first-of-type','achievements');
 await pg.click('#gameBody > details:last-of-type summary');
 await scrollShot('.wp-log','history');
-await pg.click('#wantPanel details:last-child summary');
+await pg.click('#wpOpenCfg');
+await pg.waitForTimeout(250);
 await pg.fill('#wpMin','2');await pg.fill('#wpRate','75.25');
+ok('live example updates on input',await pg.evaluate(()=>{const t=document.getElementById('wpExample')?.textContent||'';return t.includes('ทำ 4 คลิปวันนี้')&&t.includes('+฿150.5');}));
 await scrollShot('#wpMin','rules');
-await pg.locator('fieldset:first-of-type label').filter({hasText:'งานอดิเรก'}).click();
-await pg.check('[name=wpBudget][value="0"]');await pg.check('[name=wpBudget][value="1"]');
+await pg.locator('#wantCfgOverlay .wp-bchip').nth(1).click();
+await pg.waitForTimeout(100);
 await scrollShot('#wpSave','settings');
 await pg.click('#wpSave');
+await pg.waitForTimeout(250);
 ok('custom and multi via UI',await pg.evaluate(()=>{
   const w=wantWallet(monthKey(todayISO()));
-  return w.cats.size===2&&w.cats.has('งานอดิเรก')&&w.selected.length===2&&w.cap===22500&&w.raw===0&&w.rate===7525;
+  return !document.getElementById('wantCfgOverlay').classList.contains('open')&&w.cats.size===2&&w.cats.has('งานอดิเรก')&&w.selected.length===2&&w.cap===22500&&w.raw===0&&w.rate===7525;
 }));
-await pg.click('#wantPanel details:first-of-type summary');
+await pg.click('#wpOpenHist');
+await pg.waitForTimeout(250);
 const yesterday=await pg.evaluate(()=>addDaysISO(todayISO(),-1));
 await pg.evaluate(d=>{const el=document.querySelector('#wpDay');el.value=d;el.dispatchEvent(new Event('change'));},yesterday);
-ok('date change',await pg.isVisible('#wpToday'));
-await pg.click('#wpToday');
+await pg.waitForTimeout(200);
+ok('date change',await pg.isVisible('#wpToday')&&await pg.isVisible('#wpHistToday'));
+await pg.click('#wpHistToday');
+await pg.waitForTimeout(200);
+await pg.click('#closeWantHistBtn');
+await pg.waitForTimeout(200);
 const other=await pg.context().newPage();
 await other.route(/accounts\.google|fonts\./,r=>r.abort());
 await other.addInitScript(()=>{window.fetch=async()=>new Response('{}')});
@@ -209,9 +227,9 @@ ok('wantHint uses calm ok state within allowance',await pg.evaluate(()=>{const h
 await pg.evaluate(()=>{closeForm();vaultetGo('game');});
 await pg.waitForTimeout(300);
 
-// ds126: calendar min/max blocks future dates and hides clear button
-if(!await pg.evaluate(()=>!!document.getElementById('wpHistDet')?.open)) await pg.click('#wantPanel details:first-of-type summary');
-await pg.waitForTimeout(200);
+// ds127: history sheet, calendar min/max, mini stepper, vaultetBackStep, and 1-tap grouped budget
+await pg.click('#wpOpenHist');
+await pg.waitForTimeout(250);
 await pg.click('.v-fbtn-auto[data-for="wpDay"]');
 await pg.waitForTimeout(250);
 const calCheck=await pg.evaluate(()=>{
@@ -226,20 +244,40 @@ const calCheck=await pg.evaluate(()=>{
 ok('wpDay calendar hides clear button and blocks future dates',!calCheck.hasClear&&calCheck.futureBlocked&&calCheck.nextDisabled);
 await pg.keyboard.press('Escape');
 await pg.waitForTimeout(200);
-
-// ds126: picking a past date or clicking + keeps history details open; saving settings closes cfg details
-const histBtn=pg.locator('#wpHistDet button[data-day]').first();
-await histBtn.click();
+await pg.locator('#wantHistOverlay .wp-hist-row').first().click();
 await pg.waitForTimeout(200);
-ok('selecting history date keeps wpHistDet open',await pg.evaluate(()=>!!document.getElementById('wpHistDet')?.open));
-await pg.click('#wpPlus');
+ok('selecting history row keeps wantHistOverlay open',await pg.evaluate(()=>document.getElementById('wantHistOverlay').classList.contains('open')));
+const prevClip=await pg.evaluate(()=>JSON.parse(localStorage.vaultet_want_clips_v1||'[]')[0]?.n||0);
+await pg.click('#wantHistOverlay button[data-hstep="1"]');
 await pg.waitForTimeout(250);
-ok('clicking + keeps wpHistDet open',await pg.evaluate(()=>!!document.getElementById('wpHistDet')?.open));
-await pg.click('#wantPanel details:last-child summary');
-await pg.waitForTimeout(200);
+ok('hist mini stepper updates clip and stays open',await pg.evaluate(p=>document.getElementById('wantHistOverlay').classList.contains('open')&&(JSON.parse(localStorage.vaultet_want_clips_v1||'[]')[0]?.n||0)===p+1,prevClip));
+const closedByBack=await pg.evaluate(()=>{const ok=vaultetBackStep();return ok&&!document.getElementById('wantHistOverlay').classList.contains('open');});
+ok('vaultetBackStep closes wantHistOverlay in 1 step',closedByBack);
+
+// ds127: 1-tap grouped budget chip auto-selects all its categories (prevents cap=0 trap)
+await pg.evaluate(()=>{
+  const m=monthKey(todayISO());
+  CATS_BY_TYPE.expense.push('ฟุ่มเฟือย','อื่นๆ');
+  budgets=[normalizeBudget({id:'grp',name:'ฟุ่มเฟือยและอื่นๆ',categories:['ฟุ่มเฟือย','อื่นๆ'],amount:500,month:m})];
+  localStorage.vaultet_want_rules_v1=JSON.stringify([{id:m,on:true,min:1,rate:10000,cats:['ฟุ่มเฟือย']}]);
+  refreshPlayer();
+});
+await pg.click('#wpOpenCfg');
+await pg.waitForTimeout(250);
+ok('partial grouped budget shows hint in cfg sheet',await pg.evaluate(()=>{const h=document.getElementById('wpCfgHint');return h&&!h.hidden&&h.textContent.includes('ฟุ่มเฟือยและอื่นๆ');}));
+await pg.locator('#wantCfgOverlay .wp-bchip').first().click();
+await pg.waitForTimeout(100);
 await pg.click('#wpSave');
 await pg.waitForTimeout(250);
-ok('saving Want rules closes wpCfgDet',await pg.evaluate(()=>!document.getElementById('wpCfgDet')?.open));
+ok('1-tap grouped budget yields full 500 cap',await pg.evaluate(()=>{
+  const w=wantWallet(monthKey(todayISO()));
+  return !w.conflict&&w.cap===50000&&w.cats.has('ฟุ่มเฟือย')&&w.cats.has('อื่นๆ');
+}));
+ok('no details markers inside wantPanel and game uses v-g-det chevrons',await pg.evaluate(()=>{
+  const dets=[...document.querySelectorAll('#gameBody > details.v-g-det')];
+  const expEl=document.querySelector('#gameHero .v-g-exp');
+  return !document.querySelector('#wantPanel details')&&dets.length===2&&dets.every(d=>d.querySelector('summary .v-chev'))&&(!expEl||expEl.getBoundingClientRect().height<=24);
+}));
 
 // ds126: decrementing clips to 0 removes record so backup merge can restore it
 const zeroMerge=await pg.evaluate(async()=>{
@@ -308,11 +346,11 @@ const questChecks=await pg.evaluate(()=>{
   const junDayRows=logRows.filter(t=>t.includes('บันทึกหรือปิดวัน')&&t.includes('มิถุนายน'));
   out.groupedLog=junDayRows.length===1&&junDayRows[0].includes('(4 วัน)')&&junDayRows[0].includes('+40');
   out.clipLabel=logRows.some(t=>t.includes('ทำคลิปครบเป้า 5 วัน'));
-  const badCls=[...document.querySelectorAll('#wantPanel *, #wantHint, #gameBody *')].some(el=>{
+  const badCls=[...document.querySelectorAll('#wantPanel *, #wantHint, #gameBody *, #wantCfgOverlay *, #wantHistOverlay *')].some(el=>{
     const c=typeof el.className==='string'?el.className:(el.className?.baseVal||'');
     return /primary|income|positive|expense|negative/.test(c);
   });
-  const hasMark=/[✓✔✗✕]/.test((document.getElementById('gameBody')?.innerText||'')+(document.getElementById('wantHint')?.innerText||''));
+  const hasMark=/[✓✔✗✕]/.test((document.getElementById('gameBody')?.innerText||'')+(document.getElementById('wantHint')?.innerText||'')+(document.getElementById('wantCfgOverlay')?.textContent||'')+(document.getElementById('wantHistOverlay')?.textContent||''));
   out.hygiene=!badCls&&!hasMark;
   todayISO=realToday;
   return out;

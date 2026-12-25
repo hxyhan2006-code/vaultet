@@ -197,7 +197,7 @@
 // ===== แถวที่แตะแล้วกาง (details) ในการ์ดงบและหน้ารายงาน: กาง/พับแบบนุ่ม เปิดได้ทีละแถว (ds81) =====
 (function(){
   const ROWS = "details.v-brow-c, details.v-rcat";   // เปิดได้ทีละแถวในกลุ่มเดียวกัน
-  const SIMPLE = "details.v-assets, details.v-loan-hist, details.v-loan-done, details.v-debt-more, details.v-rmore";   // กางพับนุ่ม ไม่ปิดอันอื่น
+  const SIMPLE = "details.v-assets, details.v-loan-hist, details.v-loan-done, details.v-debt-more, details.v-rmore, details.v-g-det";   // กางพับนุ่ม ไม่ปิดอันอื่น
   const calm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   function closedHeight(d){ d.open = false; const h = d.offsetHeight; d.open = true; return h; }
   function animate(d, toOpen){

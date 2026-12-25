@@ -3,6 +3,7 @@
 (function(){
   const esc = s => escapeHtml(String(s == null ? "" : s));
   const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 .9-1.5V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5.9H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>';
+  const CHEV = '<svg class="v-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
   function ensureView(){
     const v = document.getElementById("ux-game");
@@ -136,7 +137,7 @@
           <div class="v-g-name">${esc(profileName() || "ผู้เล่น")}</div>
           <div class="v-g-rank">${esc(r.rank)}</div>
           <div class="v-bar v-q-bar"><i style="width:${r.expPct}%;background:var(--v-accent)"></i></div>
-          <div class="v-g-exp">สะสม ${fmt(r.totalExp)} EXP · ${fmt(r.expInLevel)} / ${fmt(r.expForNext)} สู่อีกระดับ</div>
+          <div class="v-g-exp">${fmt(r.totalExp)} EXP · ${fmt(r.expInLevel)}/${fmt(r.expForNext)} ถัดไป</div>
         </div>
         <button type="button" class="v-iconbtn" id="gameSettingsBtn" aria-label="ตั้งค่า">${GEAR}</button>
       </section>
@@ -158,12 +159,16 @@
         <div class="v-q-ghead"><span>เควสเดือนนี้</span></div>${r.monthly.filter(q => q.exp).map(questRowHtml).join("")}
       </section>
       ${statusSec}
-      <details class="v-card v-g-sec">
-        <summary>หมุดหมาย · <span class="v-q-gcnt">ผ่านแล้ว ${r.milestonesDone}/${r.milestonesTotal}</span></summary>${allMs.map(questRowHtml).join("")}
+      <details class="v-card v-g-sec v-g-det">
+        <summary><span class="v-g-sum-t">หมุดหมาย · <span class="v-q-gcnt">ผ่านแล้ว ${r.milestonesDone}/${r.milestonesTotal}</span></span>${CHEV}</summary>
+        <div class="v-g-det-body">${allMs.map(questRowHtml).join("")}</div>
       </details>
-      <details class="v-card v-g-sec"><summary>ประวัติ EXP · ${fmt(r.totalExp)}</summary>
-        <small>เลเวลสะท้อนกิจกรรม · เมื่อแก้รายการจะปรับความคืบหน้า แต่รางวัลเดิมยังอยู่</small>
-        <div class="wp-log">${buildAwardLogHtml(r)}</div>
+      <details class="v-card v-g-sec v-g-det">
+        <summary><span class="v-g-sum-t">ประวัติ EXP · ${fmt(r.totalExp)}</span>${CHEV}</summary>
+        <div class="v-g-det-body">
+          <small>เลเวลสะท้อนกิจกรรม · เมื่อแก้รายการจะปรับความคืบหน้า แต่รางวัลเดิมยังอยู่</small>
+          <div class="wp-log">${buildAwardLogHtml(r)}</div>
+        </div>
       </details>`;
     window.renderWant();
   }
