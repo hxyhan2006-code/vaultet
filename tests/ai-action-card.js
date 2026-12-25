@@ -117,6 +117,35 @@ ok('ds111: transfer updates both account balances', afterTr.b1 === ds111.balBefo
 await click(trIdx, 'undo'); await pg.waitForTimeout(150);
 const afterUndo = await pg.evaluate(() => ({ b1: computeAccountBalance('a1'), b2: computeAccountBalance('a2') }));
 ok('ds111: transfer undo restores both account balances', afterUndo.b1 === ds111.balBefore1 && afterUndo.b2 === ds111.balBefore2);
+// ds128: saving entry linked to a specific Savings Goal (reject unknown, confirm + undo)
+const ds128 = await pg.evaluate(() => {
+  localStorage.setItem('vaultet_goals_v1', JSON.stringify([{ id: 'g_nb', name: 'โน้ตบุ๊ก', target: 30000, saved: 5000, deadline: '' }]));
+  const badGoal = sanitizeAiAction({ type: 'add_entry', entryType: 'saving', category: 'เงินออม', goal: 'ไม่มีจริง', amount: 1000, date: todayISO() });
+  const goodGoal = sanitizeAiAction({ type: 'add_entry', entryType: 'saving', category: 'เงินออม', goal: 'โน้ตบุ๊ก', amount: 2500, date: todayISO() });
+  const h = loadAIChatHistory();
+  h.push({ role: 'model', text: 'เสนอเติมเป้าหมายให้ครับ', actions: [goodGoal] });
+  saveAIChatHistoryForChat(loadAllChats().activeId, h);
+  renderAiChatBubbles();
+  const cards = document.querySelectorAll('.v-act-card');
+  const cardText = cards[cards.length - 1] ? cards[cards.length - 1].innerText : '';
+  return { badGoal, goodGoal, cardText, nCards: cards.length, goalCat: GOAL_CAT };
+});
+ok('ds128: unknown goal rejected by sanitizeAiAction', ds128.badGoal === null);
+ok('ds128: valid goal matched with goalId, goalName, and GOAL_CAT', !!(ds128.goodGoal && ds128.goodGoal.goalId === 'g_nb' && ds128.goodGoal.goalName === 'โน้ตบุ๊ก' && ds128.goodGoal.category === ds128.goalCat));
+ok('ds128: goal saving card renders goal name without checkmarks', /เป้าหมาย "โน้ตบุ๊ก"/.test(ds128.cardText) && !/[✓✔✗✕]/.test(ds128.cardText));
+const gIdx = ds128.nCards - 1;
+await click(gIdx, 'ok'); await pg.waitForTimeout(150);
+const afterGoal = await pg.evaluate(() => ({
+  hasEntry: entries.some(e => e.type === 'saving' && e.goalId === 'g_nb' && e.category === GOAL_CAT && e.amount === 2500),
+  saved: goalSaved(readGoals()[0])
+}));
+ok('ds128: goal saving action commits entry and updates goalSaved to 7500', afterGoal.hasEntry && afterGoal.saved === 7500);
+await click(gIdx, 'undo'); await pg.waitForTimeout(150);
+const afterGoalUndo = await pg.evaluate(() => ({
+  hasEntry: entries.some(e => e.type === 'saving' && e.goalId === 'g_nb' && e.amount === 2500),
+  saved: goalSaved(readGoals()[0])
+}));
+ok('ds128: goal saving undo removes entry and restores goalSaved to 5000', !afterGoalUndo.hasEntry && afterGoalUndo.saved === 5000);
 ok('toast ไม่มีติ๊ก',native.msgs.every(m=>!/[✓✔]/.test(m)));
 ok('ไม่มี error',errs.length===0);
 await b.close();srv.close();

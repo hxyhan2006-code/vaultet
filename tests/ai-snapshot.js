@@ -86,5 +86,46 @@ ok('ds111: historical note keyword lookup finds last-year entries', !!(p4.qCar &
 ok('ds111: yearly lookup returns periodSummary with byMonth', !!(p4.qYear && p4.qYear.periodSummary && Array.isArray(p4.qYear.periodSummary.byMonth) && p4.qYear.periodSummary.byMonth.length >= 2));
 ok('ds111: casual greeting returns null lookup (no prompt bloat)', p4.qCasual === null);
 ok('ds111: prompt unlocks arithmetic, injects queryLookup once, and strips duplicate from snapshot', p4.hasLookupInPrompt && p4.noOldBan && p4.slimDropsLookup);
+// ds128: want, player, recurringExpenses.list, goal id + brain goals fix, live queryContext + wantCheck, deduped proactive prompt
+const p5 = await pg.evaluate(() => {
+  const mk = monthKey(todayISO());
+  localStorage.setItem('vaultet_want_rules_v1', JSON.stringify([{ id: mk, on: true, min: 1, rate: 10000, cats: ['คาเฟ่'] }]));
+  localStorage.setItem('vaultet_want_clips_v1', JSON.stringify([{ id: todayISO(), n: 3 }]));
+  budgets.push({ id: 'bw1', kind: 'expense', category: 'คาเฟ่', categories: ['คาเฟ่'], name: 'คาเฟ่', amount: 1000, period: 'monthly', month: mk, enabled: true });
+  saveBudgets();
+  recurringExpenses.push({ id: 'rec1', name: 'ค่าเน็ต', amount: 599, category: 'กิน', accountId: 'a1', frequency: 'monthly', nextDueDate: addDaysISO(todayISO(), 3), startDate: todayISO(), status: 'active', reservedItemId: '' });
+  saveRecurring();
+  const s = buildFinancialSnapshot();
+  const brain = buildFinancialBrainContext(s, {});
+  const qcAff = buildAdvisorQueryContext('ซื้อหูฟัง 500 ไหวไหม', s, {});
+  const sysAff = buildAIChatSystemPrompt(s, {}, 'ซื้อหูฟัง 500 ไหวไหม');
+  const sysAlloc = buildAIChatSystemPrompt(s, {}, 'สมมติเดือนนี้มีเงินเข้า 25000');
+  const sysCasual = buildAIChatSystemPrompt(s, {}, 'สวัสดี');
+  const proPrompt = buildProactiveSystemPrompt(evaluateProactiveRules(s, {}), s, {});
+  const expClips = Math.ceil(Math.max(0, Math.round((s.want.spent + 500 - s.want.rawCredit) * 100)) / Math.round(s.want.ratePerExtraClip * 100));
+  const expExceedsCap = (s.want.spent + 500) > s.want.cap;
+  return {
+    want: s.want,
+    player: s.player,
+    recBill: (s.recurringExpenses && s.recurringExpenses.list || []).find(r => r.name === 'ค่าเน็ต') || null,
+    goalId: s.goals[0] && s.goals[0].id,
+    brainGoals: brain.goals,
+    qcAff,
+    expClips,
+    expExceedsCap,
+    affHasCtx: sysAff.includes('"mode":"affordability"') && sysAff.includes('"wantCheck"'),
+    allocHasCtx: sysAlloc.includes('"mode":"income_allocation"'),
+    casualNoCtx: !sysCasual.includes('"queryContext"'),
+    promptClean: !sysCasual.includes('set_brain_targets') && sysCasual.includes('want (ระบบสิทธิ์ใช้จ่าย Want') && sysCasual.includes('player (เลเวล') && sysCasual.includes('recurringExpenses.list') && sysCasual.includes('"goal":"ชื่อเป้าหมาย'),
+    proNoDup: !proPrompt.includes('Financial Brain Context:') && proPrompt.includes('Financial Snapshot:') && (proPrompt.split('"netWorth":{').length - 1 === 1)
+  };
+});
+ok('ds128: snapshot includes want summary (unlocked 200 / cap 1000 / 3 clips today)', !!(p5.want && p5.want.on === true && p5.want.todayClips === 3 && p5.want.todayGoalMet === true && p5.want.unlocked === 200 && p5.want.cap === 1000 && p5.want.categories.includes('คาเฟ่')));
+ok('ds128: snapshot includes compact player summary with quests', !!(p5.player && p5.player.level >= 1 && typeof p5.player.rank === 'string' && Array.isArray(p5.player.weeklyQuests) && Array.isArray(p5.player.monthlyQuests)));
+ok('ds128: snapshot includes itemized active recurring bill', !!(p5.recBill && p5.recBill.amount === 599 && p5.recBill.daysUntil === 3 && p5.recBill.status === 'upcoming'));
+ok('ds128: goals expose id and buildFinancialBrainContext carries real goals', p5.goalId === 'g1' && Array.isArray(p5.brainGoals) && p5.brainGoals.length === 1 && p5.brainGoals[0].name === 'โน้ตบุ๊ก');
+ok('ds128: live chat prompt wires queryContext + wantCheck (and omits on casual greeting)', p5.affHasCtx && p5.allocHasCtx && p5.casualNoCtx && p5.qcAff.wantCheck && p5.qcAff.wantCheck.extraClipsNeeded === p5.expClips && p5.qcAff.wantCheck.exceedsBudgetCap === p5.expExceedsCap);
+ok('ds128: system prompt drops set_brain_targets and documents want/player/recurring/goal', p5.promptClean);
+ok('ds128: proactive prompt removes duplicate Financial Brain Context snapshot dump', p5.proNoDup);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

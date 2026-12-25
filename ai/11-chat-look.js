@@ -29,6 +29,15 @@
       }
     }catch(e){}
     try{
+      if(typeof wantWallet === "function" && typeof monthKey === "function" && typeof todayISO === "function"){
+        const w = wantWallet(monthKey(todayISO()));
+        if(w && w.on){
+          if(w.spent > w.unlocked) push("สิทธิ์ Want เดือนนี้เกินแล้ว ควรปรับแผนยังไงดี", "pie");
+          else push("เช็กสิทธิ์ Want เดือนนี้กับงบที่เหลือให้หน่อย", "sum");
+        }
+      }
+    }catch(e){}
+    try{
       if(typeof getUpcomingOccurrences === "function"){
         const up = getUpcomingOccurrences("7d");
         const nm = up && up.length ? String((up[0].r || up[0]).name || "").trim() : "";

@@ -310,8 +310,11 @@ function buildProactiveSystemPrompt(evalResult, snapshot, profile){
   }
   lines.push("", "Advisor Intelligence (Top priorities + evidence + action):", JSON.stringify(evalResult.intelligence||{}));
   lines.push("", "Findings (เรียงตามความสำคัญแล้ว):", JSON.stringify(evalResult.findings));
-  lines.push("", "Financial Snapshot:", JSON.stringify(snapshot));
-  lines.push("", "Financial Brain Context:", JSON.stringify(buildFinancialBrainContext(snapshot, profile)));
+  const slim = typeof slimSnapshotForPrompt === "function" ? slimSnapshotForPrompt(snapshot) : snapshot;
+  lines.push("", "Financial Snapshot:", JSON.stringify(slim));
+  const mem = (profile?.permissions?.memory === false || typeof selectMemoryForPrompt !== "function" || typeof formatMemoryForPrompt !== "function")
+    ? [] : formatMemoryForPrompt(selectMemoryForPrompt(40));
+  if(mem.length) lines.push("", "Long-term Memory:", JSON.stringify(mem));
   return lines.filter(l => l !== null).join("\n");
 }
 

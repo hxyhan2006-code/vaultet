@@ -63,11 +63,66 @@ function getGoalsForAI(){
     const today=new Date(); today.setHours(0,0,0,0);
     return g.filter(x=>x&&x.name).map(x=>{
       const target=Number(x.target)||0, saved=goalSaved(x), remaining=Math.max(0,target-saved);
-      const o={ name:String(x.name), targetAmount:target, saved, remaining, progressPct:target>0?Math.min(100,Math.round(saved/target*100)):null };
+      const o={ id:String(x.id||""), name:String(x.name), targetAmount:target, saved, remaining, progressPct:target>0?Math.min(100,Math.round(saved/target*100)):null };
       if(x.deadline){ o.deadline=x.deadline; const d=Math.ceil((new Date(x.deadline+"T00:00:00")-today)/86400000); if(isFinite(d)) o.daysLeft=d; }
       return o;
     });
   }catch(e){ return []; }
+}
+// สรุประบบ Want และคลิป YouTube เดือนปัจจุบัน (อ่านอย่างเดียว ไม่สร้างเงินปลอม)
+function getWantForAI(){
+  if(typeof wantWallet !== "function") return null;
+  try{
+    const today = todayISO(), mk = monthKey(today), w = wantWallet(mk);
+    if(!w || !w.on) return { on: false };
+    const raw = JSON.parse(localStorage.getItem("vaultet_want_clips_v1") || "[]");
+    const rows = Array.isArray(raw) ? raw.filter(r => typeof r?.id === "string") : [];
+    const dedup = [...new Map(rows.map(x => [x.id, x])).values()]
+      .filter(x => isValidISODate(x.id) && monthKey(x.id) === mk && x.id <= today && Number.isInteger(x.n) && x.n >= 0 && x.n <= 9999);
+    const todayClips = (dedup.find(x => x.id === today)?.n) || 0;
+    const monthTotalClips = dedup.reduce((s, x) => s + x.n, 0);
+    const monthExtraClips = dedup.reduce((s, x) => s + Math.max(0, x.n - w.min), 0);
+    return {
+      on: true,
+      month: mk,
+      minClipsPerDay: w.min,
+      ratePerExtraClip: w.rate / 100,
+      categories: [...w.cats],
+      todayClips,
+      todayGoalMet: todayClips >= w.min,
+      monthTotalClips,
+      monthExtraClips,
+      unlocked: w.unlocked / 100,
+      cap: w.cap / 100,
+      spent: w.spent / 100,
+      remaining: w.left / 100,
+      overAllowance: Math.max(0, w.spent - w.unlocked) / 100,
+      rawCredit: w.raw / 100,
+      cappedCreditWaiting: Math.max(0, w.raw - w.cap) / 100,
+      conflict: !!w.conflict,
+    };
+  }catch(e){ return null; }
+}
+// สรุปเลเวล สตรีค และเควสปัจจุบันแบบกระชับ (ไม่รวมประวัติรางวัลทั้งหมด)
+function getPlayerForAI(){
+  if(typeof computeVaultetRhythm !== "function") return null;
+  try{
+    const r = computeVaultetRhythm();
+    const pickQ = q => ({ title: q.title, status: q.status, done: !!q.done, pct: q.pct });
+    return {
+      level: r.level,
+      rank: r.rank,
+      totalExp: r.totalExp,
+      streak: r.streak,
+      bestStreak: r.bestStreak,
+      noSpendToday: !!r.noSpendToday,
+      questsDone: r.doneQ,
+      questsTotal: r.totalQ,
+      weeklyQuests: (r.weekly || []).map(pickQ),
+      monthlyQuests: (r.monthly || []).filter(q => q.exp).map(pickQ),
+      nextMilestones: (r.nextMilestones || []).map(pickQ),
+    };
+  }catch(e){ return null; }
 }
 // สรุปรายเดือนย้อนหลัง n เดือนที่ครบแล้ว แยกหมวดรายจ่ายครบทุกหมวด — ให้ AI ตอบเรื่องแนวโน้มและรวมยอดได้แม่นยำโดยไม่ต้องส่งรายการดิบ
 function buildMonthlyHistory(n){
@@ -189,7 +244,30 @@ function buildFinancialSnapshot(){
     },
     budgetSummary: budgetBoth,
     emergencyFund: computeEmergencyFund(),
-    recurringExpenses: { monthlyEstimated:computeMonthlyRecurringCost(), upcoming:getUpcomingSummary() },
+    recurringExpenses: {
+      monthlyEstimated: computeMonthlyRecurringCost(),
+      upcoming: getUpcomingSummary(),
+      list: getActiveRecurring()
+        .slice()
+        .sort((a, b) => String(a.nextDueDate || "").localeCompare(String(b.nextDueDate || "")))
+        .slice(0, 25)
+        .map(r => {
+          const link = typeof getReservedLinkInfo === "function" ? getReservedLinkInfo(r) : null;
+          const o = {
+            name: r.name,
+            amount: Number(r.amount) || 0,
+            category: r.category || "",
+            frequency: r.frequency || "monthly",
+            nextDueDate: r.nextDueDate || "",
+            status: getDueStatus(r),
+            daysUntil: daysUntil(r.nextDueDate),
+          };
+          if(link) o.reservedAmount = link.reservedAmount;
+          return o;
+        }),
+    },
+    want: getWantForAI(),
+    player: getPlayerForAI(),
     goals: getGoalsForAI(),
     portfolio: (window.vaultetPortfolioForAI && window.vaultetPortfolioForAI()) || null,
     monthlyHistory: buildMonthlyHistory(6),
