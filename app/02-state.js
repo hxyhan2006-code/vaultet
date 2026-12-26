@@ -75,7 +75,7 @@ function dayHeading(iso){
   const t = new Date(); t.setHours(0,0,0,0);
   const [y,m,d] = iso.split("-").map(Number);
   const diff = Math.round((t - new Date(y, m-1, d)) / 86400000);
-  return diff===0 ? "วันนี้" : diff===1 ? "เมื่อวาน" : dayLabel(iso);
+  return diff===0 ? "วันนี้" : diff===1 ? "เมื่อวาน" : (y !== t.getFullYear() ? `${dayLabel(iso)} ${y+543}` : dayLabel(iso));
 }
 function escapeHtml(s){
   const d = document.createElement("div");

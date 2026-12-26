@@ -15,14 +15,8 @@
   const CHEV_R = '<svg class="v-rcat-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   const K = "vaultet_ui_report_v1";
   const st = { mode: "month", off: 0, type: "expense", acc: "", other: "3m", cs: "", ce: "", chart: "single" };
-  try{
-    const s = JSON.parse(localStorage.getItem(K) || "{}");
-    if(TYPES[s.type]) st.type = s.type;
-    if(["week","month","year","other"].includes(s.mode)) st.mode = s.mode;
-    if(s.other) st.other = s.other;
-    if(["single","flow"].includes(s.chart)) st.chart = s.chart;
-  }catch(e){}
-  const save = () => { try{ localStorage.setItem(K, JSON.stringify({ mode: st.mode, type: st.type, other: st.other, chart: st.chart })); }catch(e){} };
+  try{ localStorage.removeItem(K); }catch(e){}
+  const save = () => {};
 
   // ขอบขวาของหน้าต่าง 6 ช่วง: กดแท่งที่อยู่ในหน้าต่างจะไม่เลื่อนหนีนิ้ว, เลื่อนเฉพาะตอนกดเกินขอบ
   let winEnd = 0;
@@ -456,4 +450,9 @@
     if(moreDetails && moreDetails.open) ensureCompareRendered();
   });
   window.vaultetReportState = st;
+  window.vaultetResetReportState = () => {
+    st.mode = "month"; st.off = 0; st.type = "expense"; st.acc = ""; st.other = "3m"; st.cs = ""; st.ce = ""; st.chart = "single"; winEnd = 0;
+    const md = document.getElementById("vRepMore"); if(md) md.open = false;
+    notifyVaultetViewChanged("analysis");
+  };
 })();

@@ -424,8 +424,8 @@ function accountNameForRow(accountId){
   return accounts.find(a=>a.id===accountId)?.name || "";
 }
 // เงินให้ยืม (เก็บแยกจากรายการ) ดึงมาแสดงในหน้ารายการเท่านั้น ไม่นับเป็นรายจ่าย/ไม่อยู่ในข้อมูลรายการจริง
-function loanListRows(q){
-  return loans.filter(l => l.date && monthKey(l.date) === selectedMonth && (!q || (l.person||"").toLowerCase().includes(q) || (l.note||"").toLowerCase().includes(q)))
+function loanListRows(q, allMonths){
+  return loans.filter(l => l.date && (allMonths || monthKey(l.date) === selectedMonth) && (!q || (l.person||"").toLowerCase().includes(q) || (l.note||"").toLowerCase().includes(q)))
     .map(l => ({ id:"loan:"+l.id, type:"loan", date:l.date, amount:l.amount, category:"ให้ยืม "+(l.person||""), note:l.note||"", accountId:l.accountId }));
 }
 // ชุดไอคอนหมวดและประเภทรายการ (Style A, ds102) — ใช้ร่วมกันระหว่างรายการและฟอร์มเพิ่มรายการ

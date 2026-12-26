@@ -155,7 +155,7 @@ document.getElementById("searchInput").addEventListener("input", (e) => {
   searchQuery = e.target.value;
   txVisibleLimit = 20;
   clearTimeout(_searchDebounceTimer);
-  if(!searchQuery.trim()){ renderListOnly(); return; }
+  if(!searchQuery.trim()){ searchAllMonths = false; renderListOnly(); return; }
   _searchDebounceTimer = setTimeout(() => renderListOnly(), 120);
 });
 document.getElementById("backupNowBtn").addEventListener("click", () => {

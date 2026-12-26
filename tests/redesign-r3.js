@@ -183,10 +183,10 @@ await goLast();
 await pg.click('.v-date-sheet .v-date-day >> text="28"'); await pg.waitForTimeout(300);
 ok('custom range = whole last month (จ่าย 1,000)', (await tx('.v-rtab >> nth=0')).includes('฿1,000') && /–/.test(await tx('#vRepLabel')));
 
-// โหมดและมุมมองกราฟจำไว้ข้ามการเปิดแอป
+// เปิดแอปใหม่จะเริ่มที่ค่าเริ่มต้น (เดือนนี้ + รายจ่าย) เสมอ
 await pg.click('.v-rseg [data-mode="year"]'); await pg.waitForTimeout(150); await pg.click('.v-rtab[data-type="saving"]'); await pg.waitForTimeout(150);
 await pg.reload(); await pg.waitForTimeout(900); await pg.click('.ux-bottom-item[data-page="analysis"]'); await pg.waitForTimeout(300);
-ok('mode and type tab are remembered', await pg.evaluate(()=>document.querySelector('.v-rseg [data-mode="year"]').classList.contains('is-on') && document.querySelector('.v-rtab[data-type="saving"]').classList.contains('is-on')));
+ok('reload resets report to default month + expense', await pg.evaluate(()=>document.querySelector('.v-rseg [data-mode="month"]').classList.contains('is-on') && document.querySelector('.v-rtab[data-type="expense"]').classList.contains('is-on')));
 
 // เทียบแบบกำหนดเอง (ของเดิม) ยังใช้ได้ในส่วนพับ
 await pg.click('#vRepMore summary'); await pg.waitForTimeout(200);

@@ -30,8 +30,9 @@ ok('old shortcut grid hidden, money rows shown (ds52)', !(await pg.isVisible('#v
 // assets
 await pg.click('#vAssets summary'); ok('assets opens', await pg.evaluate(()=>document.getElementById('vAssets').open));
 await pg.screenshot({path:shots+'assets-open.png'});
-await pg.reload(); await pg.waitForTimeout(800); await pg.click('.ux-bottom-item[data-page="plan"]'); await pg.waitForTimeout(300); ok('assets state persists', await pg.evaluate(()=>document.getElementById('vAssets').open));
-await pg.click('#vAssets summary');
+await pg.reload(); await pg.waitForTimeout(800);
+ok('reload lands on home without hash', await pg.evaluate(()=>document.getElementById('ux-home').classList.contains('active') && !location.hash));
+await pg.click('.ux-bottom-item[data-page="plan"]'); await pg.waitForTimeout(300); ok('assets resets closed on open', await pg.evaluate(()=>!document.getElementById('vAssets').open));
 // แถวในหน้าเงินของฉันเปิดหน้าต่างเดิม (แทนทางลัด)
 for (const [sel,name,ov] of [['#vMoneyPfRow','portfolio',null],['#vMoneyDebtTile','debts','debtsOverlay'],['#vMoneyAccounts [data-act="accounts"]','accounts','accountsOverlay'],['#vMoneyReservedRow','reserved','reservedOverlay'],['#vMoneyLoanTile','loans','loansOverlay']]) {
   await pg.click(sel); await pg.waitForTimeout(400);
@@ -118,5 +119,82 @@ ok('know card: all acked with AI advice auto-collapses with clear summary and un
   await pg.evaluate(()=>{ localStorage.removeItem('vaultet_advisor_ack_v1'); localStorage.removeItem('vaultet_ui_know_state_v1'); });
   return autoFold && opened;
 })());
+// ds134 (1): cold launch cleans legacy UI state keys and always opens home folded
+await pg.evaluate(()=>{
+  localStorage.setItem('vaultet_ui_budget_open_v1','1');
+  localStorage.setItem('vaultet_ui_upcoming_open_v1','1');
+  localStorage.setItem('vaultet_ui_know_state_v1',JSON.stringify({sig:'a:1',open:true}));
+  localStorage.setItem('vaultet_ui_assets_open_v1','1');
+  localStorage.setItem('vaultet_ui_report_v1',JSON.stringify({mode:'year',type:'saving'}));
+  vaultetGo('more');
+});
+await pg.reload(); await pg.waitForTimeout(800);
+ok('ds134: cold launch clears legacy UI keys and opens home with cards folded', await pg.evaluate(()=>{
+  const keys=['vaultet_ui_budget_open_v1','vaultet_ui_upcoming_open_v1','vaultet_ui_know_state_v1','vaultet_ui_assets_open_v1','vaultet_ui_report_v1'];
+  const gone=keys.every(k=>localStorage.getItem(k)===null);
+  const home=document.getElementById('ux-home').classList.contains('active') && !location.hash;
+  const bCol=document.getElementById('budgetDashboardCard').classList.contains('is-collapsed');
+  const uCol=document.getElementById('upcomingCard').classList.contains('is-collapsed');
+  return gone && home && bCol && uCol;
+}));
+// ds134 (2): warm resume reset closes overlays, folds cards, clears search/month, returns home
+await pg.evaluate(()=>{
+  const up=document.getElementById('upcomingCard'), ul=document.getElementById('upcomingPreviewList');
+  if(up&&ul){ up.style.display='block'; ul.innerHTML='<div class="networth-sub"><span>Netflix</span><span>฿169</span></div>'; up.classList.remove('is-collapsed'); up.setAttribute('aria-expanded','true'); }
+  document.getElementById('vAssets').open=true;
+  document.getElementById('accountsOverlay').classList.add('open');
+  selectedMonth='2026-10';
+  searchQuery='Open'; searchAllMonths=true;
+  document.getElementById('searchInput').value='Open';
+  vaultetGo('list');
+});
+await pg.waitForTimeout(150);
+ok('ds134: warm resume resets overlays, folds, search, month, and navigates home', await pg.evaluate(()=>{
+  const did=window.vaultetResetToFreshStart();
+  return did &&
+    document.getElementById('ux-home').classList.contains('active') &&
+    !document.getElementById('accountsOverlay').classList.contains('open') &&
+    document.getElementById('upcomingCard').classList.contains('is-collapsed') &&
+    !document.getElementById('vAssets').open &&
+    searchQuery==='' && document.getElementById('searchInput').value==='' && searchAllMonths===false &&
+    selectedMonth===monthKey(todayISO());
+}));
+// ds134 (3): safety guard skips warm resume while typing an amount in the add form
+ok('ds134: warm resume skips reset when user is typing in add form', await pg.evaluate(()=>{
+  openForm(null);
+  document.getElementById('amount').value='250';
+  const did=window.vaultetResetToFreshStart();
+  const stillOpen=document.getElementById('overlay').classList.contains('open');
+  closeForm();
+  return did===false && stillOpen;
+}));
+// ds134 (4): cross-month search allows "ดูทุกเดือน" even when current month has 0 matches
+await pg.evaluate(()=>{
+  entries.push({id:'old_or',type:'expense',category:'งาน',amount:372,note:'ค่า OpenRouter Api',date:'2026-10-19',accountId:'a1'});
+  saveEntries();
+  selectedMonth=monthKey(todayISO());
+  render();
+  vaultetGo('list');
+});
+await pg.fill('#searchInput','Open');
+await pg.waitForTimeout(250);
+const sr0=await pg.evaluate(()=>({
+  sumVis:getComputedStyle(document.getElementById('searchSummary')).display!=='none',
+  toggleTxt:document.getElementById('sumToggle')?.textContent||'',
+  emptyBtnTxt:document.getElementById('emptyAllMonthsBtn')?.textContent||''
+}));
+ok('ds134: 0 matches in current month still shows searchSummary and all-months buttons', sr0.sumVis && sr0.toggleTxt==='ดูทุกเดือน (1)' && sr0.emptyBtnTxt.includes('ดูทุกเดือน (1 รายการ)'));
+await pg.click('#sumToggle');
+await pg.waitForTimeout(200);
+const sr1=await pg.evaluate(()=>({
+  allFlag:searchAllMonths,
+  cnt:document.getElementById('countLabel').textContent,
+  sumTxt:document.getElementById('searchSummary').textContent,
+  listTxt:document.getElementById('listContainer').textContent
+}));
+ok('ds134: toggling ดูทุกเดือน lists cross-month match and exact total', sr1.allFlag===true && sr1.cnt.includes('1 รายการ (ทุกเดือน)') && sr1.sumTxt.includes('฿372') && sr1.sumTxt.includes('ดูเฉพาะเดือนนี้') && sr1.listTxt.includes('OpenRouter Api'));
+await pg.fill('#searchInput','');
+await pg.waitForTimeout(150);
+ok('ds134: clearing search resets searchAllMonths and hides summary', await pg.evaluate(()=>searchAllMonths===false && getComputedStyle(document.getElementById('searchSummary')).display==='none'));
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

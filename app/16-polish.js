@@ -192,6 +192,59 @@
     const rem = curVg();
     try{ history.go(-(rem + 1)); }catch(e){}
   });
+
+  // ===== รีเซ็ตกลับสู่สภาพเปิดแอปครั้งแรกเมื่อพักแอปไว้ ≥5 นาที หรือคืนหน้าจาก bfcache (ds134) =====
+  const FRESH_IDLE_MS = 5 * 60 * 1000;
+  function resetToFreshStart(force){
+    if(!force){
+      const aiBusy = (typeof aiRequestState !== "undefined" && aiRequestState && aiRequestState.status === "pending");
+      const formTyping = !!($("#overlay.open") && ($("#amount")?.value || "").trim());
+      const chatTyping = !!(document.body.classList.contains("ux-chat-active") && ($("#aiChatInput")?.value || "").trim());
+      if(aiBusy || formTyping || chatTyping) return false;
+    }
+    for(let i = 0; i < 16; i++){ if(!closeTop()) break; }
+    document.querySelectorAll(".overlay.open, #pfOverlay.open, #pfSellSheet.open, #pfOpenSheet.open, #weeklyAuditOverlay.open, #vaultetProfileOverlay.open").forEach(el => el.classList.remove("open"));
+    document.querySelectorAll("#aiMenuBack.is-open, #aiAdvisorSettingsPanel.is-open").forEach(el => el.classList.remove("is-open"));
+    delete document.body.dataset.vAimenuReturn;
+    $("#advDetailOverlay")?.remove();
+    try{ window.vaultetResetHomeFolds?.(); }catch(e){}
+    document.querySelectorAll("details#vAssets, details#vRepMore, details.v-g-det, details.v-debt-more, details.v-loan-hist, details.v-loan-done").forEach(d => {
+      if(d._vAnim){ d._vAnim.cancel(); d._vAnim = null; }
+      d._vClosing = false; d.style.overflow = ""; d.open = false;
+    });
+    document.querySelectorAll('#goalsCard .v-goal[aria-expanded="true"]').forEach(r => r.setAttribute("aria-expanded", "false"));
+    try{
+      searchQuery = ""; searchAllMonths = false; typeFilter = "all"; txVisibleLimit = 20;
+      selectedMonth = monthKey(todayISO());
+      const si = $("#searchInput"); if(si) si.value = "";
+      const tf = $("#typeFilter"); if(tf) tf.value = "all";
+    }catch(e){}
+    try{ window.vaultetResetReportState?.(); }catch(e){}
+    try{
+      const cur = typeof getActiveChat === "function" ? getActiveChat() : null;
+      if(cur && cur.messages && cur.messages.length && typeof createNewChat === "function"){
+        createNewChat();
+        if(typeof renderAiChatBubbles === "function") renderAiChatBubbles();
+      }
+    }catch(e){}
+    try{ if(typeof vaultetGo === "function") vaultetGo("home"); }catch(e){}
+    try{ if(typeof render === "function") render(); }catch(e){}
+    try{ window.scrollTo(0, 0); }catch(e){}
+    try{ syncGuard(); }catch(e){}
+    return true;
+  }
+  window.vaultetResetToFreshStart = resetToFreshStart;
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if(document.hidden){ hiddenAt = Date.now(); return; }
+    if(hiddenAt && Date.now() - hiddenAt >= FRESH_IDLE_MS){
+      hiddenAt = 0;
+      resetToFreshStart(false);
+    }else{
+      hiddenAt = 0;
+    }
+  });
+  window.addEventListener("pageshow", e => { if(e.persisted) resetToFreshStart(false); });
 })();
 
 // ===== แถวที่แตะแล้วกาง (details) ในการ์ดงบและหน้ารายงาน: กาง/พับแบบนุ่ม เปิดได้ทีละแถว (ds81) =====

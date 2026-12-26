@@ -173,7 +173,6 @@
     document.querySelectorAll('.ux-bottom-item[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===navId));
     if(typeof flushVaultetView==='function') flushVaultetView(id);
     window.scrollTo({top:0,behavior:'smooth'});
-    history.replaceState(history.state,'','#'+id);
   }
 
   window.vaultetGo=go;
@@ -290,12 +289,13 @@
     chips.querySelectorAll('.v-fchip').forEach(b=>{ const on=b.dataset.f===sel.value; b.classList.toggle('is-on',on); b.setAttribute('aria-pressed',on?'true':'false'); });
   }
 
-  // งบเดือนนี้บนหน้าหลัก: แตะที่การ์ดเพื่อกาง/พับรายหมวด (ไม่มีปุ่ม) กางแบบนุ่ม ~0.25 วิ จำค่าไว้
-  const K_BUDGET='vaultet_ui_budget_open_v1';
+  // งบเดือนนี้บนหน้าหลัก: แตะที่การ์ดเพื่อกาง/พับรายหมวด (ไม่มีปุ่ม) เริ่มพับไว้ทุกครั้งที่เปิดแอป
+  let resetBudget = () => {}, resetUpcoming = () => {}, resetKnow = () => {};
+  try{ localStorage.removeItem('vaultet_ui_budget_open_v1'); }catch(e){}
   const bCard=document.getElementById('budgetDashboardCard'), bRows=document.getElementById('budgetDashboardRows');
   if(bCard&&bRows){
     const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let open=false; try{ open=localStorage.getItem(K_BUDGET)==='1'; }catch(e){}
+    let open=false;
     let timer=0;
     const finish=()=>{ clearTimeout(timer); bRows.classList.remove('is-anim'); bRows.style.height=''; bRows.style.transition=''; bCard.classList.toggle('is-collapsed',!open); };
     const apply=(o,animate)=>{
@@ -309,16 +309,17 @@
       clearTimeout(timer); timer=setTimeout(finish,280);
     };
     bCard.tabIndex=0; bCard.setAttribute('role','group');
-    apply(open,false);
-    const toggle=()=>{ if(!bRows.innerHTML.trim()){ if(typeof openBudgetManager==='function') openBudgetManager(); return; } apply(!open,true); try{ localStorage.setItem(K_BUDGET,open?'1':'0'); }catch(e){} };
+    apply(false,false);
+    resetBudget=()=>apply(false,false);
+    const toggle=()=>{ if(!bRows.innerHTML.trim()){ if(typeof openBudgetManager==='function') openBudgetManager(); return; } apply(!open,true); };
     bCard.addEventListener('click',e=>{
       if(e.target.closest('#budgetDashboardManageBtn, .v-brow, a, button, input, select')) return;
       toggle();
     });
     bCard.addEventListener('keydown',e=>{ if(e.target===bCard&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggle(); } });
   }
-  // การ์ดกำลังจะต้องจ่าย: แตะที่การ์ดเพื่อกาง/พับรายการย่อย (จำค่าไว้) · ปุ่มจุดสามจุดเปิดหน้าจัดการ/กดจ่าย
-  const K_UPCOMING='vaultet_ui_upcoming_open_v1';
+  // การ์ดกำลังจะต้องจ่าย: แตะที่การ์ดเพื่อกาง/พับรายการย่อย เริ่มพับไว้ทุกครั้งที่เปิดแอป · ปุ่มจุดสามจุดเปิดหน้าจัดการ/กดจ่าย
+  try{ localStorage.removeItem('vaultet_ui_upcoming_open_v1'); }catch(e){}
   const uCard=document.getElementById('upcomingCard'), uList=document.getElementById('upcomingPreviewList');
   if(uCard){
     const openUp=()=>{ renderUpcomingOverlay(); document.getElementById('upcomingOverlay').classList.add('open'); };
@@ -326,7 +327,7 @@
     if(uList){
       const fold=uCard.querySelector('.v-up-fold');
       let closing;
-      let open=false; try{ open=localStorage.getItem(K_UPCOMING)==='1'; }catch(e){}
+      let open=false;
       const apply=(o,animate)=>{
         open=o;
         closing=null;
@@ -346,19 +347,20 @@
         else hide();
       };
       uCard.tabIndex=0; uCard.setAttribute('role','group');
-      apply(open,false);
-      const toggle=()=>{ if(!uList.innerHTML.trim()){ openUp(); return; } apply(!open,true); try{ localStorage.setItem(K_UPCOMING,open?'1':'0'); }catch(e){} };
+      apply(false,false);
+      resetUpcoming=()=>apply(false,false);
+      const toggle=()=>{ if(!uList.innerHTML.trim()){ openUp(); return; } apply(!open,true); };
       uCard.addEventListener('click',e=>{ if(e.target.closest('#upcomingManageBtn, a, button, input, select')) return; toggle(); });
       uCard.addEventListener('keydown',e=>{ if(e.target===uCard&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggle(); } });
     }
   }
-  // การ์ดสิ่งที่ควรรู้: พับ/กางได้เหมือน 2 กล่องบน · กางเองเมื่อมีเรื่องใหม่ยังไม่รับทราบ, พับเองเมื่อรับทราบครบแล้ว
-  const K_KNOW='vaultet_ui_know_state_v1';
+  // การ์ดสิ่งที่ควรรู้: พับ/กางได้เหมือน 2 กล่องบน · กางเองเมื่อมีเรื่องใหม่ยังไม่รับทราบ, พับเองเมื่อรับทราบครบแล้ว (จำเฉพาะระหว่างใช้งาน ไม่ค้างข้ามการเปิดแอปใหม่)
+  try{ localStorage.removeItem('vaultet_ui_know_state_v1'); }catch(e){}
   const nCard=document.getElementById('notificationDashboardCard'), nBody=document.getElementById('knowCardBody');
   const nList=document.getElementById('notificationPreviewList'), nSub=document.getElementById('knowSummarySub'), nAi=document.getElementById('aiProactiveCard');
   if(nCard&&nBody){
     const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let open=true, currentSig='empty', timer=0;
+    let open=true, currentSig='empty', timer=0, savedKnow=null;
     const clearSub=()=>{ if(nSub){ nSub.style.height=''; nSub.style.marginTop=''; nSub.style.opacity=''; nSub.style.transition=''; nSub.style.overflow=''; } nCard.classList.remove('is-anim'); };
     const finish=()=>{ clearTimeout(timer); nBody.classList.remove('is-anim'); nBody.style.height=''; nBody.style.marginTop=''; nBody.style.transition=''; clearSub(); nCard.classList.toggle('is-collapsed',!open); };
     const apply=(o,animate)=>{
@@ -403,12 +405,11 @@
         defaultOpen=false;
       }
       if(nSub) nSub.textContent=summary;
-      let saved=null; try{ saved=JSON.parse(localStorage.getItem(K_KNOW)||'null'); }catch(e){}
       let wantOpen=defaultOpen;
-      if(saved&&saved.sig===sig&&typeof saved.open==='boolean'){
-        wantOpen=saved.open;
-      }else if(saved&&saved.sig!==sig&&sig!=='empty'){
-        try{ localStorage.removeItem(K_KNOW); }catch(e){}
+      if(savedKnow&&savedKnow.sig===sig&&typeof savedKnow.open==='boolean'){
+        wantOpen=savedKnow.open;
+      }else if(savedKnow&&savedKnow.sig!==sig&&sig!=='empty'){
+        savedKnow=null;
       }
       currentSig=sig;
       apply(wantOpen,!!animate);
@@ -416,16 +417,18 @@
     nCard.tabIndex=0; nCard.setAttribute('role','group');
     const toggle=()=>{
       apply(!open,true);
-      try{ localStorage.setItem(K_KNOW,JSON.stringify({sig:currentSig,open})); }catch(e){}
+      savedKnow={sig:currentSig,open};
     };
     nCard.addEventListener('click',e=>{
       if(e.target.closest('[data-adv-idx], #aiProactiveRefreshBtn, a, button, input, select')) return;
       toggle();
     });
     nCard.addEventListener('keydown',e=>{ if(e.target===nCard&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggle(); } });
+    resetKnow=()=>{ savedKnow=null; syncKnowCard(false); };
     window.vaultetSyncKnowCard=syncKnowCard;
     syncKnowCard(false);
   }
+  window.vaultetResetHomeFolds=()=>{ resetBudget(); resetUpcoming(); resetKnow(); };
 
   registerViewRenderer('always', renderRecent);
   registerViewRenderer('list', syncChips);

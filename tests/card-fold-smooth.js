@@ -70,7 +70,6 @@ for(const delay of [0,50,125,200]){
       return {jump,back,drift,frames,travel:prev[0]-start[0],follow:prev[1]-start[1],
         clean:!list.style.height&&!list.style.marginTop&&!list.style.transition&&
           card.getAttribute('aria-expanded')===String(target)&&
-          localStorage.vaultet_ui_upcoming_open_v1===String(+target)&&
           card.classList.contains('is-collapsed')!==target};
     },{delay,opening});
     ok('upcoming '+(opening?'open':'close')+' reverse '+delay+'ms '+JSON.stringify(r),
@@ -91,7 +90,8 @@ ok('touch and resize leave all rows visible',await pg.evaluate(()=>{
 await pg.reload();
 await title.waitFor();
 const card=pg.locator('#upcomingCard');
-ok('reload restores open card',await card.getAttribute('aria-expanded')==='true'&&await pg.locator('#upcomingPreviewList').isVisible());
+ok('reload resets open card to collapsed',await card.getAttribute('aria-expanded')==='false'&&!(await pg.locator('#upcomingPreviewList').isVisible()));
+await title.tap(); await pg.waitForTimeout(350);
 await pg.emulateMedia({reducedMotion:'reduce'});
 for(const key of ['Enter','Space']){
   await card.press(key);

@@ -45,7 +45,8 @@ ok('while unfolding, rows are clipped (nothing spills over the next card)', awai
 await pg.waitForTimeout(400);
 ok('tapping the card unfolds the rows (smooth, ends fully open)', await vis('#budgetDashboardRows') && (await pg.getAttribute('#budgetDashboardCard','aria-expanded'))==='true' && (await pg.evaluate(()=>document.getElementById('budgetDashboardRows').style.height))==='');
 await pg.reload(); await pg.waitForTimeout(900);
-ok('budget fold state is remembered', await vis('#budgetDashboardRows'));
+ok('budget fold resets closed on reload', !(await vis('#budgetDashboardRows')));
+await pg.click('#budgetDashboardCard .v-card-title'); await pg.waitForTimeout(400);
 await pg.locator('#budgetDashboardRows .v-brow').first().click(); await pg.waitForTimeout(450);
 ok('tapping a category row does not fold the card', await vis('#budgetDashboardRows'));
 await pg.click('#budgetDashboardManageBtn'); await pg.waitForTimeout(300);
