@@ -180,6 +180,31 @@ const ds132 = await pg.evaluate(() => {
 });
 ok('ds132: indented/bulleted @@ACTION@@ parsed and stripped during streaming', ds132.hiddenClean && ds132.cleanedOk && ds132.parsedCount === 1 && ds132.parsedAmt === 77);
 ok('ds132: set_budget expands known group name and singular category while rejecting unknown', Array.isArray(ds132.byGroupCats) && ds132.byGroupCats.includes(ds132.c1) && ds132.byGroupCats.includes(ds132.c2) && Array.isArray(ds132.bySingularCats) && ds132.bySingularCats[0] === ds132.c1 && ds132.badCat === null);
+// ds133: clicking action card buttons (cancel/confirm/undo) preserves #aiAnalystBody scroll position
+const sc0 = await pg.evaluate(() => {
+  const cat = (CATS_BY_TYPE.expense && CATS_BY_TYPE.expense[0]) || 'กิน';
+  const acts = Array.from({ length: 8 }, (_, i) => ({ type: 'set_budget', kind: 'expense', month: '2027-01', name: 'งบ' + (i + 1), categories: [cat], amount: 1000 + i * 100, status: 'pending' }));
+  const h = loadAIChatHistory();
+  h.push({ role: 'model', text: 'แผนเดือนหน้า', actions: acts });
+  saveAIChatHistoryForChat(loadAllChats().activeId, h);
+  renderAiChatBubbles();
+  const body = document.getElementById('aiAnalystBody');
+  const startIdx = document.querySelectorAll('.v-act-card').length - 8;
+  body.scrollTop = 120;
+  return { startIdx, overflow: body.scrollHeight - body.clientHeight, top: body.scrollTop };
+});
+ok('ds133: chat overflows enough to test scroll preservation', sc0.overflow > 300 && sc0.top === 120);
+await click(sc0.startIdx, 'no'); await pg.waitForTimeout(150);
+const scNo = await pg.evaluate(() => { const b = document.getElementById('aiAnalystBody'); return { top: b.scrollTop, max: Math.max(0, b.scrollHeight - b.clientHeight) }; });
+ok('ds133: cancel preserves scroll position (got ' + Math.round(scNo.top) + '/' + Math.round(scNo.max) + ')', Math.abs(scNo.top - 120) <= 40 && scNo.max - scNo.top > 120);
+await click(sc0.startIdx + 1, 'ok'); await pg.waitForTimeout(150);
+const scOk = await pg.evaluate(() => { const b = document.getElementById('aiAnalystBody'); return { top: b.scrollTop, max: Math.max(0, b.scrollHeight - b.clientHeight) }; });
+ok('ds133: confirm preserves scroll position (got ' + Math.round(scOk.top) + '/' + Math.round(scOk.max) + ')', Math.abs(scOk.top - 120) <= 40 && scOk.max - scOk.top > 120);
+await click(sc0.startIdx + 1, 'undo'); await pg.waitForTimeout(150);
+const scUndo = await pg.evaluate(() => { const b = document.getElementById('aiAnalystBody'); return { top: b.scrollTop, max: Math.max(0, b.scrollHeight - b.clientHeight) }; });
+ok('ds133: undo preserves scroll position (got ' + Math.round(scUndo.top) + '/' + Math.round(scUndo.max) + ')', Math.abs(scUndo.top - 120) <= 40 && scUndo.max - scUndo.top > 120);
+const scDefault = await pg.evaluate(() => { renderAiChatBubbles(); const b = document.getElementById('aiAnalystBody'); return b.scrollHeight - b.scrollTop - b.clientHeight; });
+ok('ds133: default renderAiChatBubbles() still scrolls to bottom (gap ' + Math.round(scDefault) + ')', scDefault <= 5);
 ok('toast ไม่มีติ๊ก',native.msgs.every(m=>!/[✓✔]/.test(m)));
 ok('ไม่มี error',errs.length===0);
 await b.close();srv.close();

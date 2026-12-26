@@ -288,7 +288,7 @@ document.addEventListener("click",e=>{
     else if(op==="rev"&&a.status==="pending"){ a.status="revised"; const inp=document.getElementById("aiChatInput"); if(inp){ inp.value="ขอปรับข้อเสนอนี้: "+describeAiAction(a)+" → อยากให้ปรับเป็น "; inp.focus(); try{inp.setSelectionRange(inp.value.length,inp.value.length);}catch(_){} } showToast("พิมพ์สิ่งที่อยากปรับแล้วกดส่งได้เลย"); }
     else if(op==="undo"&&a.status==="done"&&a.undo){ undoAiAction(a.undo); a.status="undone"; delete a.undo; showToast("ย้อนกลับแล้ว"); }
     saveAIChatHistoryForChat(cid,h);
-    renderAiChatBubbles();
+    renderAiChatBubbles({ preserveScroll: true });
     try{ render(); }catch(err){ console.error("render after ai action",err); }
   }catch(err){ console.error("ai action click",err); showToast("เกิดข้อผิดพลาด: "+(err&&err.message||err)); }
 },true);
@@ -336,10 +336,12 @@ function slimSnapshotForPrompt(s){
   if(c.queryContext && c.queryContext.mode === "general") delete c.queryContext;
   return c;
 }
-function renderAiChatBubbles(){
+function renderAiChatBubbles(opts){
   const history = loadAIChatHistory();
   const body = document.getElementById("aiAnalystBody");
   if(!body) return;
+  const keepScroll = !!(opts && opts.preserveScroll);
+  const prevScroll = keepScroll ? body.scrollTop : null;
   if(!history.length){
     body.innerHTML = `<div class="ai-chat-empty">เริ่มคุยกับที่ปรึกษาการเงิน AI ได้เลย ถามอะไรก็ได้เกี่ยวกับสถานะการเงินของคุณ หรือแค่อยากระบายก็ได้</div>`;
     return;
@@ -361,7 +363,8 @@ function renderAiChatBubbles(){
       : `<div class="ai-chat-actions"><button type="button" data-action="copy" data-idx="${idx}" aria-label="คัดลอก" title="คัดลอก">${icons.copy}<span class="v-sr">คัดลอก</span></button>${idx === lastModelIdx ? `<button type="button" data-action="regenerate" data-idx="${idx}" aria-label="ตอบใหม่" title="ตอบใหม่">${icons.refresh}<span class="v-sr">ตอบใหม่</span></button>` : ""}</div>`;
     return `<div class="ai-chat-msg role-${m.role}" data-idx="${idx}"><div class="ai-chat-bubble ${bubbleCls}">${inner}</div>${renderAiActionCard(m,idx)}${actions}${(!isUser&&m.timing&&idx===lastModelIdx)?`<div class="ai-chat-latency">${escapeHtml(m.timing)}</div>`:""}</div>`;
   }).join("");
-  body.scrollTop = body.scrollHeight;
+  if(keepScroll) body.scrollTop = Math.min(prevScroll, Math.max(0, body.scrollHeight - body.clientHeight));
+  else body.scrollTop = body.scrollHeight;
   if(typeof aiChatEditingIndex !== "undefined" && aiChatEditingIndex !== null && aiChatEditingIndex >= history.length) aiChatEditingIndex = null;
   if(window.__vaultetSyncChatChrome) window.__vaultetSyncChatChrome();
   const activeChatId=loadAllChats().activeId;
