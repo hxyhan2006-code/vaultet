@@ -90,7 +90,7 @@ function renderGoalsBox(){
         g.push({id:Date.now().toString(36),name:gv.name,target:gv.target,saved:gv.saved||0,deadline:gv.dl||""});jput(GK,g);renderGoalsBox();return;}
       const row=ev.target.closest(".v-goal");
       if(row && !ev.target.closest("button")){ toggleGoalRow(card,row); return; }
-      const add=ev.target.closest("[data-gadd]"),del=ev.target.closest("[data-gdel]");
+      const add=ev.target.closest("[data-gadd]"),edit=ev.target.closest("[data-gedit]"),del=ev.target.closest("[data-gdel]");
       if(add){const x=g.find(y=>y.id===add.dataset.gadd);if(!x)return;
         const accDef=lastUsedAccountId&&accounts.some(a=>a.id===lastUsedAccountId)?lastUsedAccountId:(accounts[0]?.id||UNASSIGNED_ACCOUNT_ID);
         const gv=await vaultetForm({title:`"${x.name}"`,okText:"บันทึก",fields:[{key:"v",label:"เพิ่มเงินเก็บกี่บาท",type:"number",required:true,hint:(accounts.length>1?"เงินจะออกจากบัญชี":"เงินจะหักจากเงินพร้อมใช้")+"และขึ้นเป็นรายการออม ใส่ค่าติดลบถ้าจะเอาเงินออก"},
@@ -106,6 +106,14 @@ function renderGoalsBox(){
           if(fromBase>0){ x.saved=Math.max(0,(Number(x.saved)||0)-fromBase); jput(GK,g); }
         }
         saveEntries(); render(); renderGoalsBox();
+      }else if(edit){const x=g.find(y=>y.id===edit.dataset.gedit);if(!x)return;
+        const gv=await vaultetForm({title:"แก้ไขเป้าหมายเก็บเงิน",okText:"บันทึก",fields:[
+          {key:"name",label:"ชื่อเป้าหมาย",value:x.name,required:true,placeholder:"เช่น ซื้อโน้ตบุ๊ก"},
+          {key:"target",label:"ต้องการเก็บให้ได้ (บาท)",type:"number",value:x.target,required:true,positive:true},
+          {key:"dl",label:"วันที่อยากได้ครบ (ไม่บังคับ)",type:"date",value:x.deadline||""}
+        ]});
+        if(!gv)return;
+        x.name=gv.name; x.target=gv.target; x.deadline=gv.dl||""; jput(GK,g); render(); renderGoalsBox(); showToast("บันทึกการแก้ไขแล้ว");
       }else if(del){const x=g.find(y=>y.id===del.dataset.gdel);if(!x)return;
         const linked=goalLinkedSaved(x.id);
         if(await vaultetAsk("ลบ", `ลบเป้าหมาย "${x.name}"?`+(linked>0?` เงินที่เก็บไว้ ฿${num(linked)} ยังอยู่ในหมวดออม ถ้าจะใช้ ให้กด "เติมเงิน" ใส่ค่าติดลบก่อนลบ`:""), true)){jput(GK,g.filter(y=>y.id!==x.id));render();renderGoalsBox();}}
@@ -118,7 +126,7 @@ function renderGoalsBox(){
     if(left>0&&x.deadline){const days=Math.ceil((new Date(x.deadline+"T00:00:00")-today)/86400000);
       info+=days<=0?" · เลยกำหนดแล้ว":` · เหลือ ${days} วัน ต้องเก็บวันละ ฿${num(left/days)}`+(days>=30?` (เดือนละ ฿${num(left/(days/30))})`:"");}
     const open=x.id===goalOpenId;
-    return `<div class="v-brow v-goal" data-gid="${esc2(x.id)}" role="button" tabindex="0" aria-expanded="${open?"true":"false"}"><div class="v-brow-top"><span class="v-brow-name">${esc2(x.name)}</span><span class="v-brow-amt">฿${num(sv)}<small> / ฿${num(x.target)}</small></span></div><div class="v-bar v-bar-xs"><i style="width:${pct}%;background:${left===0?"var(--v-accent)":"var(--v-save)"}"></i></div><div class="v-goal-st">${pct}% · ${esc2(info)}</div><div class="v-goal-fold"><div><div class="v-goal-acts"><button type="button" class="v-goal-btn is-go" data-gadd="${esc2(x.id)}">เติมเงิน</button><button type="button" class="v-goal-btn is-del" data-gdel="${esc2(x.id)}">ลบ</button></div></div></div></div>`;}).join("");
+    return `<div class="v-brow v-goal" data-gid="${esc2(x.id)}" role="button" tabindex="0" aria-expanded="${open?"true":"false"}"><div class="v-brow-top"><span class="v-brow-name">${esc2(x.name)}</span><span class="v-brow-amt">฿${num(sv)}<small> / ฿${num(x.target)}</small></span></div><div class="v-bar v-bar-xs"><i style="width:${pct}%;background:${left===0?"var(--v-accent)":"var(--v-save)"}"></i></div><div class="v-goal-st">${pct}% · ${esc2(info)}</div><div class="v-goal-fold"><div><div class="v-goal-acts"><button type="button" class="v-goal-btn is-go" data-gadd="${esc2(x.id)}">เติมเงิน</button><button type="button" class="v-goal-btn" data-gedit="${esc2(x.id)}">แก้ไข</button><button type="button" class="v-goal-btn is-del" data-gdel="${esc2(x.id)}">ลบ</button></div></div></div></div>`;}).join("");
   card.innerHTML=`<div class="v-card-head"><h2 class="v-card-title">เป้าหมายเก็บเงิน</h2><button type="button" id="goalAdd" class="v-iconbtn v-iconbtn-plus" aria-label="เพิ่มเป้าหมาย" title="เพิ่มเป้าหมาย"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${items||'<div class="v-card-sub">ยังไม่มีเป้าหมาย กด + เพื่อตั้งเป้าแรก (เช่น ซื้อโน้ตบุ๊ก)</div>'}${items?`<div class="v-goal-hint">แตะเป้าหมายเพื่อเติมเงิน · เติมแล้วจะหัก${accounts.length>1?"จากบัญชี":"จากเงินพร้อมใช้"} และบันทึกเป็นรายการออม</div>`:""}`;
 }
 function toggleGoalRow(card,row){

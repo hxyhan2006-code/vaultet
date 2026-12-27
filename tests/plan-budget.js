@@ -59,6 +59,28 @@ await pg.evaluate(()=>document.querySelectorAll('.open').forEach(e=>e.classList.
 await pg.click('.ux-bottom-item[data-page="plan"]');await pg.waitForTimeout(300);
 await pg.click('#emergencyDashboardManageBtn'); await pg.waitForTimeout(300);
 ok('emergency settings opens', await pg.evaluate(()=>!!document.querySelector('.overlay.open')));
+const em1 = await pg.evaluate(()=>{
+  const ov = document.getElementById('emergencyOverlay');
+  const t3 = document.getElementById('emergencyRecommendedTarget')?.textContent.trim();
+  const avg = document.getElementById('emergencyEssentialAvg')?.textContent.trim();
+  const badCls = [...ov.querySelectorAll('.v-rec-sum, .v-rec-sum *, .v-em-sec, .v-em-sec *')].some(el=>{
+    const c = typeof el.className === 'string' ? el.className : (el.className?.baseVal || '');
+    return /primary|income|positive|expense|negative/.test(c);
+  });
+  const native = [...ov.querySelectorAll('select, input[type=date]')].filter(e=>e.offsetParent!==null).length;
+  return { hasSum: !!ov.querySelector('.v-rec-sum'), segBtns: ov.querySelectorAll('#emergencyMonthsSeg [data-em]').length, t3, avg, badCls, hasMark: /[✓✔✗✕]/.test(ov.innerText || ''), native };
+});
+await pg.click('#emergencyMonthsSeg [data-em="6"]'); await pg.waitForTimeout(200);
+const em2 = await pg.evaluate(()=>({
+  t6: document.getElementById('emergencyRecommendedTarget')?.textContent.trim(),
+  sub: document.getElementById('emergencyTargetSub')?.textContent.trim(),
+  selVal: document.getElementById('emergencyMonthsInput')?.value,
+  on6: document.querySelector('#emergencyMonthsSeg [data-em="6"]')?.classList.contains('on'),
+  savedMonths: emergencyFundConfig.targetMonths
+}));
+const n3 = Number((em1.t3||'').replace(/[^\d.]/g,'')), n6 = Number((em2.t6||'').replace(/[^\d.]/g,''));
+ok('ds138: emergency sheet uses compact summary, segmented picker, no native select', em1.hasSum && em1.segBtns===3 && em1.native===0 && !em1.badCls && !em1.hasMark);
+ok('ds138: switching 3->6 months updates live preview without mutating saved config', em2.selVal==='6' && em2.on6 && em2.sub==='เป้าหมาย 6 เดือน' && em2.savedMonths===3 && (n3===0 ? n6===0 : n6===n3*2));
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

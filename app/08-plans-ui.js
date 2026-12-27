@@ -325,16 +325,41 @@ function renderEmergencyCategories(){
   const cats=CATS_BY_TYPE.expense||[]; const chosen=new Set(emergencyFundConfig.essentialCategories||[]);
   el.innerHTML=cats.map(c=>`<label class="v-check"><input type="checkbox" value="${escapeHtml(c)}" ${chosen.has(c)?"checked":""}><span>${escapeHtml(c)}</span></label>`).join("");
 }
+function syncEmergencySeg(){
+  const v = document.getElementById("emergencyMonthsInput")?.value || "3";
+  document.querySelectorAll("#emergencyMonthsSeg [data-em]").forEach(b => {
+    const on = b.dataset.em === v;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
 function renderEmergencyPreview(){
-  const e=computeEmergencyFund();
-  const avg=document.getElementById("emergencyEssentialAvg"), target=document.getElementById("emergencyRecommendedTarget");
-  if(avg)avg.textContent="฿"+fmt(e.monthlyEssentialExpense); if(target)target.textContent="฿"+fmt(e.recommendedEmergencyFund);
+  const sel = document.getElementById("emergencyMonthsInput")?.value || "3";
+  const rawM = sel === "custom" ? Number(document.getElementById("emergencyCustomMonthsInput")?.value) : Number(sel);
+  const previewMonths = isFinite(rawM) && rawM >= 1 && rawM <= 24 ? Math.round(rawM) : (Number(emergencyFundConfig.targetMonths) || 3);
+  const checkedCats = [...document.querySelectorAll("#emergencyEssentialCategories input:checked")].map(x => x.value);
+  const prevCfg = emergencyFundConfig;
+  let e;
+  try{
+    emergencyFundConfig = normalizeEmergencyConfig({
+      targetMonths: previewMonths,
+      essentialCategories: checkedCats.length ? checkedCats : (prevCfg.essentialCategories || [])
+    });
+    e = computeEmergencyFund();
+  } finally {
+    emergencyFundConfig = prevCfg;
+  }
+  const avg = document.getElementById("emergencyEssentialAvg"), target = document.getElementById("emergencyRecommendedTarget"), sub = document.getElementById("emergencyTargetSub");
+  if(avg) avg.textContent = "฿" + fmt(e.monthlyEssentialExpense);
+  if(target) target.textContent = "฿" + fmt(e.recommendedEmergencyFund);
+  if(sub) sub.textContent = checkedCats.length ? `เป้าหมาย ${fmt(previewMonths)} เดือน` : "เลือกอย่างน้อย 1 หมวด";
 }
 function openEmergencyManager(){
   const months=Number(emergencyFundConfig.targetMonths)||3; const preset=[3,6].includes(months)?String(months):"custom";
   document.getElementById("emergencyMonthsInput").value=preset;
   document.getElementById("emergencyCustomMonthsWrap").style.display=preset==="custom"?"block":"none";
   document.getElementById("emergencyCustomMonthsInput").value=preset==="custom"?months:"";
+  syncEmergencySeg();
   renderEmergencyCategories(); renderEmergencyPreview(); document.getElementById("emergencyOverlay").classList.add("open");
 }
 function renderEmergencyDashboard(){
@@ -352,8 +377,15 @@ function renderEmergencyDashboard(){
 document.getElementById("emergencyDashboardManageBtn")?.addEventListener("click",openEmergencyManager);
 document.getElementById("closeEmergencyBtn")?.addEventListener("click",()=>document.getElementById("emergencyOverlay").classList.remove("open"));
 document.getElementById("emergencyOverlay")?.addEventListener("click",()=>document.getElementById("emergencyOverlay").classList.remove("open"));
-document.getElementById("emergencyMonthsInput")?.addEventListener("change",e=>{ const custom=e.target.value==="custom"; document.getElementById("emergencyCustomMonthsWrap").style.display=custom?"block":"none"; renderEmergencyPreview(); });
+document.getElementById("emergencyMonthsSeg")?.addEventListener("click",e=>{
+  const b=e.target.closest("[data-em]"); if(!b)return;
+  const sel=document.getElementById("emergencyMonthsInput"); sel.value=b.dataset.em;
+  document.getElementById("emergencyCustomMonthsWrap").style.display=b.dataset.em==="custom"?"block":"none";
+  syncEmergencySeg(); renderEmergencyPreview();
+});
+document.getElementById("emergencyMonthsInput")?.addEventListener("change",e=>{ const custom=e.target.value==="custom"; document.getElementById("emergencyCustomMonthsWrap").style.display=custom?"block":"none"; syncEmergencySeg(); renderEmergencyPreview(); });
 document.getElementById("emergencyCustomMonthsInput")?.addEventListener("input",renderEmergencyPreview);
+document.getElementById("emergencyEssentialCategories")?.addEventListener("change",renderEmergencyPreview);
 document.getElementById("saveEmergencyBtn")?.addEventListener("click",()=>{
   const sel=document.getElementById("emergencyMonthsInput").value; let months=sel==="custom"?Number(document.getElementById("emergencyCustomMonthsInput").value):Number(sel);
   if(!isFinite(months)||months<1||months>24){showToast("จำนวนเดือนต้องอยู่ระหว่าง 1–24 เดือน");return;}

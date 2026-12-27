@@ -1,4 +1,4 @@
-/* Vaultet — css/20-ds-recurring.css : ดีไซน์ใหม่หน้าต่างจัดการ (กำลังจะต้องจ่าย, ค่าใช้จ่ายประจำ, บันทึกว่าจ่ายแล้ว, บัญชี, เงินกันไว้, เงินให้ยืม) (ds137) */
+/* Vaultet — css/20-ds-recurring.css : ดีไซน์ใหม่หน้าต่างจัดการ (กำลังจะต้องจ่าย, ค่าใช้จ่ายประจำ, บันทึกว่าจ่ายแล้ว, บัญชี, เงินกันไว้, เงินให้ยืม, เงินสำรองฉุกเฉิน) (ds138) */
 
 /* โครงแผ่นล่าง: หัวและปุ่มล่างตรึงกับที่ เลื่อนเฉพาะรายการตรงกลาง */
 html body #upcomingOverlay .sheet-modal,
@@ -6,7 +6,8 @@ html body #recurringOverlay .sheet-modal,
 html body #markPaidOverlay .sheet-modal,
 html body #accountsOverlay .sheet-modal,
 html body #reservedOverlay .sheet-modal,
-html body #loansOverlay .sheet-modal {
+html body #loansOverlay .sheet-modal,
+html body #emergencyOverlay .sheet-modal {
   display: flex;
   flex-direction: column;
   max-height: 88dvh;
@@ -19,7 +20,8 @@ html body #recurringOverlay .modal-header,
 html body #markPaidOverlay .modal-header,
 html body #accountsOverlay .modal-header,
 html body #reservedOverlay .modal-header,
-html body #loansOverlay .modal-header {
+html body #loansOverlay .modal-header,
+html body #emergencyOverlay .modal-header {
   flex: none;
   margin-bottom: 12px;
 }
@@ -44,7 +46,8 @@ html body #recurringOverlay #addRecurringBtn,
 html body #markPaidOverlay #markPaidSubmitBtn,
 html body #accountsOverlay #addAccountBtn,
 html body #reservedOverlay #addReservedBtn,
-html body #loansOverlay #addLoanBtn {
+html body #loansOverlay #addLoanBtn,
+html body #emergencyOverlay #saveEmergencyBtn {
   width: 100%;
   min-height: 46px !important;
   margin: 0 !important;
@@ -63,7 +66,8 @@ html body #recurringOverlay #addRecurringBtn,
 html body #markPaidOverlay #markPaidSubmitBtn,
 html body #accountsOverlay #addAccountBtn,
 html body #reservedOverlay #addReservedBtn,
-html body #loansOverlay #addLoanBtn {
+html body #loansOverlay #addLoanBtn,
+html body #emergencyOverlay #saveEmergencyBtn {
   background: var(--v-accent) !important;
   border: 0 !important;
   color: var(--v-accent-ink) !important;
@@ -416,6 +420,49 @@ html body #markPaidOverlay .text-input {
 html body #markPaidOverlay .v-fbtn-auto { width: 100%; }
 html body.v-single-account .v-mp-acc { display: none !important; }
 
+/* ตั้งค่าเงินสำรองฉุกเฉิน */
+.v-em-sec {
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--v-surface-2);
+  border: 1px solid var(--v-line);
+  margin-bottom: 12px;
+}
+.v-em-sec:last-child { margin-bottom: 0; }
+.v-em-sec-t {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--v-fg);
+}
+.v-em-sub {
+  margin: -6px 0 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--v-muted);
+}
+html body #emergencyOverlay .v-seg { background: var(--v-surface); }
+html body #emergencyOverlay .field-label {
+  display: block;
+  margin: 0 0 6px !important;
+  font-size: 12.5px;
+  color: var(--v-muted);
+}
+html body #emergencyOverlay .text-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+  background: var(--v-surface) !important;
+  border: 1px solid var(--v-line) !important;
+  border-radius: 12px !important;
+  color: var(--v-fg) !important;
+  font: inherit;
+  font-size: 15px;
+}
+html body #emergencyOverlay .v-check span { padding: 7px 13px; font-size: 13px; }
+
 /* ว่างเปล่า */
 html body #upcomingOverlay .empty-state,
 html body #recurringOverlay .empty-state,
@@ -441,7 +488,8 @@ html body #loansOverlay .empty-state {
   html body #markPaidOverlay #markPaidSubmitBtn,
   html body #accountsOverlay #addAccountBtn,
   html body #reservedOverlay #addReservedBtn,
-  html body #loansOverlay #addLoanBtn {
+  html body #loansOverlay #addLoanBtn,
+  html body #emergencyOverlay #saveEmergencyBtn {
     transition: transform .12s ease;
   }
   html body #upcomingOverlay .v-rec-chip:active,
@@ -453,5 +501,6 @@ html body #loansOverlay .empty-state {
   html body #markPaidOverlay #markPaidSubmitBtn:active,
   html body #accountsOverlay #addAccountBtn:active,
   html body #reservedOverlay #addReservedBtn:active,
-  html body #loansOverlay #addLoanBtn:active { transform: scale(.98); }
+  html body #loansOverlay #addLoanBtn:active,
+  html body #emergencyOverlay #saveEmergencyBtn:active { transform: scale(.98); }
 }

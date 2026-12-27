@@ -302,7 +302,7 @@ function renderDebtsManageList(){
           <div class="v-debt-hist">
             ${d.history.length ? d.history.slice(0,8).map(h => { const e=eff(h); return `
               <div class="v-hrow">
-                <span class="v-hrow-main">${dayLabel(h.date)} · ${debtHistoryLabel(h.type)}${h.note ? " · "+escapeHtml(h.note) : ""}</span>
+                <span class="v-hrow-main">${escapeHtml(moneyDateLabel(h.date))} · ${debtHistoryLabel(h.type)}${h.note ? " · "+escapeHtml(h.note) : ""}</span>
                 <span class="v-hrow-amt ${e>0 ? "v-tone-out-red" : "v-tone-in"}">${e>=0?'+':'−'}฿${fmt(Math.abs(e))}</span>
                 ${h.entryId ? `<span class="v-hrow-note" title="เชื่อมกับรายการ กยศ. — ลบที่รายการนั้น">ผูกรายการ</span>` : `<button type="button" class="v-link" data-undo="${h.id}" data-id="${d.id}" aria-label="ยกเลิกรายการนี้">ยกเลิก</button>`}
               </div>`; }).join("") : `<div class="v-hint">ยังไม่มีประวัติ</div>`}

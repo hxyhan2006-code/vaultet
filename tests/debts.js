@@ -25,6 +25,7 @@ ok('balance shown', (await pg.textContent('.v-debt >> nth=0')).includes('58,000'
 ok('history collapsed by default', !(await pg.isVisible('.v-debt >> nth=0 >> .v-hrow')));
 await pg.click('.v-debt >> nth=0 >> summary'); await pg.waitForTimeout(200);
 ok('history opens', await pg.isVisible('.v-debt >> nth=0 >> .v-hrow'));
+ok('ds138: debt history shows Thai date with Buddhist year (no raw ISO)', await pg.evaluate(()=>{const t=document.querySelector('.v-debt .v-hrow-main')?.textContent||'';return !/\b\d{4}-\d{2}-\d{2}\b/.test(t) && /(วันนี้|เมื่อวาน|พรุ่งนี้|\s\d{2}\s·)/.test(t);}));
 await pg.screenshot({path:shots+'debt-open.png'});
 // quick chip: +3000 ค่าครองชีพ (seeded for กยศ.)
 await pg.click('.v-debt >> nth=0 >> .v-debt-quick .v-chip-pill >> nth=0'); await T.dlgOK(pg); await pg.waitForTimeout(400);
