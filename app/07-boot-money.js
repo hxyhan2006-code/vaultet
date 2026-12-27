@@ -392,8 +392,9 @@ function renderUpcomingWidget(){
   if(!recurringExpenses.length){ card.style.display = "none"; return; }
   const summary = getUpcomingSummary();
   card.style.display = "block";
-  document.getElementById("upcomingTotalNum").textContent = "฿" + fmt(summary.total);
   const all30 = getUpcomingOccurrences("30d");
+  const total30 = all30.reduce((s, o) => s + toCents(o.r.amount), 0) / 100;
+  document.getElementById("upcomingTotalNum").textContent = "฿" + fmt(total30);
   const items = all30.slice(0, 5);
   const subEl = document.getElementById("upcomingSummarySub");
   if(subEl){
@@ -421,6 +422,9 @@ function renderUpcomingWidget(){
       const color = status==="overdue" ? "var(--expense)" : "var(--faint)";
       return `<div class="networth-sub"><span style="color:var(--ink)">${escapeHtml(r.name)} <span style="color:${color}">· ${dayText}</span></span><span class="mono">฿${fmt(r.amount)}</span></div>`;
     }).join("");
+    if(all30.length > items.length){
+      html += `<div class="networth-sub"><span style="color:var(--faint)">และอีก ${all30.length - items.length} รายการ</span><span></span></div>`;
+    }
   }
   listEl.innerHTML = html;
 }

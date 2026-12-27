@@ -129,6 +129,44 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   await pg.click('#closeUpcomingBtn');
   await pg.waitForTimeout(300);
 
+  const upFix = await pg.evaluate(() => {
+    const bak = JSON.stringify(recurringExpenses);
+    const today = todayISO();
+    const mk = (id, name, amount, offset) => ({ id, name, amount, category: 'อื่นๆ', frequency: 'monthly', nextDueDate: addDaysISO(today, offset), startDate: addDaysISO(today, offset), status: 'active', accountId: 'a1' });
+    try {
+      recurringExpenses = [mk('r1', 'Netflix', 169, -2), mk('r2', 'เน็ต', 200, 5), mk('r3', 'ค่าห้อง', 4000, 31)];
+      renderUpcomingWidget();
+      const case1 = {
+        total: document.getElementById('upcomingTotalNum')?.textContent.trim(),
+        sub: document.getElementById('upcomingSummarySub')?.innerText || ''
+      };
+
+      recurringExpenses = [mk('r3', 'ค่าห้อง', 4000, 31)];
+      renderUpcomingWidget();
+      const case2 = {
+        total: document.getElementById('upcomingTotalNum')?.textContent.trim(),
+        sub: document.getElementById('upcomingSummarySub')?.textContent.trim() || ''
+      };
+
+      recurringExpenses = [100, 110, 120, 130, 140, 150].map((amt, i) => mk('m' + i, 'บิล' + (i + 1), amt, i + 1));
+      renderUpcomingWidget();
+      const rows = [...document.querySelectorAll('#upcomingPreviewList .networth-sub')].map(el => el.textContent.trim());
+      const case3 = {
+        total: document.getElementById('upcomingTotalNum')?.textContent.trim(),
+        sub: document.getElementById('upcomingSummarySub')?.textContent.trim() || '',
+        rowCount: rows.length,
+        lastRow: rows[rows.length - 1] || ''
+      };
+      return { case1, case2, case3 };
+    } finally {
+      recurringExpenses = JSON.parse(bak);
+      renderUpcomingWidget();
+    }
+  });
+  ok('upcoming total matches overdue + within-30d bills only (excludes >30d bill)', upFix.case1.total === '฿369' && upFix.case1.sub.includes('2 รายการ'));
+  ok('upcoming total shows ฿0 when all active bills are >30d away', upFix.case2.total === '฿0' && upFix.case2.sub === 'ไม่มีรายการใน 30 วันข้างหน้า');
+  ok('upcoming card sums all >5 bills in 30d and shows overflow count', upFix.case3.total === '฿750' && upFix.case3.sub.includes('6 รายการ') && upFix.case3.rowCount === 6 && upFix.case3.lastRow === 'และอีก 1 รายการ');
+
   // 5) Frequent-entry chips fill form + hidden in transfer/edit + adding expense auto-clears no-spend day
   await pg.click('#uxAddBtn');
   await pg.waitForTimeout(300);
