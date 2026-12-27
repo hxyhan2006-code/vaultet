@@ -81,6 +81,63 @@ const em2 = await pg.evaluate(()=>({
 const n3 = Number((em1.t3||'').replace(/[^\d.]/g,'')), n6 = Number((em2.t6||'').replace(/[^\d.]/g,''));
 ok('ds138: emergency sheet uses compact summary, segmented picker, no native select', em1.hasSum && em1.segBtns===3 && em1.native===0 && !em1.badCls && !em1.hasMark);
 ok('ds138: switching 3->6 months updates live preview without mutating saved config', em2.selVal==='6' && em2.on6 && em2.sub==='เป้าหมาย 6 เดือน' && em2.savedMonths===3 && (n3===0 ? n6===0 : n6===n3*2));
+// ds139: redesigned budget manager sheet
+await pg.evaluate(()=>document.querySelectorAll('.open').forEach(e=>e.classList.remove('open')));
+await pg.evaluate(()=>{
+  const mk=monthKey(todayISO()), now=new Date().toISOString();
+  budgets=[
+    {id:'b1',kind:'expense',categories:['กิน'],name:'กิน',amount:3500,period:'monthly',month:mk,enabled:true,createdAt:now,updatedAt:now},
+    {id:'b2',kind:'expense',categories:['คาเฟ่'],name:'คาเฟ่',amount:1200,period:'monthly',month:mk,enabled:true,createdAt:now,updatedAt:now},
+    {id:'b4',kind:'saving',categories:['เงินออม'],name:'เงินออม',amount:3000,period:'monthly',month:mk,enabled:true,createdAt:now,updatedAt:now}
+  ];
+  saveBudgets(); render();
+});
+await pg.click('.ux-bottom-item[data-page="home"]'); await pg.waitForTimeout(300);
+await pg.click('#budgetDashboardManageBtn'); await pg.waitForTimeout(350);
+const bm1=await pg.evaluate(()=>{
+  const ov=document.getElementById('budgetOverlay');
+  const cards=[...ov.querySelectorAll('#budgetManageList .v-rec-card.v-brow')];
+  const badCls=[...ov.querySelectorAll('*')].some(el=>{
+    const c=typeof el.className==='string'?el.className:(el.className?.baseVal||'');
+    return /primary|income|positive|expense|negative/.test(c);
+  });
+  const native=[...ov.querySelectorAll('select, input[type=date], input[type=month]')].filter(e=>e.offsetParent!==null).length;
+  return {
+    hasSum:!!ov.querySelector('#budgetManageSummary .v-rec-sum'),
+    formHidden:document.getElementById('budgetFormCard').hidden,
+    footHidden:document.getElementById('budgetFormFoot').hidden,
+    addVis:!document.getElementById('openBudgetFormBtn').hidden,
+    cardCount:cards.length,
+    svgCount:cards.filter(c=>!!c.querySelector('.v-rec-ic svg')).length,
+    hasOldBtn:!!ov.querySelector('.v-btn-primary'),
+    badCls, hasMark:/[✓✔✗✕]/.test(ov.innerText||''), native
+  };
+});
+ok('ds139: budget sheet opens with compact summary, folded form, 3 Style A cards, no forbidden classes/marks', bm1.hasSum && bm1.formHidden && bm1.footHidden && bm1.addVis && bm1.cardCount===3 && bm1.svgCount===3 && !bm1.hasOldBtn && !bm1.badCls && !bm1.hasMark && bm1.native===0);
+await pg.click('#openBudgetFormBtn'); await pg.waitForTimeout(200);
+const bmOpen=await pg.evaluate(()=>({card:!document.getElementById('budgetFormCard').hidden,foot:!document.getElementById('budgetFormFoot').hidden,add:document.getElementById('openBudgetFormBtn').hidden,title:document.getElementById('budgetFormTitle').textContent.trim()}));
+ok('ds139: "+ เพิ่มงบ" reveals inline form card and sticky cancel/save footer', bmOpen.card && bmOpen.foot && bmOpen.add && bmOpen.title==='เพิ่มงบใหม่');
+await pg.click('#budgetCategoryInput input[value="ค่าเดินทาง"]', { force: true });
+await pg.fill('#budgetAmountInput','1000');
+await pg.click('#saveBudgetBtn'); await pg.waitForTimeout(250);
+const bmAfterAdd=await pg.evaluate(()=>({cardHidden:document.getElementById('budgetFormCard').hidden,rows:document.querySelectorAll('#budgetManageList .v-rec-card.v-brow').length}));
+ok('ds139: saving new budget adds card and collapses form', bmAfterAdd.cardHidden && bmAfterAdd.rows===4);
+await pg.click('#budgetManageList .budget-edit-btn >> nth=0'); await pg.waitForTimeout(250);
+const bmEdit=await pg.evaluate(()=>({
+  open:!document.getElementById('budgetFormCard').hidden,
+  title:document.getElementById('budgetFormTitle').textContent.trim(),
+  isEditing:document.querySelectorAll('#budgetManageList .v-rec-card.v-brow')[0]?.classList.contains('is-editing'),
+  amt:document.getElementById('budgetAmountInput').value
+}));
+ok('ds139: edit button opens form titled แก้ไขงบ and highlights card', bmEdit.open && bmEdit.title.startsWith('แก้ไขงบ') && bmEdit.isEditing && bmEdit.amt==='3500');
+await pg.click('#cancelBudgetFormBtn'); await pg.waitForTimeout(200);
+ok('ds139: cancel button closes form and clears editing highlight', await pg.evaluate(()=>document.getElementById('budgetFormCard').hidden && !document.querySelector('#budgetManageList .is-editing')));
+await pg.click('#budgetManageList .budget-edit-btn >> nth=0'); await pg.waitForTimeout(200);
+await pg.evaluate(()=>window.vaultetBackStep()); await pg.waitForTimeout(200);
+const back1=await pg.evaluate(()=>({ovOpen:document.getElementById('budgetOverlay').classList.contains('open'),formHidden:document.getElementById('budgetFormCard').hidden}));
+await pg.evaluate(()=>window.vaultetBackStep()); await pg.waitForTimeout(200);
+const back2=await pg.evaluate(()=>document.getElementById('budgetOverlay').classList.contains('open'));
+ok('ds139: back step closes budget form first, then budget sheet', back1.ovOpen && back1.formHidden && !back2);
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

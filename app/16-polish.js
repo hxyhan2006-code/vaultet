@@ -100,6 +100,13 @@
     // แผ่นล่าง/หน้าต่างอื่นๆ ที่เปิดล่าสุด
     () => {
       const o = topOverlay(); if(!o) return false;
+      if(o.id === "budgetOverlay"){
+        const bf = $("#budgetFormCard");
+        if(bf && !bf.hidden && typeof window.vaultetCloseBudgetForm === "function"){
+          window.vaultetCloseBudgetForm();
+          return true;
+        }
+      }
       const c = o.querySelector(".close-btn, [id^='close']");
       if(c) c.click(); else o.click();
       return true;
@@ -140,6 +147,8 @@
     if($("#overlay.open") && typeof window.vaultetFormCanBackToStep1 === "function" && window.vaultetFormCanBackToStep1()) d += 1;
     const np = $("#notificationSettingsPanel");
     if($("#notificationOverlay.open") && np && !np.hidden) d += 1;
+    const bf = $("#budgetFormCard");
+    if($("#budgetOverlay.open") && bf && !bf.hidden) d += 1;
     return d;
   }
 

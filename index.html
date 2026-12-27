@@ -25,26 +25,27 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds138">
-<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds138">
-<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds138">
-<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds138">
-<link rel="stylesheet" href="css/05-old-themes.css?v=ds138">
-<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds138">
-<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds138">
-<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds138">
-<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds138">
-<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds138">
-<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds138">
-<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds138">
-<link rel="stylesheet" href="css/13-ds-base.css?v=ds138">
-<link rel="stylesheet" href="css/14-ds-pages.css?v=ds138">
-<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds138">
-<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds138">
-<link rel="stylesheet" href="css/17-ds-features.css?v=ds138">
-<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds138">
-<link rel="stylesheet" href="css/19-player.css?v=ds138">
-<link rel="stylesheet" href="css/20-ds-recurring.css?v=ds138">
+<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds139">
+<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds139">
+<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds139">
+<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds139">
+<link rel="stylesheet" href="css/05-old-themes.css?v=ds139">
+<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds139">
+<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds139">
+<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds139">
+<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds139">
+<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds139">
+<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds139">
+<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds139">
+<link rel="stylesheet" href="css/13-ds-base.css?v=ds139">
+<link rel="stylesheet" href="css/14-ds-pages.css?v=ds139">
+<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds139">
+<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds139">
+<link rel="stylesheet" href="css/17-ds-features.css?v=ds139">
+<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds139">
+<link rel="stylesheet" href="css/19-player.css?v=ds139">
+<link rel="stylesheet" href="css/20-ds-recurring.css?v=ds139">
+<link rel="stylesheet" href="css/21-ds-budget.css?v=ds139">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 </head>
@@ -551,17 +552,50 @@
 
 <div class="overlay" id="budgetOverlay">
   <div class="sheet-modal" onclick="event.stopPropagation()">
-    <div class="modal-header"><span class="modal-title">งบประมาณ</span><button class="close-btn" id="closeBudgetBtn" type="button" aria-label="ปิด"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
-    <div class="v-card v-bm-card">
-      <h2 class="v-card-title">ตั้งงบ</h2>
-      <div id="budgetKindToggle" class="v-seg"><button type="button" data-bk="expense">งบรายจ่าย</button><button type="button" data-bk="saving">งบรายออม</button></div>
-      
-      <div class="budget-form-grid"><div><label class="field-label" style="margin-top:8px;">เดือน</label><input id="budgetMonthInput" class="text-input" type="month" /></div><div><label class="field-label" style="margin-top:8px;">ชื่องบ (ไม่บังคับ)</label><input id="budgetNameInput" class="text-input" type="text" maxlength="30" placeholder="เช่น ที่พัก" autocomplete="off" /></div></div>
-      <label class="field-label">เลือกหมวด (เลือกได้หลายอัน)</label><div id="budgetCategoryInput" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div>
-      <label class="field-label">งบต่อเดือน (บาท)</label><input id="budgetAmountInput" class="text-input" type="number" inputmode="decimal" min="0" step="0.01" placeholder="เช่น 5000" autocomplete="off" />
-      <button id="saveBudgetBtn" class="v-btn-primary">เพิ่ม / อัปเดตงบ</button>
+    <div class="modal-header">
+      <span class="modal-title">งบประมาณ</span>
+      <button class="close-btn" id="closeBudgetBtn" type="button" aria-label="ปิด"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
-    <div class="v-card v-bm-card"><h2 class="v-card-title">งบที่ตั้งไว้</h2><div id="budgetManageSummary"></div><div class="budget-manage-list" id="budgetManageList"></div></div>
+    <div class="v-rec-body" id="budgetSheetBody">
+      <div class="v-bm-month-bar">
+        <label class="v-bm-month-lbl" for="budgetMonthInput"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg><span>งบเดือน</span></label>
+        <div class="v-bm-month-ctl"><input id="budgetMonthInput" class="text-input" type="month" aria-label="เลือกเดือน" /></div>
+      </div>
+      <div id="budgetManageSummary"></div>
+      <section class="v-bm-form" id="budgetFormCard" hidden>
+        <div class="v-bm-form-head">
+          <h3 class="v-bm-form-title" id="budgetFormTitle">เพิ่มงบใหม่</h3>
+          <button type="button" class="v-bm-form-x" id="budgetFormCloseBtn" aria-label="ปิดฟอร์ม"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div id="budgetKindToggle" class="v-seg" role="group" aria-label="ประเภทงบ"><button type="button" data-bk="expense">งบรายจ่าย</button><button type="button" data-bk="saving">งบรายออม</button></div>
+        <div class="v-bm-inputs">
+          <div>
+            <label class="field-label" id="budgetAmountLabel" for="budgetAmountInput">งบต่อเดือน (บาท)</label>
+            <input id="budgetAmountInput" class="text-input" type="number" inputmode="decimal" min="0" step="0.01" placeholder="เช่น 5000" autocomplete="off" />
+          </div>
+          <div>
+            <label class="field-label" for="budgetNameInput">ชื่องบ (ไม่บังคับ)</label>
+            <input id="budgetNameInput" class="text-input" type="text" maxlength="30" placeholder="เช่น ที่พัก" autocomplete="off" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label" id="budgetCatLabel">เลือกหมวดรายจ่าย (เลือกได้หลายอัน)</label>
+          <div id="budgetCategoryInput" class="v-bm-cats"></div>
+        </div>
+      </section>
+      <div class="v-bm-list-head" id="budgetListHead" hidden>
+        <span>งบที่ตั้งไว้</span>
+        <span class="v-bm-list-count" id="budgetListCount"></span>
+      </div>
+      <div class="budget-manage-list" id="budgetManageList"></div>
+    </div>
+    <div class="v-rec-foot">
+      <button type="button" id="openBudgetFormBtn" class="v-bm-add">+ เพิ่มงบ</button>
+      <div class="v-bm-foot-edit" id="budgetFormFoot" hidden>
+        <button type="button" id="cancelBudgetFormBtn" class="v-bm-cancel">ยกเลิก</button>
+        <button type="button" id="saveBudgetBtn" class="v-bm-save">บันทึกงบ</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -901,45 +935,46 @@
 
 <!-- Final patch: restore AI top actions + guarantee first-message arrow -->
 
-<script src="dialog.js?v=ds138"></script>
-<script src="app/01-base.js?v=ds138"></script>
-<script src="app/02-state.js?v=ds138"></script>
-<script src="app/03-calc.js?v=ds138"></script>
-<script src="app/04-compare-totals.js?v=ds138"></script>
-<script src="app/05-render-form.js?v=ds138"></script>
-<script src="app/06-backup-ui.js?v=ds138"></script>
-<script src="app/07-boot-money.js?v=ds138"></script>
-<script src="app/07b-loans.js?v=ds138"></script>
-<script src="app/08-plans-ui.js?v=ds138"></script>
-<script src="app/09-nav-home.js?v=ds138"></script>
-<script src="app/09b-profile.js?v=ds138"></script>
-<script src="app/10-ai-ui-lock.js?v=ds138"></script>
-<script src="app/11-tools.js?v=ds138"></script>
-<script src="app/12-portfolio.js?v=ds138"></script>
-<script src="app/13-form-v2.js?v=ds138"></script>
-<script src="app/14-report.js?v=ds138"></script>
-<script src="app/14b-report-sheet.js?v=ds138"></script>
-<script src="app/15-money.js?v=ds138"></script>
-<script src="app/16-polish.js?v=ds138"></script>
-<script src="app/17-rhythm.js?v=ds138"></script>
-<script src="app/17a-want.js?v=ds138"></script>
-<script src="app/17b-game.js?v=ds138"></script>
-<script src="openrouter.js?v=ds138"></script>
-<script src="ai/01-settings.js?v=ds138"></script>
-<script src="ai/02-gemini.js?v=ds138"></script>
-<script src="ai/03-snapshot.js?v=ds138"></script>
-<script src="ai/04-brain-chat.js?v=ds138"></script>
-<script src="ai/04b-lookup.js?v=ds138"></script>
-<script src="ai/05-memory-status.js?v=ds138"></script>
-<script src="ai/05b-memory-tidy.js?v=ds138"></script>
-<script src="ai/06-stream-proactive.js?v=ds138"></script>
-<script src="ai/07-weekly.js?v=ds138"></script>
-<script src="ai/07b-weekly-ui.js?v=ds138"></script>
-<script src="ai/08-notify-chat.js?v=ds138"></script>
-<script src="ai/09-chat-ui.js?v=ds138"></script>
-<script src="ai/10-confirm-boot.js?v=ds138"></script>
-<script src="ai/11-chat-look.js?v=ds138"></script>
-<script src="ai/12-voice.js?v=ds138"></script>
-<script src="ui.js?v=ds138"></script>
+<script src="dialog.js?v=ds139"></script>
+<script src="app/01-base.js?v=ds139"></script>
+<script src="app/02-state.js?v=ds139"></script>
+<script src="app/03-calc.js?v=ds139"></script>
+<script src="app/04-compare-totals.js?v=ds139"></script>
+<script src="app/05-render-form.js?v=ds139"></script>
+<script src="app/06-backup-ui.js?v=ds139"></script>
+<script src="app/07-boot-money.js?v=ds139"></script>
+<script src="app/07b-loans.js?v=ds139"></script>
+<script src="app/08-plans-ui.js?v=ds139"></script>
+<script src="app/08b-budget-ui.js?v=ds139"></script>
+<script src="app/09-nav-home.js?v=ds139"></script>
+<script src="app/09b-profile.js?v=ds139"></script>
+<script src="app/10-ai-ui-lock.js?v=ds139"></script>
+<script src="app/11-tools.js?v=ds139"></script>
+<script src="app/12-portfolio.js?v=ds139"></script>
+<script src="app/13-form-v2.js?v=ds139"></script>
+<script src="app/14-report.js?v=ds139"></script>
+<script src="app/14b-report-sheet.js?v=ds139"></script>
+<script src="app/15-money.js?v=ds139"></script>
+<script src="app/16-polish.js?v=ds139"></script>
+<script src="app/17-rhythm.js?v=ds139"></script>
+<script src="app/17a-want.js?v=ds139"></script>
+<script src="app/17b-game.js?v=ds139"></script>
+<script src="openrouter.js?v=ds139"></script>
+<script src="ai/01-settings.js?v=ds139"></script>
+<script src="ai/02-gemini.js?v=ds139"></script>
+<script src="ai/03-snapshot.js?v=ds139"></script>
+<script src="ai/04-brain-chat.js?v=ds139"></script>
+<script src="ai/04b-lookup.js?v=ds139"></script>
+<script src="ai/05-memory-status.js?v=ds139"></script>
+<script src="ai/05b-memory-tidy.js?v=ds139"></script>
+<script src="ai/06-stream-proactive.js?v=ds139"></script>
+<script src="ai/07-weekly.js?v=ds139"></script>
+<script src="ai/07b-weekly-ui.js?v=ds139"></script>
+<script src="ai/08-notify-chat.js?v=ds139"></script>
+<script src="ai/09-chat-ui.js?v=ds139"></script>
+<script src="ai/10-confirm-boot.js?v=ds139"></script>
+<script src="ai/11-chat-look.js?v=ds139"></script>
+<script src="ai/12-voice.js?v=ds139"></script>
+<script src="ui.js?v=ds139"></script>
 </body>
 </html>

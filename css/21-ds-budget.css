@@ -1,0 +1,361 @@
+/* Vaultet — css/21-ds-budget.css : ดีไซน์ใหม่หน้าต่างจัดการงบประมาณ (ds139) */
+
+/* โครงแผ่นล่าง: หัวและปุ่มล่างตรึงกับที่ เลื่อนเฉพาะเนื้อหาตรงกลาง */
+html body #budgetOverlay .sheet-modal {
+  display: flex;
+  flex-direction: column;
+  max-height: 88dvh;
+  padding: 16px 18px 0 !important;
+  overflow: hidden;
+  background: var(--v-surface, #131518) !important;
+}
+html body #budgetOverlay .modal-header {
+  flex: none;
+  margin-bottom: 12px;
+}
+html body #budgetOverlay .v-bm-form[hidden],
+html body #budgetOverlay .v-bm-foot-edit[hidden],
+html body #budgetOverlay .v-bm-list-head[hidden],
+html body #budgetOverlay .v-bm-add[hidden] {
+  display: none !important;
+}
+
+/* แถบเลือกเดือนแบบกะทัดรัด */
+.v-bm-month-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.v-bm-month-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--v-muted);
+  white-space: nowrap;
+}
+.v-bm-month-lbl .v-ic {
+  width: 16px;
+  height: 16px;
+  color: var(--v-in);
+}
+.v-bm-month-ctl {
+  flex: none;
+  min-width: 0;
+}
+html body #budgetOverlay .v-bm-month-ctl .v-fbtn-auto {
+  width: auto;
+  min-width: 144px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  background: var(--v-surface-2) !important;
+  border: 1px solid var(--v-line) !important;
+  color: var(--v-fg) !important;
+  font-size: 13.5px !important;
+  font-weight: 500;
+}
+html body #budgetOverlay .v-bm-month-ctl .v-fbtn-v {
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* โทนสีเพิ่มเติมสำหรับเป้าออม */
+.v-rec-ic.is-save {
+  background: rgba(138, 180, 255, .14);
+  color: var(--v-save);
+}
+.v-rec-pill.is-save {
+  background: rgba(138, 180, 255, .16);
+  color: var(--v-save);
+}
+.v-bm-save-txt { color: var(--v-save) !important; }
+.v-bm-over-txt { color: var(--v-out) !important; }
+
+/* ฟอร์มเพิ่ม / แก้ไขงบแบบกางในหน้า */
+.v-bm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: var(--v-surface-2);
+  border: 1px solid rgba(29, 185, 84, .34);
+}
+.v-bm-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.v-bm-form-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--v-fg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html body #budgetOverlay .v-bm-form-x {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50% !important;
+  background: var(--v-surface) !important;
+  border: 1px solid var(--v-line) !important;
+  color: var(--v-muted) !important;
+  cursor: pointer;
+}
+html body #budgetOverlay .v-bm-form-x .v-ic {
+  width: 15px;
+  height: 15px;
+}
+html body #budgetOverlay #budgetKindToggle.v-seg {
+  background: var(--v-surface);
+}
+html body #budgetOverlay .field-label {
+  display: block;
+  margin: 2px 0 6px !important;
+  font-size: 12.5px;
+  color: var(--v-muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+html body #budgetOverlay .text-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+  background: var(--v-surface) !important;
+  border: 1px solid var(--v-line) !important;
+  border-radius: 12px !important;
+  color: var(--v-fg) !important;
+  font: inherit;
+  font-size: 14.5px;
+}
+html body #budgetOverlay .text-input:focus {
+  outline: 2px solid var(--v-accent);
+  outline-offset: 0;
+}
+.v-bm-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.v-bm-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+html body #budgetOverlay .v-check span {
+  padding: 7px 12px;
+  font-size: 13px;
+  background: var(--v-surface);
+}
+html body #budgetOverlay .v-check input:checked + span {
+  background: var(--v-accent);
+  border-color: transparent;
+  color: var(--v-accent-ink);
+  font-weight: 600;
+}
+
+/* หัวข้อรายการงบที่ตั้งไว้ */
+.v-bm-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--v-fg);
+}
+.v-bm-list-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--v-muted);
+}
+.v-bm-sec {
+  margin: 4px 2px -2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--v-muted);
+}
+
+/* การ์ดรายการงบ */
+html body #budgetManageList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 0 !important;
+}
+html body #budgetManageList .v-rec-card.v-brow {
+  padding: 13px 14px !important;
+  margin: 0 !important;
+  border: 1px solid var(--v-line) !important;
+  border-radius: 16px;
+  background: var(--v-surface-2);
+}
+html body #budgetManageList .v-rec-card.v-brow.is-editing {
+  border-color: rgba(29, 185, 84, .58) !important;
+  box-shadow: 0 0 0 1px rgba(29, 185, 84, .2);
+}
+.v-bm-subcats {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--v-muted);
+  line-height: 1.35;
+}
+.v-bm-amt {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  padding-top: 1px;
+  font-family: var(--v-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.v-bm-spent {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--v-fg);
+}
+.v-bm-spent.is-over { color: var(--v-out); }
+.v-bm-spent.is-save { color: var(--v-save); }
+.v-bm-cap {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--v-muted);
+}
+.v-bar.v-bm-bar {
+  height: 5px;
+  margin: 0 !important;
+  border-radius: 999px;
+  background: var(--v-surface);
+  overflow: hidden;
+}
+.v-bm-pct {
+  font-size: 12px;
+  color: var(--v-muted);
+  font-variant-numeric: tabular-nums;
+}
+.v-bm-pct.is-editing {
+  color: var(--v-in);
+  font-weight: 600;
+}
+
+html body #budgetOverlay .v-rec-acts-r .icon-btn {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 10px !important;
+  background: var(--v-surface) !important;
+  border: 1px solid var(--v-line) !important;
+  color: var(--v-muted) !important;
+  cursor: pointer;
+}
+html body #budgetOverlay .v-rec-acts-r .icon-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html body #budgetOverlay .v-rec-acts-r .budget-delete-btn {
+  background: rgba(255, 107, 96, .12) !important;
+  border-color: rgba(255, 107, 96, .28) !important;
+  color: var(--v-out) !important;
+}
+
+/* ปุ่มล่างตรึงกับที่ */
+html body #budgetOverlay .v-bm-add {
+  width: 100%;
+  min-height: 46px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: var(--v-accent) !important;
+  color: var(--v-accent-ink) !important;
+  font: inherit;
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+.v-bm-foot-edit {
+  display: grid;
+  grid-template-columns: 1fr 1.55fr;
+  gap: 8px;
+}
+html body #budgetOverlay .v-bm-cancel,
+html body #budgetOverlay .v-bm-save {
+  width: 100%;
+  min-height: 46px !important;
+  margin: 0 !important;
+  border-radius: 14px !important;
+  font: inherit;
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+html body #budgetOverlay .v-bm-cancel {
+  background: var(--v-surface-2) !important;
+  border: 1px solid var(--v-line) !important;
+  color: var(--v-fg) !important;
+}
+html body #budgetOverlay .v-bm-save {
+  background: var(--v-accent) !important;
+  border: 0 !important;
+  color: var(--v-accent-ink) !important;
+}
+
+/* ว่างเปล่า */
+html body #budgetOverlay .empty-state {
+  padding: 28px 16px;
+  border-radius: 16px;
+  background: var(--v-surface-2);
+  border: 1px dashed var(--v-line);
+  color: var(--v-muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+.v-bm-empty-sub {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--v-muted);
+  opacity: .85;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html body #budgetOverlay .v-rec-acts-r .icon-btn,
+  html body #budgetOverlay .v-bm-form-x,
+  html body #budgetOverlay .v-bm-add,
+  html body #budgetOverlay .v-bm-cancel,
+  html body #budgetOverlay .v-bm-save {
+    transition: transform .12s ease;
+  }
+  html body #budgetOverlay .v-rec-acts-r .icon-btn:active,
+  html body #budgetOverlay .v-bm-form-x:active { transform: scale(.94); }
+  html body #budgetOverlay .v-bm-add:active,
+  html body #budgetOverlay .v-bm-cancel:active,
+  html body #budgetOverlay .v-bm-save:active { transform: scale(.98); }
+}
