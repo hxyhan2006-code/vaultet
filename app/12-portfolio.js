@@ -356,20 +356,65 @@
   }
   window.vaultetIsDriveDirty=isDirty;
   window.vaultetSyncDriveDirty=renderDirty;
+  function renderDirtyBannerBody(){
+    bn.innerHTML=`<span class="v-bn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.5 18a4.5 4.5 0 0 1-.6-9 5.5 5.5 0 0 1 10.6-1.2A4 4 0 0 1 17 18"/><path d="M12 11.5v7M9.2 14.3L12 11.5l2.8 2.8"/></svg></span>`
+      +`<span class="v-bn-copy"><b>มีข้อมูลค้างสำรองขึ้น Drive</b><small>แตะสำรองเลย · ปัดเพื่อปิด</small></span>`
+      +`<button type="button" id="ddNow">สำรองเลย</button>`;
+  }
   function maybeShowDirtyBanner(){
     const today=todayISO();
     if(lsGet(DIRTY_DAY_KEY)===today) return; // เช็กไปแล้ววันนี้ = ไม่ใช่การเปิดแอปครั้งแรกของวัน
     lsSet(DIRTY_DAY_KEY,today);
     if(lsGet(DIRTY_DISMISSED_KEY)===today) return;
     if(!isDirty()) return;
+    bn.style.transform=''; bn.style.opacity=''; bn.style.transition=''; bn.classList.remove('is-dragging');
+    renderDirtyBannerBody();
     bn.classList.add('show','first');
-    bn.innerHTML=`<span><b>มีข้อมูลที่ยังไม่ได้สำรองขึ้น Google Drive</b><small>กดสำรองเลย หน้าต่าง Google จะแวบขึ้นมาแป๊บเดียว</small></span>`
-      +`<span style="display:flex;gap:6px;align-items:center"><button type="button" id="ddNow">สำรองเลย</button><button type="button" class="dismiss" id="ddX" aria-label="ปิด"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></span>`;
   }
   bn.addEventListener('click',e=>{
-    if(e.target.closest('#ddX')){ lsSet(DIRTY_DISMISSED_KEY,todayISO()); bn.classList.remove('show'); return; }
     if(e.target.closest('#ddNow')){ Promise.resolve(runGDriveSync(false)).then(()=>renderDirty()).catch(()=>{}); }
   });
+  (function bindDirtySwipe(){
+    let active=false, pid=null, sx=0, sy=0, dx=0, dy=0, axis=null, moved=false;
+    bn.addEventListener('pointerdown',e=>{
+      if(!bn.classList.contains('show')||e.target.closest('#ddNow')||(e.pointerType==='mouse'&&e.button!==0)) return;
+      active=true; pid=e.pointerId; sx=e.clientX; sy=e.clientY; dx=0; dy=0; axis=null; moved=false;
+    });
+    window.addEventListener('pointermove',e=>{
+      if(!active||e.pointerId!==pid) return;
+      dx=e.clientX-sx; dy=e.clientY-sy;
+      if(!axis&&Math.hypot(dx,dy)>=8){
+        if(Math.abs(dx)<=Math.abs(dy)){ active=false; return; }
+        axis='x'; moved=true; bn.classList.add('is-dragging');
+        try{ bn.setPointerCapture(pid); }catch(_){}
+      }
+      if(axis!=='x') return;
+      const p=Math.min(1,Math.abs(dx)/130);
+      bn.style.transform=`translate3d(${dx}px, 0, 0)`;
+      bn.style.opacity=String(Math.max(0.15,1-p*0.85));
+    });
+    const end=e=>{
+      if(!active||e.pointerId!==pid) return;
+      active=false;
+      if(moved){ try{ bn.releasePointerCapture(pid); }catch(_){} }
+      bn.classList.remove('is-dragging');
+      if(e.type!=='pointercancel'&&axis==='x'&&Math.abs(dx)>=54){
+        lsSet(DIRTY_DISMISSED_KEY,todayISO());
+        bn.style.transition='transform .2s ease, opacity .18s ease';
+        bn.style.transform=`translate3d(${dx>=0?'110vw':'-110vw'}, 0, 0)`;
+        bn.style.opacity='0';
+        setTimeout(()=>{ bn.classList.remove('show'); bn.style.transform=''; bn.style.opacity=''; bn.style.transition=''; },220);
+        return;
+      }
+      if(moved){
+        bn.style.transition='transform .2s cubic-bezier(.22, 1, .36, 1), opacity .18s ease';
+        bn.style.transform=''; bn.style.opacity='';
+        setTimeout(()=>{ bn.style.transition=''; },220);
+      }
+    };
+    window.addEventListener('pointerup',end);
+    window.addEventListener('pointercancel',end);
+  })();
   let dt=null; const later=ms=>{ clearTimeout(dt); dt=setTimeout(()=>{ try{renderDirty();}catch(_){} },ms); };
   try{
     const _si=localStorage.setItem.bind(localStorage), _ri=localStorage.removeItem.bind(localStorage);
@@ -462,8 +507,17 @@
   function showRestoreBar(){
     if(document.getElementById('vaultRestoreBar'))return;
     const b=document.createElement('div'); b.id='vaultRestoreBar';
-    b.innerHTML='<span>ข้อมูลในแอปว่างอยู่ — กู้คืนจาก Google Drive ไหม?</span><button class="go" type="button">กู้คืน</button><button class="x" type="button" aria-label="ปิด"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>';
-    b.querySelector('.x').onclick=()=>{b.remove();try{sessionStorage.setItem('vaultet_restore_bar_x','1');}catch(_){}};
+    b.innerHTML='<span class="v-bn-ic is-ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.5 18a4.5 4.5 0 0 1-.6-9 5.5 5.5 0 0 1 10.6-1.2A4 4 0 0 1 17 18"/><path d="M12 11.5v7M9.2 15.8l2.8 2.8 2.8-2.8"/></svg></span>'
+      +'<span class="v-bn-copy"><b>พบไฟล์สำรองบน Drive</b><small>กู้คืนไหม · ปัดเพื่อปิด</small></span>'
+      +'<button class="go" type="button">กู้คืน</button>';
+    const dismiss=dir=>{
+      try{sessionStorage.setItem('vaultet_restore_bar_x','1');}catch(_){}
+      b.classList.remove('is-dragging');
+      b.style.transition='transform .22s ease, opacity .2s ease';
+      b.style.transform=dir==='left'?'translate3d(calc(-50% - 120vw), 0, 0)':dir==='right'?'translate3d(calc(-50% + 120vw), 0, 0)':'translate3d(-50%, -90px, 0)';
+      b.style.opacity='0';
+      setTimeout(()=>b.remove(),230);
+    };
     b.querySelector('.go').onclick=async()=>{
       try{
         const r=await findBackup();
@@ -472,6 +526,47 @@
         promptRestore(r.data,'Google Drive');
       }catch(e){showToast('กู้คืนจาก Drive ไม่สำเร็จ');}
     };
+    let active=false, pid=null, sx=0, sy=0, dx=0, dy=0, axis=null, moved=false;
+    b.addEventListener('pointerdown',e=>{
+      if(e.target.closest('.go')||(e.pointerType==='mouse'&&e.button!==0)) return;
+      active=true; pid=e.pointerId; sx=e.clientX; sy=e.clientY; dx=0; dy=0; axis=null; moved=false;
+    });
+    window.addEventListener('pointermove',e=>{
+      if(!active||e.pointerId!==pid) return;
+      dx=e.clientX-sx; dy=e.clientY-sy;
+      if(!axis&&Math.hypot(dx,dy)>=7){
+        axis=Math.abs(dx)>=Math.abs(dy)?'x':'y'; moved=true; b.classList.add('is-dragging');
+        try{ b.setPointerCapture(pid); }catch(_){}
+      }
+      if(!axis) return;
+      if(axis==='x'){
+        const p=Math.min(1,Math.abs(dx)/120);
+        b.style.transform=`translate3d(calc(-50% + ${dx}px), 0, 0)`;
+        b.style.opacity=String(Math.max(0.15,1-p*0.85));
+      }else{
+        const ty=dy<0?dy:dy*0.2;
+        const p=Math.min(1,Math.max(0,-dy)/56);
+        b.style.transform=`translate3d(-50%, ${ty}px, 0)`;
+        b.style.opacity=String(Math.max(0.15,1-p*0.85));
+      }
+    });
+    const end=e=>{
+      if(!active||e.pointerId!==pid) return;
+      active=false;
+      if(moved){ try{ b.releasePointerCapture(pid); }catch(_){} }
+      if(e.type!=='pointercancel'){
+        if(axis==='x'&&Math.abs(dx)>=44){ dismiss(dx>=0?'right':'left'); return; }
+        if(axis==='y'&&dy<=-22){ dismiss('up'); return; }
+      }
+      b.classList.remove('is-dragging');
+      if(moved){
+        b.style.transition='transform .2s cubic-bezier(.22, 1, .36, 1), opacity .18s ease';
+        b.style.transform='translate3d(-50%, 0, 0)'; b.style.opacity='1';
+        setTimeout(()=>{ b.style.transition=''; },220);
+      }
+    };
+    window.addEventListener('pointerup',end);
+    window.addEventListener('pointercancel',end);
     document.body.appendChild(b);
   }
   setTimeout(()=>{try{

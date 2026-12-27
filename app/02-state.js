@@ -82,12 +82,144 @@ function escapeHtml(s){
   d.textContent = s == null ? "" : String(s);
   return d.innerHTML;
 }
-function showToast(msg){
+const TOAST_ICONS = {
+  ok: '<span class="v-toast-dot"></span>',
+  err: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 7.8v4.8"/><circle cx="12" cy="15.8" r="1" fill="currentColor" stroke="none"/></svg>',
+  warn: '<svg viewBox="0 0 24 24"><path d="M10.4 4.3L3.1 17a1.8 1.8 0 0 0 1.6 2.7h14.6A1.8 1.8 0 0 0 20.9 17L13.6 4.3a1.8 1.8 0 0 0-3.2 0z"/><path d="M12 9.5v4"/><circle cx="12" cy="16.4" r="1" fill="currentColor" stroke="none"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 11.2v4.8"/><circle cx="12" cy="8.2" r="1" fill="currentColor" stroke="none"/></svg>'
+};
+function toastToneOf(msg, tone){
+  if(tone && TOAST_ICONS[tone]) return tone;
+  const s = String(msg || "");
+  if(/ไม่สำเร็จ|ไม่ได้|ไม่ถูกต้อง|ไม่พบ|ผิดพลาด|ล้มเหลว|ซ้ำกับ|เต็ม|หายไป|เกิน|ปฏิเสธ/.test(s)) return "err";
+  if(/กรอก|เลือก|วาง|ใส่|ก่อน|ลองใหม่|ต้องอยู่ระหว่าง|อย่างน้อย/.test(s)) return "warn";
+  if(/แล้ว|สำเร็จ|เรียบร้อย|เปิดใช้งาน|บันทึก/.test(s)) return "ok";
+  return "info";
+}
+function hideToast(dir){
   const t = document.getElementById("toast");
-  t.textContent = msg;
-  t.classList.add("show");
+  if(!t) return;
   clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => t.classList.remove("show"), 2200);
+  clearTimeout(showToast._ct);
+  t.classList.remove("is-dragging");
+  if(dir === "left" || dir === "right" || dir === "down"){
+    const tf = dir === "left" ? "translate3d(calc(-50% - 120vw), 0, 0)"
+      : dir === "right" ? "translate3d(calc(-50% + 120vw), 0, 0)"
+      : "translate3d(-50%, 64px, 0)";
+    t.style.transition = "transform .22s ease, opacity .2s ease";
+    t.style.transform = tf;
+    t.style.opacity = "0";
+    t.classList.remove("show");
+    showToast._ct = setTimeout(() => {
+      if(!t.classList.contains("show")){
+        t.style.transform = "";
+        t.style.opacity = "";
+        t.style.transition = "";
+      }
+    }, 240);
+  }else{
+    t.style.transform = "";
+    t.style.opacity = "";
+    t.style.transition = "";
+    t.classList.remove("show");
+  }
+}
+function bindToastSwipe(t){
+  if(!t || t._vSwipeBound) return;
+  t._vSwipeBound = true;
+  let active = false, pid = null, sx = 0, sy = 0, dx = 0, dy = 0, st = 0, axis = null, moved = false;
+  t.addEventListener("pointerdown", e => {
+    if(!t.classList.contains("show") || (e.pointerType === "mouse" && e.button !== 0)) return;
+    active = true; pid = e.pointerId; sx = e.clientX; sy = e.clientY; dx = 0; dy = 0; st = Date.now(); axis = null; moved = false;
+    clearTimeout(showToast._timer);
+  });
+  window.addEventListener("pointermove", e => {
+    if(!active || e.pointerId !== pid) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    if(!axis && Math.hypot(dx, dy) >= 7){
+      axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+      moved = true;
+      t.classList.add("is-dragging");
+      try{ t.setPointerCapture(pid); }catch(err){}
+    }
+    if(!axis) return;
+    if(axis === "x"){
+      const p = Math.min(1, Math.abs(dx) / 110);
+      t.style.transform = `translate3d(calc(-50% + ${dx}px), 0, 0)`;
+      t.style.opacity = String(Math.max(0.15, 1 - p * 0.85));
+    }else{
+      const ty = dy > 0 ? dy : dy * 0.2;
+      const p = Math.min(1, Math.max(0, dy) / 56);
+      t.style.transform = `translate3d(-50%, ${ty}px, 0)`;
+      t.style.opacity = String(Math.max(0.15, 1 - p * 0.85));
+    }
+  });
+  const finish = e => {
+    if(!active || e.pointerId !== pid) return;
+    active = false;
+    if(moved){ try{ t.releasePointerCapture(pid); }catch(err){} }
+    const dt = Math.max(1, Date.now() - st);
+    if(e.type !== "pointercancel"){
+      if(axis === "x" && (Math.abs(dx) >= 44 || (Math.abs(dx) >= 20 && Math.abs(dx) / dt > 0.3))){
+        hideToast(dx >= 0 ? "right" : "left");
+        return;
+      }
+      if(axis === "y" && (dy >= 24 || (dy >= 12 && dy / dt > 0.22))){
+        hideToast("down");
+        return;
+      }
+      if(!moved && Math.hypot(dx, dy) < 8){
+        hideToast();
+        return;
+      }
+    }
+    t.classList.remove("is-dragging");
+    if(moved){
+      t.style.transition = "transform .2s cubic-bezier(.22, 1, .36, 1), opacity .18s ease";
+      t.style.transform = "translate3d(-50%, 0, 0)";
+      t.style.opacity = "1";
+      showToast._ct = setTimeout(() => {
+        if(t.classList.contains("show") && !active){
+          t.style.transform = "";
+          t.style.opacity = "";
+          t.style.transition = "";
+        }
+      }, 220);
+    }else{
+      t.style.transform = "";
+      t.style.opacity = "";
+      t.style.transition = "";
+    }
+    showToast._timer = setTimeout(() => hideToast(), Math.min(t._vDur || 2400, 2000));
+  };
+  window.addEventListener("pointerup", finish);
+  window.addEventListener("pointercancel", finish);
+}
+function showToast(msg, opts){
+  const t = document.getElementById("toast");
+  if(!t) return;
+  bindToastSwipe(t);
+  let ic = t.querySelector(".v-toast-ic"), txt = t.querySelector(".v-toast-txt");
+  if(!ic || !txt){
+    t.innerHTML = '<span class="v-toast-ic" aria-hidden="true"></span><span class="v-toast-txt"></span>';
+    ic = t.querySelector(".v-toast-ic");
+    txt = t.querySelector(".v-toast-txt");
+  }
+  const s = String(msg == null ? "" : msg);
+  const tone = toastToneOf(s, opts && opts.tone);
+  t.dataset.tone = tone;
+  ic.innerHTML = TOAST_ICONS[tone];
+  txt.textContent = s;
+  clearTimeout(showToast._timer);
+  clearTimeout(showToast._ct);
+  t.classList.remove("is-dragging", "show");
+  t.style.transform = "";
+  t.style.opacity = "";
+  t.style.transition = "";
+  void t.offsetWidth;
+  t.classList.add("show");
+  t._vDur = (opts && opts.duration) || (tone === "err" || s.length > 36 ? 3400 : 2400);
+  showToast._timer = setTimeout(() => hideToast(), t._vDur);
 }
 
 // (AI) markAiChatUnread / clearAiChatUnread ย้ายไป ai.js

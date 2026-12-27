@@ -220,6 +220,39 @@ html body .ai-completion-main small { font-size: 12px; color: var(--v-muted); di
 html body .ai-completion-chev { flex: none; width: 18px; height: 18px; display: grid; place-items: center; color: var(--v-muted); }
 html body .ai-completion-chev svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
+/* ds141: unified dark frosted capsule toast & swipeable system banners */
+html body #toast.toast { position: fixed; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); left: 50%; right: auto; width: max-content; max-width: min(344px, calc(100vw - 28px)); min-height: 40px; display: inline-flex; align-items: center; gap: 10px; padding: 9px 15px 9px 11px; border-radius: 18px; background: rgba(19, 21, 25, .96) !important; color: var(--v-fg) !important; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 14px 34px rgba(0,0,0,.58), inset 0 1px 0 rgba(255,255,255,.05); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); font-family: var(--v-font); font-size: 13px; font-weight: 500; line-height: 1.4; transform: translate3d(-50%, 10px, 0); opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .22s cubic-bezier(.22, 1, .36, 1); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; z-index: 100002 !important; box-sizing: border-box; }
+html body #toast.toast.show { opacity: 1; transform: translate3d(-50%, 0, 0); pointer-events: auto; }
+html body #toast.toast.is-dragging { transition: none !important; }
+html body #toast.toast[data-tone="ok"] { border-color: rgba(29, 185, 84, .34); }
+html body #toast.toast[data-tone="err"] { border-color: rgba(255, 107, 96, .38); }
+html body #toast.toast[data-tone="warn"] { border-color: rgba(242, 184, 75, .36); }
+html body #toast.toast[data-tone="info"] { border-color: rgba(138, 180, 255, .32); }
+.v-toast-ic { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
+.v-toast-ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.v-toast-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--v-accent); }
+#toast[data-tone="ok"] .v-toast-ic { background: rgba(29, 185, 84, .14); color: var(--v-in); }
+#toast[data-tone="err"] .v-toast-ic { background: rgba(255, 107, 96, .16); color: var(--v-out); }
+#toast[data-tone="warn"] .v-toast-ic { background: rgba(242, 184, 75, .16); color: var(--v-xfer); }
+#toast[data-tone="info"] .v-toast-ic { background: rgba(138, 180, 255, .15); color: var(--v-save); }
+.v-toast-txt { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+
+html body #errorBanner.error-banner { margin: 12px 16px 0; padding: 11px 14px; border-radius: 16px; background: rgba(255, 107, 96, .12) !important; border: 1px solid rgba(255, 107, 96, .32) !important; color: var(--v-out) !important; font-size: 13px; font-weight: 500; }
+
+html body #driveDirtyBanner.backup-banner.dd { align-items: center; gap: 10px; padding: 11px 12px !important; border-radius: 16px !important; background: rgba(19, 21, 25, .94) !important; border: 1px solid rgba(242, 184, 75, .30) !important; box-shadow: 0 8px 22px rgba(0,0,0,.35) !important; touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform .2s cubic-bezier(.22, 1, .36, 1), opacity .18s ease; }
+html body #driveDirtyBanner.backup-banner.dd.is-dragging { transition: none !important; }
+.v-bn-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(242, 184, 75, .14); border: 1px solid rgba(242, 184, 75, .30); color: var(--v-xfer); }
+.v-bn-ic.is-ok { background: rgba(29, 185, 84, .16); border-color: rgba(29, 185, 84, .32); color: var(--v-in); }
+.v-bn-ic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.v-bn-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.v-bn-copy b { font-size: 13.5px; font-weight: 600; color: var(--v-fg); line-height: 1.25; }
+.v-bn-copy small { font-size: 11.5px; color: var(--v-muted); line-height: 1.25; }
+html body #driveDirtyBanner #ddNow { flex: none; height: 32px; padding: 0 13px !important; border-radius: 999px !important; background: rgba(29, 185, 84, .18) !important; border: 1px solid rgba(29, 185, 84, .36) !important; color: var(--v-in) !important; font-size: 12.5px !important; font-weight: 600 !important; white-space: nowrap; }
+
+html body #vaultRestoreBar { top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; right: auto; width: min(344px, calc(100vw - 28px)); padding: 8px 10px 8px 10px; gap: 10px; border-radius: 999px; background: rgba(19, 21, 25, .98); border: 1px solid rgba(29, 185, 84, .34); box-shadow: 0 14px 36px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); transform: translate3d(-50%, 0, 0); touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .2s cubic-bezier(.22, 1, .36, 1), opacity .18s ease; }
+html body #vaultRestoreBar.is-dragging { transition: none !important; }
+html body #vaultRestoreBar button.go { flex: none; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--v-accent) !important; border: 0; color: var(--v-accent-ink) !important; font-size: 13px; font-weight: 600; white-space: nowrap; }
+
 body.v-scroll-locked { position: fixed; left: 0; right: 0; width: 100%; overflow: hidden; }
 html body .sheet-modal, html body .v-dlg, html body .v-aimenu-hist, html body .notification-list, html body .wa-sheet, html body .profile-sheet, html body .pf-body, html body .ai-advisor-settings-panel, html body #aiAnalystBody { overscroll-behavior: contain; }
 

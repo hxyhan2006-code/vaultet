@@ -83,6 +83,35 @@ await pg.click('#aiCompletionOpenBtn'); await pg.waitForTimeout(400);
 ok('ds140: tapping AI notice hides it and opens AI chat', await pg.evaluate(()=>!document.getElementById('aiCompletionNotice').classList.contains('show') && document.body.classList.contains('ux-chat-active')));
 await pg.evaluate(()=>vaultetGo('home')); await pg.waitForTimeout(300);
 
+// ds141: unified #toast (tones + swipe + tap) and swipeable #driveDirtyBanner (no X)
+await pg.evaluate(()=>showToast('สำรองขึ้น Drive ไม่สำเร็จ — ลองเชื่อมต่อ Google Drive ใหม่')); await pg.waitForTimeout(300);
+const tErr=await pg.evaluate(()=>{
+  const el=document.getElementById('toast'), r=el.getBoundingClientRect();
+  return { on:el.classList.contains('show'), tone:el.dataset.tone, cx:Math.round(r.left+r.width/2), w:Math.round(r.width), hasMark:/[✓✔✗✕]/.test(el.innerText), x:r.left+r.width/2, y:r.top+r.height/2 };
+});
+await pg.mouse.move(tErr.x, tErr.y); await pg.mouse.down(); await pg.mouse.move(tErr.x+95, tErr.y, {steps:8}); await pg.mouse.up(); await pg.waitForTimeout(350);
+const tErrGone=await pg.evaluate(()=>!document.getElementById('toast').classList.contains('show'));
+ok('ds141: error toast centered wide capsule, tone=err, swipe dismisses', tErr.on && tErr.tone==='err' && Math.abs(tErr.cx-190)<=2 && tErr.w>=260 && tErr.w<=344 && !tErr.hasMark && tErrGone);
+
+await pg.evaluate(()=>showToast('บันทึกแล้ว')); await pg.waitForTimeout(300);
+const tOk=await pg.evaluate(()=>({ on:document.getElementById('toast').classList.contains('show'), tone:document.getElementById('toast').dataset.tone }));
+await pg.click('#toast'); await pg.waitForTimeout(250);
+ok('ds141: ok toast uses tone=ok and tap dismisses', tOk.on && tOk.tone==='ok' && await pg.evaluate(()=>!document.getElementById('toast').classList.contains('show')));
+
+await pg.evaluate(()=>{
+  const bn=document.getElementById('driveDirtyBanner');
+  bn.innerHTML='<span class="v-bn-ic" aria-hidden="true"></span><span class="v-bn-copy"><b>มีข้อมูลค้างสำรองขึ้น Drive</b><small>แตะสำรองเลย · ปัดเพื่อปิด</small></span><button type="button" id="ddNow">สำรองเลย</button>';
+  bn.classList.add('show','first');
+});
+await pg.waitForTimeout(250);
+const dbInfo=await pg.evaluate(()=>{
+  const bn=document.getElementById('driveDirtyBanner'), r=bn.getBoundingClientRect();
+  return { noX:!bn.querySelector('#ddX') && !/×/.test(bn.innerText), x:r.left+40, y:r.top+r.height/2 };
+});
+await pg.mouse.move(dbInfo.x, dbInfo.y); await pg.mouse.down(); await pg.mouse.move(dbInfo.x+110, dbInfo.y, {steps:8}); await pg.mouse.up(); await pg.waitForTimeout(350);
+const dbAfter=await pg.evaluate(()=>({ gone:!document.getElementById('driveDirtyBanner').classList.contains('show'), dismissed:localStorage.getItem('vaultet_dirty_dismissed_date')===todayISO() }));
+ok('ds141: driveDirtyBanner has no X button and swipe dismisses for today', dbInfo.noX && dbAfter.gone && dbAfter.dismissed);
+
 // ---- เงินของฉัน (ds52): ทางลัดเดิม (รวมจัดเรียง) ถูกแทนด้วยแถวในหน้า จึงซ่อนไว้ ----
 await pg.evaluate(()=>vaultetGo('plan')); await pg.evaluate(()=>window.scrollTo(0,0)); await pg.waitForTimeout(300);
 ok('old shortcut grid is hidden (rows replace it)', !(await pg.isVisible('#vShortcuts')) && await pg.isVisible('#vMoneyAccounts'));
