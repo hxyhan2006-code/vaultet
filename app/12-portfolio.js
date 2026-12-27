@@ -494,7 +494,7 @@
   new MutationObserver(()=>injectDca()).observe(document.body,{childList:true,subtree:true});
   /* ---------- กู้ข้อมูลจาก Drive ตอนแอปว่าง ---------- */
   async function findBackup(){
-    const token=await requestGDriveToken('');
+    const token=await ensureGDriveToken({interactive:true});
     const q=encodeURIComponent("name='"+GDRIVE_BACKUP_FILENAME+"' and trashed=false");
     const r=await fetch('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id,modifiedTime,size)&pageSize=20',{headers:{Authorization:'Bearer '+token}});
     if(!r.ok)throw new Error('list_'+r.status);
@@ -524,7 +524,7 @@
         if(!r){showToast('ไม่พบไฟล์สำรองใน Drive');return;}
         localStorage.setItem(GDRIVE_FILE_ID_KEY,r.id); b.remove();
         promptRestore(r.data,'Google Drive');
-      }catch(e){showToast('กู้คืนจาก Drive ไม่สำเร็จ');}
+      }catch(e){showToast(gdriveErrorText(e,'restore'),{tone:gdriveErrorCode(e)==='popup_closed'?'info':'err'});}
     };
     let active=false, pid=null, sx=0, sy=0, dx=0, dy=0, axis=null, moved=false;
     b.addEventListener('pointerdown',e=>{

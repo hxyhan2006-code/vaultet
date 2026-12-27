@@ -45,6 +45,8 @@ const GDRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const GDRIVE_BACKUP_FILENAME = "finance-tracker-backup.json";
 
 let gdriveTokenClient = null;
+let gdriveTokenErrorCb = null;
+let gdriveNeedsConsent = false;
 let gdriveAccessToken = null; // เก็บใน memory เท่านั้น ไม่เขียนลง localStorage
 let gdriveAccessTokenExpiry = 0;
 let gdriveAutoSyncTimer = null;
@@ -57,29 +59,85 @@ function initGDriveTokenClient(){
   gdriveTokenClient = google.accounts.oauth2.initTokenClient({
     client_id: clientId,
     scope: GDRIVE_SCOPE,
-    callback: "" // ตั้งทับใหม่ทุกครั้งก่อนขอ token จริงในฟังก์ชัน requestGDriveToken()
+    callback: "", // ตั้งทับใหม่ทุกครั้งก่อนขอ token จริงในฟังก์ชัน requestGDriveToken()
+    error_callback: (err) => { if(typeof gdriveTokenErrorCb === "function") gdriveTokenErrorCb(err); }
   });
   return gdriveTokenClient;
+}
+function gdriveErrorCode(err){
+  if(err && typeof err === "object") return String(err.type || err.error || err.message || "unknown");
+  return err ? String(err) : "unknown";
+}
+function gdriveErrorText(err, action){
+  const code = gdriveErrorCode(err);
+  if(code === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false)) return "ไม่มีอินเทอร์เน็ต — เชื่อมต่อเน็ตแล้วลองใหม่";
+  if(code === "no_client_id") return "ยังไม่ได้ตั้งค่า Google Drive Client ID";
+  if(code === "gis_not_loaded") return "โหลดระบบล็อกอิน Google ไม่สำเร็จ — เช็กเน็ตหรือรีเฟรชแอปแล้วลองใหม่";
+  if(code === "popup_closed") return "ยกเลิกการยืนยันสิทธิ์ Google Drive";
+  if(code === "popup_failed_to_open") return "เบราว์เซอร์บล็อกหน้าต่าง Google — แตะอีกครั้งเพื่อยืนยันสิทธิ์";
+  if(code === "access_denied") return "ไม่ได้อนุญาตสิทธิ์ Google Drive";
+  if(code === "no_backup_file_yet") return "ยังไม่มีไฟล์สำรองบน Google Drive";
+  if(/empty_state_guard/.test(code)) return "ข้อมูลในเครื่องว่าง จึงไม่ทับไฟล์สำรองบน Drive — กู้คืนจาก Drive ก่อน";
+  if(/verify_failed/.test(code)) return "อัปโหลดแล้วแต่ตรวจกลับไม่ตรงกับต้นฉบับ — ลองสำรองใหม่อีกครั้ง";
+  if(/401|403|interaction_required|login_required|consent_required|invalid_grant/.test(code)) return "สิทธิ์ Google Drive หมดอายุ — แตะอีกครั้งเพื่อยืนยันสิทธิ์ใหม่";
+  if(/404/.test(code)) return "ไม่พบไฟล์สำรองเดิมบน Google Drive";
+  if(/429|5\d\d/.test(code)) return "Google Drive ขัดข้องชั่วคราว — ลองใหม่อีกครั้ง";
+  if(/timeout/.test(code)) return "รอการยืนยันจาก Google นานเกินไป — ลองใหม่อีกครั้ง";
+  if(/Failed to fetch|NetworkError|Load failed/i.test(code)) return "เชื่อมต่อ Google Drive ไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่";
+  if(action === "restore") return "กู้คืนจาก Drive ไม่สำเร็จ — ลองเชื่อมต่อ Google Drive ใหม่";
+  if(action === "connect") return "เชื่อมต่อ Google Drive ไม่สำเร็จ — ลองใหม่อีกครั้ง";
+  return "สำรองขึ้น Drive ไม่สำเร็จ — ลองเชื่อมต่อ Google Drive ใหม่";
 }
 // promptMode: "" = ลองแบบเงียบๆ ก่อน (ใช้ session ที่ล็อกอิน Google ไว้อยู่แล้ว ไม่มี popup ถ้าเคย consent แล้ว)
 //             "consent" = เปิด popup ให้ผู้ใช้ล็อกอิน/ยืนยันสิทธิ์ใหม่ (ต้องเรียกจาก user gesture เท่านั้น กันโดน popup blocker)
 function requestGDriveToken(promptMode){
   return new Promise((resolve, reject) => {
+    if(!localStorage.getItem(GDRIVE_CLIENT_ID_KEY)){ reject(new Error("no_client_id")); return; }
+    if(typeof navigator !== "undefined" && navigator.onLine === false){ reject(new Error("offline")); return; }
     if(!gdriveTokenClient) initGDriveTokenClient();
-    if(!gdriveTokenClient){ reject(new Error("no_client_id")); return; }
-    gdriveTokenClient.callback = (resp) => {
-      if(!resp || resp.error){ reject(resp || new Error("token_error")); return; }
-      gdriveAccessToken = resp.access_token;
-      gdriveAccessTokenExpiry = Date.now() + (resp.expires_in * 1000 - 60000);
-      resolve(gdriveAccessToken);
+    if(!gdriveTokenClient){ reject(new Error("gis_not_loaded")); return; }
+    let settled = false;
+    const waitMs = promptMode === "" ? 15000 : 120000;
+    const finish = (fn, val) => {
+      if(settled) return;
+      settled = true;
+      clearTimeout(timer);
+      gdriveTokenErrorCb = null;
+      fn(val);
     };
-    gdriveTokenClient.requestAccessToken({ prompt: promptMode });
+    const timer = setTimeout(() => finish(reject, new Error("timeout")), waitMs);
+    gdriveTokenErrorCb = (err) => finish(reject, err || new Error("popup_error"));
+    gdriveTokenClient.callback = (resp) => {
+      if(!resp || resp.error){ finish(reject, resp || new Error("token_error")); return; }
+      gdriveAccessToken = resp.access_token;
+      gdriveAccessTokenExpiry = Date.now() + ((Number(resp.expires_in) || 3600) * 1000 - 60000);
+      gdriveNeedsConsent = false;
+      finish(resolve, gdriveAccessToken);
+    };
+    try{
+      gdriveTokenClient.requestAccessToken({ prompt: promptMode });
+    }catch(err){
+      finish(reject, err);
+    }
   });
 }
 // คืน access token ที่ใช้ได้ — ใช้ตัวที่ cache ไว้ถ้ายังไม่หมดอายุ ไม่งั้นลองขอเงียบๆ ก่อน
-async function ensureGDriveToken(){
-  if(gdriveAccessToken && Date.now() < gdriveAccessTokenExpiry) return gdriveAccessToken;
-  return await requestGDriveToken("");
+// opts.interactive=true (จากปุ่มที่ผู้ใช้กดเอง): ถ้าสิทธิ์เงียบใช้ไม่ได้ จะเปิดหน้าต่างยืนยันสิทธิ์ให้อัตโนมัติ
+async function ensureGDriveToken(opts){
+  const interactive = !!(opts && opts.interactive);
+  const forceRefresh = !!(opts && opts.forceRefresh);
+  if(!forceRefresh && gdriveAccessToken && Date.now() < gdriveAccessTokenExpiry) return gdriveAccessToken;
+  if(interactive && gdriveNeedsConsent) return await requestGDriveToken("consent");
+  try{
+    return await requestGDriveToken("");
+  }catch(err){
+    if(!interactive) throw err;
+    const code = gdriveErrorCode(err);
+    if(code === "no_client_id" || code === "offline" || code === "gis_not_loaded" || code === "popup_closed" || code === "access_denied") throw err;
+    gdriveNeedsConsent = true;
+    if(code === "popup_failed_to_open") throw err;
+    return await requestGDriveToken("consent");
+  }
 }
 
 // ===== Vaultet Backup Engine (A+) =====
@@ -197,48 +255,81 @@ function backupStamp(){ const d=new Date(), p=n=>String(n).padStart(2,"0"); retu
 })();
 
 // สร้าง/อัปเดตไฟล์ backup เดิมบน Drive (multipart upload ตาม Drive API v3) — คืน Drive file object เมื่อสำเร็จ
-async function gdriveUploadBackup(){
-  const token = await ensureGDriveToken();
+async function gdriveUploadBackup(opts){
+  const interactive = !!(opts && opts.interactive);
   const payload = buildBackupPayload();
-  const fileId = localStorage.getItem(GDRIVE_FILE_ID_KEY);
+  const initialFileId = localStorage.getItem(GDRIVE_FILE_ID_KEY);
   // กันข้อมูลในเครื่องว่าง (เช่น ล้างเบราว์เซอร์) ไปทับไฟล์สำรองดีๆ บน Drive
-  if(fileId && !payload.entries.length && !payload.accounts.length) throw new Error("empty_state_guard");
-  const metadata = fileId ? {} : { name: GDRIVE_BACKUP_FILENAME, mimeType: "application/json" };
-  const boundary = "finance_tracker_backup_boundary";
-  const body =
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
-    `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(payload, null, 2)}\r\n` +
-    `--${boundary}--`;
-  const url = fileId
-    ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart`
-    : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
-  const res = await fetch(url, {
-    method: fileId ? "PATCH" : "POST",
-    headers: { "Authorization": "Bearer " + token, "Content-Type": `multipart/related; boundary=${boundary}` },
-    body
-  });
-  if(!res.ok) throw new Error("upload_failed_" + res.status);
-  const data = await res.json();
-  if(!fileId && data.id) localStorage.setItem(GDRIVE_FILE_ID_KEY, data.id);
-  // อ่านไฟล์กลับจาก Drive มาเทียบรหัสตรวจกับต้นฉบับ เพื่อยืนยันว่าบันทึกครบตรงจริง
-  const vid = fileId || data.id;
-  const back = await fetch(`https://www.googleapis.com/drive/v3/files/${vid}?alt=media`, { headers: { "Authorization": "Bearer " + token } });
-  if(!back.ok) throw new Error("verify_failed_" + back.status);
-  const parsed = await back.json();
-  if(verifyBackupIntegrity(parsed).hash !== payload.integrity.hash) throw new Error("verify_failed");
-  localStorage.setItem(GDRIVE_LAST_SYNC_KEY, new Date().toISOString());
-  return data;
+  if(initialFileId && !payload.entries.length && !payload.accounts.length) throw new Error("empty_state_guard");
+  const uploadOnce = async (token, allow404Recreate) => {
+    const fileId = localStorage.getItem(GDRIVE_FILE_ID_KEY);
+    const metadata = fileId ? {} : { name: GDRIVE_BACKUP_FILENAME, mimeType: "application/json" };
+    const boundary = "finance_tracker_backup_boundary";
+    const body =
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+      `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(payload, null, 2)}\r\n` +
+      `--${boundary}--`;
+    const url = fileId
+      ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart`
+      : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+    const res = await fetch(url, {
+      method: fileId ? "PATCH" : "POST",
+      headers: { "Authorization": "Bearer " + token, "Content-Type": `multipart/related; boundary=${boundary}` },
+      body
+    });
+    if(!res.ok){
+      if(res.status === 404 && fileId && allow404Recreate){
+        localStorage.removeItem(GDRIVE_FILE_ID_KEY);
+        return await uploadOnce(token, false);
+      }
+      throw new Error("upload_failed_" + res.status);
+    }
+    const data = await res.json();
+    if(!fileId && data.id) localStorage.setItem(GDRIVE_FILE_ID_KEY, data.id);
+    // อ่านไฟล์กลับจาก Drive มาเทียบรหัสตรวจกับต้นฉบับ เพื่อยืนยันว่าบันทึกครบตรงจริง
+    const vid = localStorage.getItem(GDRIVE_FILE_ID_KEY) || data.id;
+    const back = await fetch(`https://www.googleapis.com/drive/v3/files/${vid}?alt=media`, { headers: { "Authorization": "Bearer " + token } });
+    if(!back.ok) throw new Error("verify_failed_" + back.status);
+    const parsed = await back.json();
+    if(verifyBackupIntegrity(parsed).hash !== payload.integrity.hash) throw new Error("verify_failed");
+    localStorage.setItem(GDRIVE_LAST_SYNC_KEY, new Date().toISOString());
+    return data;
+  };
+  let token = await ensureGDriveToken({ interactive });
+  try{
+    return await uploadOnce(token, true);
+  }catch(e){
+    if(interactive && /_401\b/.test(gdriveErrorCode(e))){
+      gdriveAccessToken = null; gdriveAccessTokenExpiry = 0; gdriveNeedsConsent = true;
+      token = await requestGDriveToken("consent");
+      return await uploadOnce(token, true);
+    }
+    throw e;
+  }
 }
 // ดึงไฟล์ backup ล่าสุดกลับมาจาก Drive เป็น object เดียวกับที่ import ไฟล์ธรรมดาใช้
-async function gdriveDownloadBackup(){
-  const token = await ensureGDriveToken();
+async function gdriveDownloadBackup(opts){
+  const interactive = !!(opts && opts.interactive);
   const fileId = localStorage.getItem(GDRIVE_FILE_ID_KEY);
   if(!fileId) throw new Error("no_backup_file_yet");
-  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
-    headers: { "Authorization": "Bearer " + token }
-  });
-  if(!res.ok) throw new Error("download_failed_" + res.status);
-  return await res.json();
+  const downloadOnce = async (token) => {
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    if(!res.ok) throw new Error("download_failed_" + res.status);
+    return await res.json();
+  };
+  let token = await ensureGDriveToken({ interactive });
+  try{
+    return await downloadOnce(token);
+  }catch(e){
+    if(interactive && /_401\b/.test(gdriveErrorCode(e))){
+      gdriveAccessToken = null; gdriveAccessTokenExpiry = 0; gdriveNeedsConsent = true;
+      token = await requestGDriveToken("consent");
+      return await downloadOnce(token);
+    }
+    throw e;
+  }
 }
 // เรียกจากท้าย render() ทุกครั้ง — debounce ไว้ 4 วิ กันยิงอัปโหลดรัวๆ ตอนแก้ข้อมูลติดกันหลายจุด
 function scheduleGDriveAutoSync(){
@@ -263,22 +354,32 @@ async function runGDriveSync(silent){
   // Never request Google OAuth from a background timer.
   // requestAccessToken() may open a browser popup when the token is missing/expired,
   // and Chrome blocks that because there is no direct user gesture.
-  if(silent && !(gdriveAccessToken && Date.now() < gdriveAccessTokenExpiry)) return;
-  if(gdriveSyncBusy) return;
+  if(silent && !(gdriveAccessToken && Date.now() < gdriveAccessTokenExpiry)) return false;
+  if(gdriveSyncBusy) return false;
   gdriveSyncBusy = true;
   try{
-    await gdriveUploadBackup();
-    gdriveLastAutoError="";
-    if(!silent) showToast("สำรองขึ้น Google Drive แล้ว ตรวจแล้วตรงกับต้นฉบับ");
+    await gdriveUploadBackup({ interactive: !silent });
+    gdriveLastAutoError = "";
+    if(!silent) showToast("สำรองขึ้น Google Drive แล้ว ตรวจแล้วตรงกับต้นฉบับ", { tone: "ok" });
+    return true;
   }catch(e){
-    if(String(e?.message||e).includes("upload_failed_401") || String(e?.message||e).includes("upload_failed_403")){ gdriveAccessToken=null; gdriveAccessTokenExpiry=0; }
-    gdriveLastAutoError = (String(e?.message||e).includes("401") || String(e?.message||e).includes("403")) ? "Auto Backup ใช้งานไม่ได้ — ต้องเชื่อมต่อ Google Drive ใหม่" : "Auto Backup ล่าสุดไม่สำเร็จ — ตรวจสอบการเชื่อมต่อ Google Drive";
-    if(/empty_state_guard/.test(String(e?.message||e))){ gdriveLastAutoError="ข้อมูลในเครื่องว่าง จึงไม่ทับไฟล์สำรองบน Drive — กู้คืนจาก Drive ก่อน"; if(!silent) showToast(gdriveLastAutoError); }
-    else if(/verify_failed/.test(String(e?.message||e))){ gdriveLastAutoError="อัปโหลดแล้วแต่ตรวจกลับไม่ตรงกับต้นฉบับ — ลองสำรองใหม่อีกครั้ง"; if(!silent) showToast(gdriveLastAutoError); }
-    else if(!silent) showToast("สำรองขึ้น Drive ไม่สำเร็จ — ลองเชื่อมต่อ Google Drive ใหม่");
+    const code = gdriveErrorCode(e);
+    if(/401|403/.test(code)){ gdriveAccessToken = null; gdriveAccessTokenExpiry = 0; gdriveNeedsConsent = true; }
+    const msg = gdriveErrorText(e, "sync");
+    if(silent){
+      gdriveLastAutoError = /401|403/.test(code) ? "Auto Backup ใช้งานไม่ได้ — ต้องเชื่อมต่อ Google Drive ใหม่"
+        : (/empty_state_guard|verify_failed/.test(code) ? msg : "Auto Backup ล่าสุดไม่สำเร็จ — " + msg);
+    }else if(code === "popup_closed"){
+      showToast(msg, { tone: "info" });
+    }else{
+      gdriveLastAutoError = msg;
+      showToast(msg, { tone: code === "popup_failed_to_open" ? "warn" : "err" });
+    }
+    return false;
   }finally{
     gdriveSyncBusy = false;
-    if(document.getElementById("settingsOverlay").classList.contains("open")) refreshGDriveStatus();
+    if(typeof refreshGDriveStatus === "function") try{ refreshGDriveStatus(); }catch(_){}
+    try{ document.dispatchEvent(new CustomEvent("vaultet-gdrive-status")); }catch(_){}
   }
 }
 

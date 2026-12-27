@@ -1,7 +1,7 @@
 // Vaultet — ui.js: พฤติกรรมเล็กๆ ของ UI ใหม่ (ซ่อนตัวเลข, ปุ่มเพิ่มเติม, พับ/กางสินทรัพย์, เลขเวอร์ชัน)
 // ไม่แตะข้อมูลหรือโลจิกการเงิน — อ่าน/เขียนเฉพาะ localStorage ที่ขึ้นต้นด้วย vaultet_ui_
 (function(){
-  const UI_VERSION = "ds141";
+  const UI_VERSION = "ds142";
   const K_HIDE = "vaultet_ui_hide_numbers_v1", K_ASSETS = "vaultet_ui_assets_open_v1";
   const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const set = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
@@ -151,9 +151,14 @@
     const backupNow = rowBtn("vSetBackupNow", "สำรองขึ้น Google Drive ตอนนี้", "", async () => {
       const hasFile = !!localStorage.getItem(typeof GDRIVE_FILE_ID_KEY !== "undefined" ? GDRIVE_FILE_ID_KEY : "");
       if(!hasFile){ openSettingsSheet("drive"); return; }
-      const b = document.getElementById("vSetBackupNow"); b.classList.add("is-busy");
-      try{ document.getElementById("gdriveSyncNowBtn")?.click(); }catch(e){}
-      setTimeout(() => { b.classList.remove("is-busy"); refreshSettings(); }, 1500);
+      const b = document.getElementById("vSetBackupNow");
+      if(b.classList.contains("is-busy")) return;
+      b.classList.add("is-busy");
+      try{
+        if(typeof runGDriveSync === "function") await runGDriveSync(false);
+        else document.getElementById("gdriveSyncNowBtn")?.click();
+      }catch(e){}
+      finally{ b.classList.remove("is-busy"); refreshSettings(); }
     }, "up");
     backupNow.classList.add("v-set-primary");
     const exp = rowBtn("vSetExport", "สำรองเป็นไฟล์", "", () => { exportBtn.click(); setTimeout(refreshSettings, 600); }, "fileDown");
@@ -244,6 +249,7 @@
   }
   document.addEventListener("vaultet-or-usage", renderAiCost);
   document.addEventListener("vaultet-storage-changed", renderStorageMeter);
+  document.addEventListener("vaultet-gdrive-status", refreshSettings);
   new MutationObserver(() => { if(document.body.classList.contains("ux-more-active")){ renderAiCost(); renderStorageMeter(); if(window.vaultetOR && window.vaultetOR.hasKey()) window.vaultetOR.refreshUsage(false); } }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   function refreshSettings(){
     const set = (id, text, side) => { const el = document.getElementById(id); if(!el) return; const s = el.querySelector(".v-set-sub"); if(s && text != null) s.textContent = text; const sd = el.querySelector(".v-set-side"); if(sd && side != null) sd.innerHTML = side; };

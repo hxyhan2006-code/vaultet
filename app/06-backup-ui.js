@@ -414,18 +414,21 @@ document.getElementById("gdriveConnectBtn").addEventListener("click", async () =
     await runGDriveSync(false); // สำรองครั้งแรกทันทีหลังเชื่อมต่อสำเร็จ เพื่อสร้างไฟล์บน Drive และยืนยันว่าเชื่อมต่อได้จริง
     refreshGDriveStatus();
   }catch(e){
-    showToast("เชื่อมต่อ Google Drive ไม่สำเร็จ ลองใหม่อีกครั้ง");
+    showToast(gdriveErrorText(e, "connect"), { tone: gdriveErrorCode(e) === "popup_closed" ? "info" : "err" });
   }
 });
 document.getElementById("gdriveDisconnectBtn").addEventListener("click", () => {
   gdriveAccessToken = null;
   gdriveAccessTokenExpiry = 0;
   gdriveTokenClient = null;
+  gdriveNeedsConsent = false;
+  gdriveLastAutoError = "";
   localStorage.removeItem(GDRIVE_CLIENT_ID_KEY);
   localStorage.removeItem(GDRIVE_FILE_ID_KEY);
   localStorage.removeItem(GDRIVE_LAST_SYNC_KEY);
   localStorage.removeItem(GDRIVE_AUTOSYNC_KEY);
   refreshGDriveStatus();
+  try{ document.dispatchEvent(new CustomEvent("vaultet-gdrive-status")); }catch(_){}
   showToast("ยกเลิกการเชื่อมต่อ Google Drive แล้ว (ไฟล์ backup บน Drive จริงยังอยู่ ไม่ถูกลบ)");
 });
 document.getElementById("gdriveSyncNowBtn").addEventListener("click", async () => {
@@ -434,10 +437,10 @@ document.getElementById("gdriveSyncNowBtn").addEventListener("click", async () =
 });
 document.getElementById("gdriveRestoreBtn").addEventListener("click", async () => {
   try{
-    const data = await gdriveDownloadBackup();
+    const data = await gdriveDownloadBackup({ interactive: true });
     promptRestore(data, "Google Drive");
   }catch(e){
-    showToast("กู้คืนจาก Drive ไม่สำเร็จ");
+    showToast(gdriveErrorText(e, "restore"), { tone: gdriveErrorCode(e) === "popup_closed" ? "info" : "err" });
   }
 });
 document.getElementById("gdriveAutoSyncToggle").addEventListener("change", (e) => {

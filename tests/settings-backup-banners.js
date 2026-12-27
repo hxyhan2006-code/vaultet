@@ -156,6 +156,144 @@ const noticeRes = await pg.evaluate(() => {
   return { count: hits.length, unread: hits[0]?.read === false, title: hits[0]?.title || '' };
 });
 ok('ds140: storage >=80% adds single unread bell warning', noticeRes.count === 1 && noticeRes.unread && noticeRes.title.includes('ใกล้เต็ม'));
+// ds142: Google Drive resilient backup & restore (auto-consent, 404 recreate, 401 retry, error_callback, interactive restore)
+const d142Setup = await pg.evaluate(() => {
+  window.__d142RealFetch = window.fetch.bind(window);
+  window.__d142RealGoogle = window.google;
+  window.__d142State = { prompts: [], requests: [], stored: '', fileId: 'f_old', mode: 'ok' };
+  const st = window.__d142State;
+  window.google = { accounts: { oauth2: { initTokenClient: (cfg) => {
+    const cli = {
+      callback: cfg.callback,
+      requestAccessToken: ({ prompt }) => {
+        st.prompts.push(prompt);
+        setTimeout(() => {
+          if (st.mode === 'silent_fail_then_consent' && prompt === '') {
+            return cli.callback({ error: 'interaction_required' });
+          }
+          if (st.mode === 'popup_closed') {
+            return cfg.error_callback({ type: 'popup_closed' });
+          }
+          if (st.mode === 'popup_blocked') {
+            return cfg.error_callback({ type: 'popup_failed_to_open' });
+          }
+          cli.callback({ access_token: 'tok_' + prompt + '_' + st.prompts.length, expires_in: 3600 });
+        }, 15);
+      }
+    };
+    return cli;
+  } } } };
+  window.fetch = (url, opts) => {
+    const u = String(url);
+    const m = (opts && opts.method) || 'GET';
+    if (u.includes('upload/drive/v3/files') || u.includes('drive/v3/files/')) {
+      st.requests.push({ method: m, url: u, auth: (opts && opts.headers && opts.headers.Authorization) || '' });
+      if (st.mode === 'patch_404' && m === 'PATCH') {
+        st.mode = 'ok';
+        return Promise.resolve(new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } }));
+      }
+      if (st.mode === 'patch_401' && m === 'PATCH') {
+        st.mode = 'ok';
+        return Promise.resolve(new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } }));
+      }
+      if (u.includes('upload/drive/v3/files')) {
+        const parts = String((opts && opts.body) || '').split('--finance_tracker_backup_boundary');
+        const payloadPart = parts[2] || '';
+        const idx = payloadPart.indexOf('\r\n\r\n');
+        st.stored = idx >= 0 ? payloadPart.slice(idx + 4).trim() : '{}';
+        if (m === 'POST') st.fileId = 'f_new_142';
+        return Promise.resolve(new Response(JSON.stringify({ id: st.fileId }), { status: 200, headers: { 'content-type': 'application/json' } }));
+      }
+      if (u.includes('alt=media')) {
+        return Promise.resolve(new Response(st.stored, { status: 200, headers: { 'content-type': 'application/json' } }));
+      }
+    }
+    return window.__d142RealFetch(url, opts);
+  };
+  gdriveTokenClient = null;
+  gdriveAccessToken = null;
+  gdriveAccessTokenExpiry = 0;
+  gdriveNeedsConsent = false;
+  gdriveLastAutoError = '';
+  localStorage.setItem(GDRIVE_CLIENT_ID_KEY, 'cid_142');
+  localStorage.setItem(GDRIVE_FILE_ID_KEY, 'f_old');
+  localStorage.removeItem(GDRIVE_LAST_SYNC_KEY);
+  st.mode = 'silent_fail_then_consent';
+  return true;
+});
+// 1) Manual tap on #vSetBackupNow falls back from silent failure to consent
+await pg.click('#vSetBackupNow');
+await pg.waitForFunction(() => !!localStorage.getItem(GDRIVE_LAST_SYNC_KEY) && !document.getElementById('vSetBackupNow').classList.contains('is-busy'), null, { timeout: 5000 });
+const d142_1 = await pg.evaluate(() => ({
+  prompts: window.__d142State.prompts.slice(),
+  tone: document.getElementById('toast').dataset.tone,
+  toast: document.getElementById('toast').textContent,
+  rowText: document.getElementById('vSetBackupNow').textContent,
+  hasYear: new RegExp(String(new Date().getFullYear() + 543)).test(document.getElementById('vSetBackupNow').textContent)
+}));
+ok('ds142: manual #vSetBackupNow falls back to consent, uploads, updates row & ok toast', d142Setup && d142_1.prompts.join(',') === ',consent' && d142_1.tone === 'ok' && d142_1.hasYear && !d142_1.rowText.includes('ยังไม่เคย'));
+// 2..6) background guard, 404 recreate, 401 retry, popup_closed/blocked, interactive restore
+const d142_rest = await pg.evaluate(async () => {
+  const st = window.__d142State;
+  try {
+    // 2) Background sync without token makes zero OAuth calls
+    st.prompts = []; st.requests = [];
+    gdriveAccessToken = null; gdriveAccessTokenExpiry = 0; gdriveNeedsConsent = false;
+    const bgRes = await runGDriveSync(true);
+    const bgOk = bgRes === false && st.prompts.length === 0 && st.requests.length === 0;
+
+    // 3) Stale fileId 404 recreates file via POST and saves new fileId
+    st.prompts = []; st.requests = []; st.mode = 'patch_404';
+    gdriveAccessToken = 'tok_valid'; gdriveAccessTokenExpiry = Date.now() + 600000;
+    localStorage.setItem(GDRIVE_FILE_ID_KEY, 'f_old');
+    const r404 = await runGDriveSync(false);
+    const methods404 = st.requests.map(r => r.method).join(',');
+    const newIdSaved = localStorage.getItem(GDRIVE_FILE_ID_KEY);
+    const ok404 = r404 === true && methods404 === 'PATCH,POST,GET' && newIdSaved === 'f_new_142';
+
+    // 4) Cached token 401 clears token, prompts consent, retries upload to success
+    st.prompts = []; st.requests = []; st.mode = 'patch_401';
+    gdriveAccessToken = 'tok_stale'; gdriveAccessTokenExpiry = Date.now() + 600000;
+    const r401 = await runGDriveSync(false);
+    const methods401 = st.requests.map(r => r.method).join(',');
+    const ok401 = r401 === true && st.prompts.join(',') === 'consent' && methods401 === 'PATCH,PATCH,GET';
+
+    // 5) popup_closed -> info toast, no second popup, not busy; popup_failed_to_open -> warn toast + next tap goes straight to consent
+    st.prompts = []; st.mode = 'popup_closed';
+    gdriveAccessToken = null; gdriveAccessTokenExpiry = 0; gdriveNeedsConsent = false;
+    gdriveLastAutoError = 'prev_err';
+    const rClosed = await runGDriveSync(false);
+    const closedTone = document.getElementById('toast').dataset.tone;
+    const closedTxt = document.getElementById('toast').textContent;
+    const closedOk = rClosed === false && !gdriveSyncBusy && st.prompts.join(',') === '' && st.prompts.length === 1 && closedTone === 'info' && closedTxt.includes('ยกเลิก') && gdriveLastAutoError === 'prev_err';
+
+    st.prompts = []; st.mode = 'popup_blocked';
+    const rBlocked = await runGDriveSync(false);
+    const blockedTone = document.getElementById('toast').dataset.tone;
+    const blockedTxt = document.getElementById('toast').textContent;
+    const blockedNeed = gdriveNeedsConsent === true;
+    st.prompts = []; st.mode = 'ok';
+    const rAfterBlocked = await runGDriveSync(false);
+    const blockedOk = rBlocked === false && blockedTone === 'warn' && blockedTxt.includes('บล็อก') && blockedNeed && rAfterBlocked === true && st.prompts[0] === 'consent';
+
+    // 6) Interactive restore falls back from silent failure to consent and returns backup JSON
+    st.prompts = []; st.mode = 'silent_fail_then_consent';
+    gdriveAccessToken = null; gdriveAccessTokenExpiry = 0; gdriveNeedsConsent = false;
+    const dl = await gdriveDownloadBackup({ interactive: true });
+    const restoreOk = st.prompts.join(',') === ',consent' && dl && Array.isArray(dl.entries) && dl.entries.length >= 1;
+
+    return { bgOk, ok404, ok401, closedOk, blockedOk, restoreOk, debug: { methods404, newIdSaved, methods401, closedTone, closedTxt, blockedTone, blockedTxt } };
+  } finally {
+    window.fetch = window.__d142RealFetch;
+    window.google = window.__d142RealGoogle;
+    gdriveTokenClient = null; gdriveAccessToken = null; gdriveAccessTokenExpiry = 0; gdriveNeedsConsent = false; gdriveLastAutoError = '';
+  }
+});
+ok('ds142: background auto-sync makes zero OAuth calls without valid token', d142_rest.bgOk);
+ok('ds142: stale fileId 404 recreates backup file via POST and saves new id', d142_rest.ok404);
+ok('ds142: expired token 401 clears token, prompts consent, and retries upload', d142_rest.ok401);
+ok('ds142: popup_closed shows info toast without retry; popup_blocked warns & forces next consent', d142_rest.closedOk && d142_rest.blockedOk);
+ok('ds142: interactive restore falls back to consent and returns backup JSON', d142_rest.restoreOk);
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();
