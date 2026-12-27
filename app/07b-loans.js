@@ -114,41 +114,75 @@ async function deleteLoanRepayment(loanId, repaymentId){
   saveEntries();saveLoans();renderLoansManageList();render();
   return{ok:true};
 }
+const ICON_PERSON = '<circle cx="12" cy="8.2" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/>';
+function loanDateLabel(iso){
+  if(typeof window.vaultetDateLabel === "function"){
+    const lbl = window.vaultetDateLabel(iso);
+    if(lbl) return lbl;
+  }
+  return isValidISODate(iso) ? dayLabel(iso) : (iso || "");
+}
 function renderLoansManageList(){
+  const active = loans.filter(l => loanOutstanding(l) > 0), done = loans.filter(l => loanOutstanding(l) <= 0);
+  const totEl = document.getElementById("loansTotalNum");
+  if(totEl) totEl.textContent = "฿" + fmt(getTotalReceivablesOutstanding());
+  const subEl = document.getElementById("loansCountSub");
+  if(subEl){
+    subEl.textContent = active.length
+      ? `ค้างคืน ${active.length} คน${done.length ? ` · คืนครบ ${done.length}` : ""}`
+      : (done.length ? `คืนครบทั้งหมด (${done.length})` : "ไม่มีรายการค้างคืน");
+  }
   const el = document.getElementById("loansManageList");
   if(!loans.length){
     el.innerHTML = `<div class="empty-state">ยังไม่มีรายการเงินให้ยืม</div>`;
     return;
   }
+  const today = todayISO();
   const rowHtml = l => {
     const outstanding = loanOutstanding(l);
     const paid = outstanding <= 0;
+    const isOver = !paid && !!l.dueDate && l.dueDate < today;
     const grossCents = Math.max(0, toCents(l.amount) + (l.adjustments || []).reduce((s, a) => s + toCents(a.amount), 0));
     const gross = grossCents / 100;
     const repaid = Math.max(0, (grossCents - toCents(outstanding)) / 100);
     const pct = grossCents > 0 ? Math.min(100, Math.round((grossCents - toCents(outstanding)) / grossCents * 100)) : 0;
-    const status = paid ? "คืนครบแล้ว" : (l.dueDate && l.dueDate < todayISO() ? "เลยกำหนด" : "ค้างคืน");
+    const status = paid ? "คืนครบแล้ว" : (isOver ? "เลยกำหนด" : "ค้างคืน");
+    const pillCls = paid ? "is-muted" : (isOver ? "is-over" : "is-soon");
+    const icCls = paid ? " is-off" : (isOver ? " is-over" : "");
     const reps = l.repayments || [];
-    const subText = paid ? `ยืม ฿${fmt(gross)}` : (repaid > 0 ? `ยืม ฿${fmt(gross)} · คืนแล้ว ฿${fmt(repaid)} · ค้าง ฿${fmt(outstanding)}` : `ยืม ฿${fmt(gross)} · ค้าง ฿${fmt(outstanding)}`);
+    const dueMeta = (!paid && l.dueDate) ? ` · <span class="v-rec-nw">นัดคืน <span class="v-rec-date">${escapeHtml(loanDateLabel(l.dueDate))}</span></span>` : "";
+    const metaHtml = paid
+      ? `ยอดยืม <span class="v-rec-nw">฿${fmt(gross)}</span>`
+      : (repaid > 0
+        ? `ยืม <span class="v-rec-nw">฿${fmt(gross)}</span> · คืนแล้ว <span class="v-rec-nw">฿${fmt(repaid)}</span>${dueMeta}`
+        : `ยืม <span class="v-rec-nw">฿${fmt(gross)}</span>${dueMeta}`);
     const barHtml = paid ? "" : `<span class="v-bar v-bar-xs v-loan-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
-    const hist = reps.length ? `<details class="v-loan-hist"><summary>ประวัติการคืน (${reps.length})</summary>${reps.map(r => `<div class="v-loan-rep"><span class="mono">฿${fmt(r.amount)} · ${escapeHtml(r.date || "")}</span><span class="v-loan-rep-acts"><button type="button" class="icon-btn edit-repayment-btn" data-loan-id="${l.id}" data-repayment-id="${r.id}" aria-label="แก้เงินคืน">${ICON_EDIT}</button><button type="button" class="icon-btn delete-repayment-btn" data-loan-id="${l.id}" data-repayment-id="${r.id}" aria-label="ลบเงินคืน">${ICON_TRASH}</button></span></div>`).join("")}</details>` : "";
-    return `<div class="account-row v-loan-row${paid ? " is-paid" : ""}" style="align-items:flex-start;">
-      <span class="acc-name" style="flex-direction:column; align-items:flex-start; display:flex; min-width:0; flex:1;">
-        <span>${escapeHtml(l.person)} <span style="color:var(--faint)">— ${status}</span></span>
-        <span class="mono" style="font-size:12px;color:var(--faint)">${subText}</span>
-        ${barHtml}
-      </span>
-      <span class="acc-actions">
-        ${paid ? "" : `<button class="icon-btn repay-loan-btn" data-id="${l.id}" aria-label="รับคืน">รับคืน</button>`}
-        <button class="icon-btn edit-loan-btn" data-id="${l.id}" aria-label="แก้ไข">${ICON_EDIT}</button><button class="icon-btn delete-loan-btn" data-id="${l.id}" aria-label="ลบ">${ICON_TRASH}</button>
-      </span>
+    const hist = reps.length ? `<details class="v-loan-hist"><summary>ประวัติการคืน (${reps.length})</summary>${reps.map(r => `<div class="v-loan-rep"><span class="mono">฿${fmt(r.amount)} · ${escapeHtml(loanDateLabel(r.date || ""))}</span><span class="v-loan-rep-acts"><button type="button" class="icon-btn edit-repayment-btn" data-loan-id="${l.id}" data-repayment-id="${r.id}" aria-label="แก้เงินคืน" title="แก้เงินคืน">${ICON_EDIT}</button><button type="button" class="icon-btn delete-repayment-btn" data-loan-id="${l.id}" data-repayment-id="${r.id}" aria-label="ลบเงินคืน" title="ลบเงินคืน">${ICON_TRASH}</button></span></div>`).join("")}</details>` : "";
+    return `<div class="v-rec-card v-loan-row${paid ? " is-paid is-off" : ""}">
+      <div class="v-rec-top">
+        <span class="v-rec-ic${icCls}" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON_PERSON}</svg></span>
+        <div class="v-rec-info acc-name">
+          <span class="v-rec-name-row"><span class="v-rec-name">${escapeHtml(l.person)}</span> <span class="v-rec-pill ${pillCls}">${status}</span></span>
+          <div class="v-rec-meta">${metaHtml}</div>
+          ${barHtml}
+        </div>
+        <span class="v-rec-amt${isOver ? " is-over" : ""}">฿${fmt(paid ? gross : outstanding)}</span>
+      </div>
+      <div class="v-rec-acts">
+        <div class="v-rec-acts-l">
+          ${paid ? `<span class="v-rec-state-note">คืนครบแล้ว</span>` : `<button type="button" class="v-rec-pay repay-loan-btn" data-id="${l.id}" aria-label="รับคืน">รับคืน</button>`}
+        </div>
+        <div class="v-rec-acts-r">
+          <button type="button" class="icon-btn edit-loan-btn" data-id="${l.id}" aria-label="แก้ไข" title="แก้ไข">${ICON_EDIT}</button>
+          <button type="button" class="icon-btn delete-loan-btn" data-id="${l.id}" aria-label="ลบ" title="ลบ">${ICON_TRASH}</button>
+        </div>
+      </div>
       ${hist}
     </div>`;
   };
   // คนที่คืนครบแล้วไม่ต้องอยู่ในรายการหลัก (ไม่ให้เห็นชื่อพร้อมยอด 0) — เก็บไว้ในช่อง "คืนครบแล้ว" ที่พับอยู่ ยังแก้/ลบได้
-  const active = loans.filter(l => loanOutstanding(l) > 0), done = loans.filter(l => loanOutstanding(l) <= 0);
   el.innerHTML = (active.length ? active.map(rowHtml).join("") : `<div class="empty-state">ตอนนี้ไม่มีใครค้างคืน</div>`)
-    + (done.length ? `<details class="v-loan-done"><summary>คืนครบแล้ว (${done.length})</summary>${done.map(rowHtml).join("")}</details>` : "");
+    + (done.length ? `<details class="v-loan-done"><summary>คืนครบแล้ว (${done.length})</summary><div class="v-loan-done-list">${done.map(rowHtml).join("")}</div></details>` : "");
   el.querySelectorAll(".repay-loan-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
       const l = loans.find(x => x.id === btn.dataset.id);

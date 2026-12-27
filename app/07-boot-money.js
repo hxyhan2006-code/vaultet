@@ -25,17 +25,54 @@ const ICON_PAUSE = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><re
 const ICON_PLAY = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.4a1.2 1.2 0 0 1 1.8-1l10.2 6.6a1.2 1.2 0 0 1 0 2L9.3 19.6a1.2 1.2 0 0 1-1.8-1V5.4z"/></svg>';
 const ICON_BAN = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6.2 6.2l11.6 11.6"/></svg>';
 const ICON_TRASH = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V5a1.2 1.2 0 0 1 1.2-1.2h2.6A1.2 1.2 0 0 1 14.5 5v2M10 11v6M14 11v6M6.5 7l.9 12a1.8 1.8 0 0 0 1.8 1.6h5.6a1.8 1.8 0 0 0 1.8-1.6l.9-12"/></svg>';
+const ICON_BANK = '<path d="M3 10.2L12 4l9 6.2"/><path d="M5.5 10.2v8.3M9.8 10.2v8.3M14.2 10.2v8.3M18.5 10.2v8.3M3 20.5h18"/>';
+const ICON_CASH = '<rect x="3" y="6.5" width="18" height="11" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 12h.01M17.5 12h.01"/>';
+const ICON_WALLET = '<path d="M18.5 7V5.8a1.8 1.8 0 0 0-1.8-1.8H6a2.5 2.5 0 0 0-2.5 2.5V9.5"/><rect x="3.5" y="7" width="17" height="13" rx="2.5"/><circle cx="16.2" cy="13.5" r="1.2" fill="currentColor" stroke="none"/>';
+const ICON_SHIELD = '<path d="M12 3.2l7.5 3v5.4c0 4.6-3.1 7.8-7.5 9.2-4.4-1.4-7.5-4.6-7.5-9.2V6.2L12 3.2z"/>';
+function moneyDateLabel(iso){
+  if(typeof window.vaultetDateLabel === "function"){
+    const lbl = window.vaultetDateLabel(iso);
+    if(lbl) return lbl;
+  }
+  return isValidISODate(iso) ? dayLabel(iso) : (iso || "");
+}
+function accountIconSvg(name){
+  const p = /เงินสด|cash/i.test(name) ? ICON_CASH : /วอลเล็ท|wallet|truemoney|ทรูมันนี่|เป๋าตัง/i.test(name) ? ICON_WALLET : ICON_BANK;
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+}
 function renderAccountsManageList(){
+  const tot = getTotalMoneyAllAccounts();
+  const totEl = document.getElementById("accountsTotalNum");
+  if(totEl){
+    totEl.textContent = (tot < 0 ? "-฿" : "฿") + fmt(Math.abs(tot));
+    totEl.style.color = tot < 0 ? "var(--v-out)" : "";
+  }
+  const subEl = document.getElementById("accountsCountSub");
+  if(subEl) subEl.textContent = `${accounts.length} บัญชี`;
   const el = document.getElementById("accountsManageList");
-  el.innerHTML = accounts.map(a => `
-    <div class="account-row">
-      <span class="acc-name">${escapeHtml(a.name)} <span class="mono" style="color:var(--faint)">฿${fmt(computeAccountBalance(a.id))}</span></span>
-      <span class="acc-actions">
-        <button class="icon-btn rename-acc-btn" data-id="${a.id}" aria-label="แก้ไข">${ICON_EDIT}</button>
-        <button class="icon-btn delete-acc-btn" data-id="${a.id}" aria-label="ลบ">${ICON_TRASH}</button>
-      </span>
-    </div>
-  `).join("");
+  el.innerHTML = accounts.map(a => {
+    const bal = computeAccountBalance(a.id);
+    const balTxt = (bal < 0 ? "-฿" : "฿") + fmt(Math.abs(bal));
+    const initAmt = Number(a.initialBalance) || 0;
+    const initTxt = (initAmt < 0 ? "-฿" : "฿") + fmt(Math.abs(initAmt));
+    return `<div class="v-rec-card">
+      <div class="v-rec-top">
+        <span class="v-rec-ic" aria-hidden="true">${accountIconSvg(a.name)}</span>
+        <div class="v-rec-info">
+          <div class="v-rec-name-row"><span class="v-rec-name">${escapeHtml(a.name)}</span></div>
+          <div class="v-rec-meta">ยอดตั้งต้น <span class="v-rec-nw">${initTxt}</span></div>
+        </div>
+        <span class="v-rec-amt${bal < 0 ? " is-over" : ""}">${balTxt}</span>
+      </div>
+      <div class="v-rec-acts">
+        <div class="v-rec-acts-l"><span class="v-rec-state-note">${accounts.length <= 1 ? "บัญชีหลัก" : "พร้อมใช้งาน"}</span></div>
+        <div class="v-rec-acts-r">
+          <button type="button" class="icon-btn rename-acc-btn" data-id="${a.id}" aria-label="แก้ไข" title="แก้ไข">${ICON_EDIT}</button>
+          <button type="button" class="icon-btn delete-acc-btn" data-id="${a.id}" aria-label="ลบ" title="ลบ">${ICON_TRASH}</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
   el.querySelectorAll(".rename-acc-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
       const acc = accounts.find(a => a.id === btn.dataset.id);
@@ -112,21 +149,58 @@ document.getElementById("addAccountBtn").addEventListener("click", async () => {
 
 // ===== เงินกันไว้ / Reserved Money =====
 function renderReservedManageList(){
+  const totRes = getTotalReserved();
+  const avail = getTotalMoneyAllAccounts() - totRes;
+  const totEl = document.getElementById("reservedTotalNum");
+  if(totEl) totEl.textContent = "฿" + fmt(totRes);
+  const cntEl = document.getElementById("reservedCountSub");
+  if(cntEl) cntEl.textContent = `${reservedItems.length} รายการ`;
+  const avEl = document.getElementById("reservedAvailSub");
+  if(avEl){
+    avEl.textContent = (avail < 0 ? "-฿" : "฿") + fmt(Math.abs(avail));
+    avEl.style.color = avail < 0 ? "var(--v-out)" : "";
+  }
   const el = document.getElementById("reservedManageList");
   if(!reservedItems.length){
     el.innerHTML = `<div class="empty-state">ยังไม่มีเงินกันไว้</div>`;
     return;
   }
-  el.innerHTML = reservedItems.map(r => `
-    <div class="account-row">
-      <span class="acc-name" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;flex:1;"><span>${escapeHtml(r.name)}</span><span class="mono" style="font-size:12.5px;color:var(--faint);white-space:nowrap;">฿${fmt(r.amount)}${r.dueDate ? ` · ${dayLabel(r.dueDate)}` : ""}</span></span>
-      <span class="acc-actions">
-        <button class="small-btn primary pay-reserved-btn" data-id="${r.id}">จ่ายแล้ว</button>
-        <button class="icon-btn edit-reserved-btn" data-id="${r.id}" aria-label="แก้ไข">${ICON_EDIT}</button>
-        <button class="icon-btn delete-reserved-btn" data-id="${r.id}" aria-label="ลบ">${ICON_TRASH}</button>
-      </span>
-    </div>
-  `).join("");
+  const today = todayISO();
+  el.innerHTML = reservedItems.map(r => {
+    const due = r.dueDate || "";
+    const isOver = !!due && due < today;
+    const isToday = !!due && due === today;
+    const icCls = isOver ? " is-over" : isToday ? " is-today" : "";
+    const pillHtml = !due ? ""
+      : isOver ? `<span class="v-rec-pill is-over">เลยกำหนด</span>`
+      : isToday ? `<span class="v-rec-pill is-today">วันนี้</span>`
+      : "";
+    const metaHtml = due
+      ? `ครบกำหนด <span class="v-rec-date">${escapeHtml(moneyDateLabel(due))}</span>`
+      : "ไม่ได้ระบุวันครบกำหนด";
+    return `<div class="v-rec-card">
+      <div class="v-rec-top">
+        <span class="v-rec-ic${icCls}" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON_SHIELD}</svg></span>
+        <div class="v-rec-info">
+          <div class="v-rec-name-row">
+            <span class="v-rec-name">${escapeHtml(r.name)}</span>
+            ${pillHtml}
+          </div>
+          <div class="v-rec-meta">${metaHtml}</div>
+        </div>
+        <span class="v-rec-amt${isOver ? " is-over" : ""}">฿${fmt(r.amount)}</span>
+      </div>
+      <div class="v-rec-acts">
+        <div class="v-rec-acts-l">
+          <button type="button" class="v-rec-pay pay-reserved-btn" data-id="${r.id}">จ่ายแล้ว</button>
+        </div>
+        <div class="v-rec-acts-r">
+          <button type="button" class="icon-btn edit-reserved-btn" data-id="${r.id}" aria-label="แก้ไข" title="แก้ไข">${ICON_EDIT}</button>
+          <button type="button" class="icon-btn delete-reserved-btn" data-id="${r.id}" aria-label="ลบ" title="ลบ">${ICON_TRASH}</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
   el.querySelectorAll(".pay-reserved-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
       const r = reservedItems.find(x => x.id === btn.dataset.id);

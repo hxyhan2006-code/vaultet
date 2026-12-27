@@ -69,6 +69,42 @@ await pg.click('.repay-loan-btn'); await T.dlgOK(pg,{amt:'200'}); await pg.waitF
 const l=await get('finance_tracker_loans_v1'); ok('loans: repayment recorded', (l[0].repayments||[]).length===1 && l[0].repayments[0].amount===200);
 await pg.click('.delete-loan-btn'); await T.dlgOK(pg); await pg.waitForTimeout(200);
 ok('loans: delete works', (await get('finance_tracker_loans_v1')).length===0);
+
+// ds137: modern card layout, summary totals, Thai dates, and hygiene checks
+await pg.evaluate(()=>{
+  const t = todayISO();
+  entries = [];
+  accounts = [{id:'a1',name:'กสิกร',initialBalance:10000},{id:'a2',name:'เงินสด',initialBalance:500}];
+  reservedItems = [{id:'r1',name:'ค่าหอ',amount:3000,dueDate:addDaysISO(t,5)}];
+  loans = [{id:'l1',person:'เพื่อน A',amount:500,date:t,dueDate:addDaysISO(t,-2),repayments:[{id:'rep1',amount:200,date:'2026-10-10',accountId:'a1'}],accountId:'a1'}];
+  renderAccountsManageList(); renderReservedManageList(); renderLoansManageList();
+});
+const ds137 = await pg.evaluate(()=>{
+  const bad = sel => [...document.querySelectorAll(sel)].some(el=>{
+    const c = typeof el.className === 'string' ? el.className : (el.className?.baseVal || '');
+    return /primary|income|positive|expense|negative/.test(c);
+  });
+  const accTxt = document.getElementById('accountsOverlay')?.innerText || '';
+  const resTxt = document.getElementById('reservedOverlay')?.innerText || '';
+  const loanTxt = document.getElementById('loansOverlay')?.innerText || '';
+  return {
+    accTot: document.getElementById('accountsTotalNum')?.textContent.trim(),
+    accCards: document.querySelectorAll('#accountsManageList .v-rec-card').length,
+    resTot: document.getElementById('reservedTotalNum')?.textContent.trim(),
+    resCards: document.querySelectorAll('#reservedManageList .v-rec-card').length,
+    resHasIso: /\b\d{4}-\d{2}-\d{2}\b/.test(document.getElementById('reservedManageList')?.innerText || ''),
+    loanTot: document.getElementById('loansTotalNum')?.textContent.trim(),
+    loanCards: document.querySelectorAll('#loansManageList .v-rec-card').length,
+    loanRepHasIso: /\b\d{4}-\d{2}-\d{2}\b/.test(document.getElementById('loansManageList')?.innerHTML || ''),
+    loanRepTxt: document.querySelector('#loansManageList .v-loan-rep .mono')?.textContent.trim() || '',
+    badCls: bad('#accountsOverlay .v-rec-card, #accountsOverlay .v-rec-card *, #reservedOverlay .v-rec-card, #reservedOverlay .v-rec-card *, #loansOverlay .v-rec-card, #loansOverlay .v-rec-card *'),
+    hasMark: /[✓✔✗✕]/.test(accTxt + resTxt + loanTxt)
+  };
+});
+ok('ds137: accounts, reserved, and loans show summary totals and modern cards ('+JSON.stringify({accTot:ds137.accTot,resTot:ds137.resTot,loanTot:ds137.loanTot})+')', ds137.accCards===2 && ds137.accTot==='฿10,000' && ds137.resCards===1 && ds137.resTot==='฿3,000' && ds137.loanCards===1 && ds137.loanTot==='฿300');
+ok('ds137: reserved due date and loan repayment history use Thai dates (no raw ISO)', !ds137.resHasIso && ds137.loanRepTxt.includes('ต.ค.'));
+ok('ds137: money sheets have no forbidden class names or check/cross marks', !ds137.badCls && !ds137.hasMark);
+
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

@@ -29,6 +29,7 @@ ok('active partially repaid loan shows progress bar and คืนแล้ว', 
 await pg.click('.v-loan-row >> nth=0 >> .v-loan-hist summary'); await pg.waitForTimeout(200);
 const rep=await pg.evaluate(()=>{const r=document.querySelector('.v-loan-rep');const bs=[...r.querySelectorAll('button')].map(x=>x.getBoundingClientRect());const txt=r.querySelector('.mono');return {oneLineText:txt.getBoundingClientRect().height<24,h:Math.round(r.getBoundingClientRect().height),sameLine:Math.abs(bs[0].top-bs[1].top)<3,n:document.querySelectorAll('.v-loan-row')[0].querySelectorAll('.v-loan-rep').length}});
 ok('repayment history rows are one line each with the icons side by side ('+JSON.stringify(rep)+')', rep.h<=48 && rep.sameLine && rep.n===2 && rep.oneLineText);
+ok('ds137: loan summary total and Thai repayment date shown', await pg.evaluate(()=>document.getElementById('loansTotalNum')?.textContent.trim()==='฿480' && !/\b\d{4}-\d{2}-\d{2}\b/.test(document.querySelector('.v-loan-rep .mono')?.textContent||'')));
 await pg.screenshot({path:shots+'loans-list.png'});
 // จ่ายส่วนที่เหลือของ "อุ" ให้ครบ → ย้ายลงช่องคืนครบแล้ว
 await pg.click('.v-loan-row >> nth=0 >> .repay-loan-btn'); await T.dlgOK(pg,{amt:'280'}); await pg.waitForTimeout(400);

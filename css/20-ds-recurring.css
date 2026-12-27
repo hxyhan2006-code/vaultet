@@ -1,9 +1,12 @@
-/* Vaultet — css/20-ds-recurring.css : ดีไซน์ใหม่หน้าต่าง "กำลังจะต้องจ่าย", "ค่าใช้จ่ายประจำ" และ "บันทึกว่าจ่ายแล้ว" (ds136) */
+/* Vaultet — css/20-ds-recurring.css : ดีไซน์ใหม่หน้าต่างจัดการ (กำลังจะต้องจ่าย, ค่าใช้จ่ายประจำ, บันทึกว่าจ่ายแล้ว, บัญชี, เงินกันไว้, เงินให้ยืม) (ds137) */
 
 /* โครงแผ่นล่าง: หัวและปุ่มล่างตรึงกับที่ เลื่อนเฉพาะรายการตรงกลาง */
 html body #upcomingOverlay .sheet-modal,
 html body #recurringOverlay .sheet-modal,
-html body #markPaidOverlay .sheet-modal {
+html body #markPaidOverlay .sheet-modal,
+html body #accountsOverlay .sheet-modal,
+html body #reservedOverlay .sheet-modal,
+html body #loansOverlay .sheet-modal {
   display: flex;
   flex-direction: column;
   max-height: 88dvh;
@@ -13,7 +16,10 @@ html body #markPaidOverlay .sheet-modal {
 }
 html body #upcomingOverlay .modal-header,
 html body #recurringOverlay .modal-header,
-html body #markPaidOverlay .modal-header {
+html body #markPaidOverlay .modal-header,
+html body #accountsOverlay .modal-header,
+html body #reservedOverlay .modal-header,
+html body #loansOverlay .modal-header {
   flex: none;
   margin-bottom: 12px;
 }
@@ -35,7 +41,10 @@ html body #markPaidOverlay .modal-header {
 
 html body #upcomingOverlay #openRecurringFromUpcomingBtn,
 html body #recurringOverlay #addRecurringBtn,
-html body #markPaidOverlay #markPaidSubmitBtn {
+html body #markPaidOverlay #markPaidSubmitBtn,
+html body #accountsOverlay #addAccountBtn,
+html body #reservedOverlay #addReservedBtn,
+html body #loansOverlay #addLoanBtn {
   width: 100%;
   min-height: 46px !important;
   margin: 0 !important;
@@ -51,7 +60,10 @@ html body #upcomingOverlay #openRecurringFromUpcomingBtn {
   color: var(--v-fg) !important;
 }
 html body #recurringOverlay #addRecurringBtn,
-html body #markPaidOverlay #markPaidSubmitBtn {
+html body #markPaidOverlay #markPaidSubmitBtn,
+html body #accountsOverlay #addAccountBtn,
+html body #reservedOverlay #addReservedBtn,
+html body #loansOverlay #addLoanBtn {
   background: var(--v-accent) !important;
   border: 0 !important;
   color: var(--v-accent-ink) !important;
@@ -144,9 +156,12 @@ html body #upcomingStatsGrid.stats-grid {
   color: var(--v-muted);
 }
 
-/* การ์ดรายการบิล 2 ชั้น */
+/* การ์ดรายการ 2 ชั้น */
 html body #upcomingFullList,
-html body #recurringManageList {
+html body #recurringManageList,
+html body #accountsManageList,
+html body #reservedManageList,
+html body #loansManageList {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -260,7 +275,9 @@ html body #recurringManageList {
 .v-rec-state-note { font-size: 12px; color: var(--v-muted); }
 
 html body #upcomingOverlay .v-rec-pay.mark-paid-btn,
-html body #recurringOverlay .v-rec-pay.mark-paid-btn {
+html body #recurringOverlay .v-rec-pay.mark-paid-btn,
+html body #reservedOverlay .v-rec-pay.pay-reserved-btn,
+html body #loansOverlay .v-rec-pay.repay-loan-btn {
   width: auto;
   height: 32px;
   padding: 0 14px !important;
@@ -268,8 +285,8 @@ html body #recurringOverlay .v-rec-pay.mark-paid-btn {
   align-items: center;
   justify-content: center;
   border-radius: 999px !important;
-  background: color-mix(in srgb, var(--v-accent) 15%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--v-accent) 38%, transparent) !important;
+  background: rgba(29, 185, 84, .15) !important;
+  border: 1px solid rgba(29, 185, 84, .38) !important;
   color: var(--v-in) !important;
   font: inherit;
   font-size: 13px !important;
@@ -294,20 +311,26 @@ html body #upcomingOverlay .v-rec-ghost.skip-recurring-btn {
   white-space: nowrap;
   cursor: pointer;
 }
-html body #recurringOverlay .v-rec-acts-r .icon-btn {
+html body #recurringOverlay .v-rec-acts-r .icon-btn,
+html body #accountsOverlay .v-rec-acts-r .icon-btn,
+html body #reservedOverlay .v-rec-acts-r .icon-btn,
+html body #loansOverlay .v-rec-acts-r .icon-btn {
   width: 32px;
   height: 32px;
   flex: none;
   display: grid;
   place-items: center;
   padding: 0;
-  border-radius: 9px !important;
+  border-radius: 10px !important;
   background: var(--v-surface) !important;
   border: 1px solid var(--v-line) !important;
   color: var(--v-muted) !important;
   cursor: pointer;
 }
-html body #recurringOverlay .v-rec-acts-r .icon-btn svg {
+html body #recurringOverlay .v-rec-acts-r .icon-btn svg,
+html body #accountsOverlay .v-rec-acts-r .icon-btn svg,
+html body #reservedOverlay .v-rec-acts-r .icon-btn svg,
+html body #loansOverlay .v-rec-acts-r .icon-btn svg {
   width: 15px;
   height: 15px;
   fill: none;
@@ -321,10 +344,52 @@ html body #recurringOverlay .v-rec-acts-r .cancel-recurring-btn {
   border-color: var(--v-line) !important;
   color: var(--v-muted) !important;
 }
-html body #recurringOverlay .v-rec-acts-r .delete-recurring-btn {
+html body #recurringOverlay .v-rec-acts-r .delete-recurring-btn,
+html body #accountsOverlay .v-rec-acts-r .delete-acc-btn,
+html body #reservedOverlay .v-rec-acts-r .delete-reserved-btn,
+html body #loansOverlay .v-rec-acts-r .delete-loan-btn,
+html body #loansOverlay .v-loan-rep-acts .delete-repayment-btn {
   background: rgba(255,107,96,.12) !important;
   border-color: rgba(255,107,96,.28) !important;
   color: var(--v-out) !important;
+}
+
+/* รายการเงินให้ยืม: โครงการ์ด 2 ชั้น + ประวัติการคืน + กลุ่มคืนครบแล้ว */
+html body #loansOverlay .v-loan-row {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+html body #loansOverlay .v-loan-row.is-paid .v-rec-name,
+html body #loansOverlay .v-loan-row.is-paid .v-rec-amt {
+  color: var(--v-muted);
+}
+html body #loansOverlay .v-loan-hist {
+  flex: none;
+  width: 100%;
+  margin-top: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--v-line);
+}
+html body #loansOverlay .v-loan-rep {
+  min-height: 36px;
+  padding: 3px 0 3px 10px;
+}
+html body #loansOverlay .v-loan-rep-acts .icon-btn {
+  background: var(--v-surface) !important;
+  border-color: var(--v-line) !important;
+  color: var(--v-muted) !important;
+}
+html body #loansOverlay .v-loan-done {
+  margin-top: 12px;
+  border-top: 1px solid var(--v-line);
+}
+html body #loansOverlay .v-loan-done-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
 }
 
 /* ฟอร์มบันทึกว่าจ่ายแล้ว */
@@ -353,7 +418,10 @@ html body.v-single-account .v-mp-acc { display: none !important; }
 
 /* ว่างเปล่า */
 html body #upcomingOverlay .empty-state,
-html body #recurringOverlay .empty-state {
+html body #recurringOverlay .empty-state,
+html body #accountsOverlay .empty-state,
+html body #reservedOverlay .empty-state,
+html body #loansOverlay .empty-state {
   padding: 28px 16px;
   border-radius: 16px;
   background: var(--v-surface-2);
@@ -365,21 +433,25 @@ html body #recurringOverlay .empty-state {
 
 @media (prefers-reduced-motion: no-preference) {
   html body #upcomingOverlay .v-rec-chip,
-  html body #upcomingOverlay .v-rec-pay,
-  html body #recurringOverlay .v-rec-pay,
+  html body .v-rec-pay,
   html body #upcomingOverlay .v-rec-ghost,
-  html body #recurringOverlay .v-rec-acts-r .icon-btn,
+  html body .v-rec-acts-r .icon-btn,
   html body #upcomingOverlay #openRecurringFromUpcomingBtn,
   html body #recurringOverlay #addRecurringBtn,
-  html body #markPaidOverlay #markPaidSubmitBtn {
+  html body #markPaidOverlay #markPaidSubmitBtn,
+  html body #accountsOverlay #addAccountBtn,
+  html body #reservedOverlay #addReservedBtn,
+  html body #loansOverlay #addLoanBtn {
     transition: transform .12s ease;
   }
   html body #upcomingOverlay .v-rec-chip:active,
-  html body #upcomingOverlay .v-rec-pay:active,
-  html body #recurringOverlay .v-rec-pay:active,
+  html body .v-rec-pay:active,
   html body #upcomingOverlay .v-rec-ghost:active,
-  html body #recurringOverlay .v-rec-acts-r .icon-btn:active { transform: scale(.95); }
+  html body .v-rec-acts-r .icon-btn:active { transform: scale(.95); }
   html body #upcomingOverlay #openRecurringFromUpcomingBtn:active,
   html body #recurringOverlay #addRecurringBtn:active,
-  html body #markPaidOverlay #markPaidSubmitBtn:active { transform: scale(.98); }
+  html body #markPaidOverlay #markPaidSubmitBtn:active,
+  html body #accountsOverlay #addAccountBtn:active,
+  html body #reservedOverlay #addReservedBtn:active,
+  html body #loansOverlay #addLoanBtn:active { transform: scale(.98); }
 }
