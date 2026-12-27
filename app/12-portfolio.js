@@ -226,7 +226,7 @@
   overlay.addEventListener('change',e=>{ if(e.target&&e.target.id==='pfSort'){ sortBy=e.target.value; render(); } });
 
   const keyIn=document.getElementById('pfKeyInput2'), keySt=document.getElementById('pfKeyStatus2');
-  const updKeySt=()=>{ if(keySt) keySt.textContent=lsGet(PF_APIKEY_KEY)?'ตั้งค่าแล้ว':'ยังไม่ได้ตั้งค่า'; }; updKeySt();
+  const updKeySt=()=>{ if(!keySt) return; const has=!!lsGet(PF_APIKEY_KEY); keySt.textContent=has?'ตั้งค่าแล้ว':'ยังไม่ได้ตั้งค่า'; keySt.style.color=has?'var(--v-in)':'var(--v-muted)'; }; updKeySt();
   document.getElementById('pfKeySave2')?.addEventListener('click',()=>{ const v=(keyIn.value||'').trim(); if(!v){ showToast('วาง API key ก่อน'); return; } lsSet(PF_APIKEY_KEY,v); keyIn.value=''; updKeySt(); showToast('บันทึก key แล้ว'); if(Object.keys(lotsByTicker()).length) refreshPrices(); });
   document.getElementById('pfKeyDel2')?.addEventListener('click',()=>{ try{ localStorage.removeItem(PF_APIKEY_KEY); }catch(_){} updKeySt(); showToast('ลบ key แล้ว'); });
   /* ---- ขายหุ้น ---- */

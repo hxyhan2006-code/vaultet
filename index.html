@@ -25,28 +25,28 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds143">
-<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds143">
-<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds143">
-<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds143">
-<link rel="stylesheet" href="css/05-old-themes.css?v=ds143">
-<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds143">
-<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds143">
-<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds143">
-<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds143">
-<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds143">
-<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds143">
-<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds143">
-<link rel="stylesheet" href="css/13-ds-base.css?v=ds143">
-<link rel="stylesheet" href="css/14-ds-pages.css?v=ds143">
-<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds143">
-<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds143">
-<link rel="stylesheet" href="css/17-ds-features.css?v=ds143">
-<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds143">
-<link rel="stylesheet" href="css/19-player.css?v=ds143">
-<link rel="stylesheet" href="css/20-ds-recurring.css?v=ds143">
-<link rel="stylesheet" href="css/21-ds-budget.css?v=ds143">
-  <link rel="stylesheet" href="css/22-ds-settings-sheets.css?v=ds143">
+<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds144">
+<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds144">
+<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds144">
+<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds144">
+<link rel="stylesheet" href="css/05-old-themes.css?v=ds144">
+<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds144">
+<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds144">
+<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds144">
+<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds144">
+<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds144">
+<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds144">
+<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds144">
+<link rel="stylesheet" href="css/13-ds-base.css?v=ds144">
+<link rel="stylesheet" href="css/14-ds-pages.css?v=ds144">
+<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds144">
+<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds144">
+<link rel="stylesheet" href="css/17-ds-features.css?v=ds144">
+<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds144">
+<link rel="stylesheet" href="css/19-player.css?v=ds144">
+<link rel="stylesheet" href="css/20-ds-recurring.css?v=ds144">
+<link rel="stylesheet" href="css/21-ds-budget.css?v=ds144">
+  <link rel="stylesheet" href="css/22-ds-settings-sheets.css?v=ds144">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 </head>
@@ -374,89 +374,141 @@
 
     <div class="settings-card">
       <div class="settings-card-title">Gemini API Key</div>
-      <div class="ai-status-row" style="margin-top:10px;">
-        <span class="ai-status-label">Gemini API Key</span>
-        <span class="ai-status-value" id="apiKeyStatus">ยังไม่ได้ตั้งค่า</span>
-      </div>
-      <p class="ai-hint">ใส่ได้สูงสุด 10 คีย์ — ถ้าคีย์แรกโควต้าเต็ม (429) ระบบจะสลับไปใช้คีย์ถัดไปให้อัตโนมัติ Key จะถูกเก็บไว้ในเครื่องนี้เท่านั้น (localStorage) ไม่ถูกส่งไปรวมในไฟล์สำรองข้อมูล และไม่ถูกอัปโหลดไปที่ไหนนอกจากตอนเรียก AI</p>
-      <div class="memory-row" style="align-items:center;gap:12px">
-        <div style="flex:1;min-width:0">
-          <div class="memory-row-text">ใช้ Gemini กับแชทด้วย</div>
-          <div class="memory-row-meta">ปิด = แชทไป OpenRouter ตรงๆ งานเล็กๆ ยังใช้ Gemini</div>
+      <div class="v-ss-hero">
+        <span class="v-ss-ic" data-tone="ai" aria-hidden="true"><svg class="v-ic" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L19 4m-2.5 2.5L19 9m-4.5-1.5L17 10"/></svg></span>
+        <div class="v-ss-hero-rows">
+          <div class="ai-status-row">
+            <span class="ai-status-label">สถานะ</span>
+            <span class="ai-status-value" id="apiKeyStatus">ยังไม่ได้ตั้งค่า</span>
+          </div>
         </div>
-        <input type="checkbox" class="v-switch" id="aiChatGeminiSwitch" role="switch" aria-label="ใช้ Gemini กับแชทด้วย" checked>
       </div>
-      <div id="apiKeyList"></div>
-      <label class="field-label">เพิ่ม API Key</label>
-      <input class="text-input" id="apiKeyInput" type="password" placeholder="วาง Gemini API Key ที่นี่" autocomplete="off" />
-      <div class="ai-key-actions">
-        <button id="saveApiKeyBtn" style="background:var(--accent1); color:#fff; border:none; border-radius:12px; padding:10px 0; font-family:inherit; font-size:13px; font-weight:600; cursor:pointer;">เพิ่มคีย์</button>
+      <div class="v-ss-sec">
+        <div class="v-ss-sec-t">การใช้งานคีย์</div>
+        <label class="v-ss-switchrow" for="aiChatGeminiSwitch">
+          <span class="v-set-switchtxt"><b>ใช้ Gemini กับแชทด้วย</b><small>ปิด = แชทไป OpenRouter ตรงๆ · <span class="v-ss-nw">งานเล็กยังใช้ Gemini</span></small></span>
+          <input type="checkbox" class="v-switch" id="aiChatGeminiSwitch" role="switch" aria-label="ใช้ Gemini กับแชทด้วย" checked>
+        </label>
+        <div id="apiKeyList" class="v-ss-keylist"></div>
+      </div>
+      <div class="v-ss-sec">
+        <div class="v-ss-sec-t">เพิ่มคีย์ใหม่</div>
+        <label class="field-label" for="apiKeyInput">Gemini API Key</label>
+        <input class="text-input" id="apiKeyInput" type="password" placeholder="วาง Gemini API Key ที่นี่" autocomplete="off" />
+        <div class="ai-key-actions">
+          <button id="saveApiKeyBtn" type="button" class="v-ss-btn-go">เพิ่มคีย์</button>
+        </div>
+        <p class="ai-hint">ใส่ได้สูงสุด 10 คีย์ — ถ้าคีย์แรกโควต้าเต็ม (429) ระบบจะสลับไปคีย์ถัดไปให้อัตโนมัติ เก็บเฉพาะในเครื่องนี้ ไม่รวมในไฟล์สำรอง</p>
       </div>
     </div>
 
     <div class="settings-card" id="orCard">
       <div class="settings-card-title">OpenRouter (AI หลายค่าย)</div>
-      <div class="ai-status-row" style="margin-top:10px;">
-        <span class="ai-status-label">สถานะ</span>
-        <span class="ai-status-value" id="orStatus">ยังไม่ได้ตั้งค่า</span>
+      <div class="v-ss-hero">
+        <span class="v-ss-ic" data-tone="ai" aria-hidden="true"><svg class="v-ic" viewBox="0 0 24 24"><path d="M3 12h4l2.8-6.5L14.2 18.5L17 12h4"/></svg></span>
+        <div class="v-ss-hero-rows">
+          <div class="ai-status-row">
+            <span class="ai-status-label">สถานะ</span>
+            <span class="ai-status-value" id="orStatus">ยังไม่ได้ตั้งค่า</span>
+          </div>
+        </div>
       </div>
-      <p class="ai-hint">ทุกงาน AI ใช้ Gemini ฟรีก่อน ถ้าโควต้าฟรีเต็มทุกคีย์ ระบบจะสลับมาใช้ OpenRouter เองเบื้องหลัง (ไม่แจ้ง) คีย์เก็บในเครื่องนี้เท่านั้น ไม่รวมในไฟล์สำรองข้อมูล</p>
-      <label class="field-label">OpenRouter API key</label>
-      <input class="text-input" id="orKeyInput" type="password" placeholder="วางคีย์ที่ขึ้นต้นด้วย sk-or-..." autocomplete="off" />
-      <div class="ai-key-actions">
-        <button id="orKeySave" type="button" style="background:var(--accent1); color:#fff; border:none; border-radius:12px; padding:10px 0; font-family:inherit; font-size:13px; font-weight:600; cursor:pointer;">บันทึกคีย์</button>
-        <button id="orKeyDel" type="button" class="danger-btn">ลบคีย์</button>
+      <div class="v-ss-sec">
+        <label class="field-label" for="orKeyInput">OpenRouter API Key</label>
+        <input class="text-input" id="orKeyInput" type="password" placeholder="วางคีย์ที่ขึ้นต้นด้วย sk-or-..." autocomplete="off" />
+        <div class="ai-key-actions">
+          <button id="orKeySave" type="button" class="v-ss-btn-go">บันทึกคีย์</button>
+          <button id="orKeyDel" type="button" class="danger-btn">ลบคีย์</button>
+        </div>
+        <p class="ai-hint">ทุกงาน AI ใช้ Gemini ฟรีก่อน ถ้าโควต้าเต็มทุกคีย์ระบบจะสลับมา OpenRouter เองเบื้องหลัง เก็บเฉพาะเครื่องนี้ ไม่รวมในไฟล์สำรอง</p>
       </div>
-      <label class="field-label">โมเดลสำรอง — แชทที่ปรึกษา</label>
-      <button id="orModelBtn" type="button" class="v-btn-block">เลือกโมเดล</button>
-      <div class="ai-hint" id="orModelInfo"></div>
-      <label class="field-label">โมเดลสำรอง — งานเล็ก (ไม่บังคับ)</label>
-      <button id="orSmallBtn" type="button" class="v-btn-block">ใช้ตัวเดียวกับแชท</button>
-      <div class="v-or-usage" id="orUsage"></div>
-      <label class="field-label">เพดานค่า AI ต่อวัน (USD)</label>
-      <input class="text-input" id="orCapDay" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0 = ไม่จำกัด" />
-      <label class="field-label">เพดานค่า AI ต่อเดือน (USD)</label>
-      <input class="text-input" id="orCapMonth" type="number" inputmode="decimal" min="0" step="1" placeholder="0 = ไม่จำกัด" />
-      <p class="ai-hint">เพดานในแอป ถึงแล้วแอปจะไม่สลับไปใช้ OpenRouter อีก กันการใช้เพลินได้ แต่ไม่กันกรณีคีย์หลุด ลิมิตแข็งจริงคือเครดิตที่เติมไว้ และวงเงินของคีย์ในเว็บ OpenRouter</p>
+      <div class="v-ss-sec">
+        <div class="v-ss-sec-t">โมเดลสำรอง</div>
+        <label class="field-label">แชทที่ปรึกษา</label>
+        <button id="orModelBtn" type="button" class="v-btn-block v-ss-pickbtn">เลือกโมเดล</button>
+        <div class="ai-hint" id="orModelInfo"></div>
+        <label class="field-label">งานเล็ก (ไม่บังคับ)</label>
+        <button id="orSmallBtn" type="button" class="v-btn-block v-ss-pickbtn">ใช้ตัวเดียวกับแชท</button>
+      </div>
+      <div class="v-ss-sec">
+        <div class="v-ss-sec-t">ยอดใช้และเพดานค่า AI</div>
+        <div class="v-or-usage" id="orUsage"></div>
+        <div class="v-ss-grid2">
+          <div>
+            <label class="field-label" for="orCapDay">เพดานต่อวัน (USD)</label>
+            <input class="text-input" id="orCapDay" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0 = ไม่จำกัด" />
+          </div>
+          <div>
+            <label class="field-label" for="orCapMonth">เพดานต่อเดือน (USD)</label>
+            <input class="text-input" id="orCapMonth" type="number" inputmode="decimal" min="0" step="1" placeholder="0 = ไม่จำกัด" />
+          </div>
+        </div>
+        <p class="ai-hint">ถึงเพดานในแอปแล้วจะหยุดสลับไป OpenRouter ชั่วคราว (ลิมิตแข็งจริงคือเครดิตและวงเงินคีย์ในเว็บ OpenRouter)</p>
+      </div>
     </div>
 
     <div class="settings-card">
       <div class="settings-card-title">ราคาหุ้น (Twelve Data)</div>
-      <div class="ai-status-row" style="margin-top:10px;"><span class="ai-status-label">API Key</span><span class="ai-status-value" id="pfKeyStatus2">ยังไม่ได้ตั้งค่า</span></div>
-      <p class="ai-hint">สมัครฟรีที่ twelvedata.com → API keys แล้วก๊อปมาวาง เก็บในเครื่องนี้เท่านั้น ไม่รวมในไฟล์สำรอง</p>
-      <input class="text-input" id="pfKeyInput2" type="password" placeholder="วาง Twelve Data API Key" autocomplete="off" />
-      <div class="ai-key-actions" style="display:flex;gap:8px"><button id="pfKeySave2" style="flex:1;background:var(--accent1);color:#fff;border:none;border-radius:12px;padding:10px 0;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;">บันทึก key</button><button id="pfKeyDel2" type="button" class="danger-btn">ลบ</button></div>
+      <div class="v-ss-hero">
+        <span class="v-ss-ic" data-tone="stock" aria-hidden="true"><svg class="v-ic" viewBox="0 0 24 24"><path d="M3.5 17l5.5-5.5 3.8 3.8L20.5 7.5M15.5 7.5h5v5"/></svg></span>
+        <div class="v-ss-hero-rows">
+          <div class="ai-status-row">
+            <span class="ai-status-label">สถานะ API Key</span>
+            <span class="ai-status-value" id="pfKeyStatus2">ยังไม่ได้ตั้งค่า</span>
+          </div>
+        </div>
+      </div>
+      <div class="v-ss-sec">
+        <label class="field-label" for="pfKeyInput2">Twelve Data API Key</label>
+        <input class="text-input" id="pfKeyInput2" type="password" placeholder="วาง Twelve Data API Key" autocomplete="off" />
+        <div class="ai-key-actions">
+          <button id="pfKeySave2" type="button" class="v-ss-btn-go">บันทึกคีย์</button>
+          <button id="pfKeyDel2" type="button" class="danger-btn">ลบ</button>
+        </div>
+        <p class="ai-hint">สมัครฟรีที่ twelvedata.com → API keys แล้ววางที่นี่ เก็บเฉพาะในเครื่องนี้ ไม่รวมในไฟล์สำรอง</p>
+      </div>
     </div>
 
     <div class="settings-card">
       <div class="settings-card-title">สำรองอัตโนมัติขึ้น Google Drive</div>
-      <div class="ai-status-row" style="margin-top:10px;">
-        <span class="ai-status-label">การเชื่อมต่อ</span>
-        <span class="ai-status-value" id="gdriveConnStatus">ยังไม่ได้เชื่อมต่อ</span>
+      <div class="v-ss-hero">
+        <span class="v-ss-ic" data-tone="drive" aria-hidden="true"><svg class="v-ic" viewBox="0 0 24 24"><path d="M7.5 18.5h9.5a4 4 0 0 0 .5-7.95A5.5 5.5 0 0 0 6.9 9.05 4.5 4.5 0 0 0 7.5 18.5z"/></svg></span>
+        <div class="v-ss-hero-rows">
+          <div class="ai-status-row">
+            <span class="ai-status-label">การเชื่อมต่อ</span>
+            <span class="ai-status-value" id="gdriveConnStatus">ยังไม่ได้เชื่อมต่อ</span>
+          </div>
+          <div class="ai-status-row">
+            <span class="ai-status-label">สำรองล่าสุด</span>
+            <span class="ai-status-value" id="gdriveLastSyncStatus">ยังไม่เคย</span>
+          </div>
+        </div>
       </div>
-      <div class="ai-status-row">
-        <span class="ai-status-label">สำรองล่าสุด</span>
-        <span class="ai-status-value" id="gdriveLastSyncStatus">ยังไม่เคย</span>
+      <div class="v-ss-sec">
+        <div class="v-ss-sec-t">สำรองและกู้คืน</div>
+        <div class="ai-key-actions">
+          <button id="gdriveSyncNowBtn" type="button" class="v-ss-btn-go">สำรองเดี๋ยวนี้</button>
+          <button id="gdriveRestoreBtn" type="button" class="v-ss-btn-soft">กู้คืนจาก Drive</button>
+        </div>
+        <label class="v-set-switchrow" for="gdriveAutoSyncToggle">
+          <span class="v-set-switchtxt"><b>สำรองอัตโนมัติ</b><small>สำรองเองเมื่อข้อมูลเปลี่ยน <span class="v-ss-nw">(ขณะมีสิทธิ์ Drive)</span></small></span>
+          <input type="checkbox" id="gdriveAutoSyncToggle" class="v-switch" role="switch" />
+        </label>
+        <div class="gdrive-auto-status" id="gdriveAutoStatus">ยังไม่ได้เปิด Auto Backup</div>
       </div>
-      <p class="ai-hint">สำรองไฟล์ข้อมูล (ไม่รวม API Key) ขึ้น Google Drive ส่วนตัวของคุณโดยตรง เชื่อมครั้งเดียว ล้างเครื่องยังไงก็กู้คืนจาก Drive ได้เสมอ ต้องตั้งค่า Google OAuth Client ID ของตัวเองก่อน — ดูวิธีตั้งค่า</p>
-      <label class="field-label">Google OAuth Client ID</label>
-      <input class="text-input" id="gdriveClientIdInput" type="text" placeholder="xxxxxxxxxxxx.apps.googleusercontent.com" autocomplete="off" />
-      <div class="ai-key-actions">
-        <button id="saveGDriveClientIdBtn" style="background:var(--accent1); color:#fff; border:none; border-radius:12px; padding:10px 0; font-family:inherit; font-size:13px; font-weight:600; cursor:pointer;">บันทึก Client ID</button>
+      <div class="v-ss-sec">
+        <div class="v-ss-sec-t">การเชื่อมต่อ Google OAuth</div>
+        <label class="field-label" for="gdriveClientIdInput">Google OAuth Client ID</label>
+        <input class="text-input" id="gdriveClientIdInput" type="text" placeholder="xxxxxxxxxxxx.apps.googleusercontent.com" autocomplete="off" />
+        <div class="ai-key-actions">
+          <button id="saveGDriveClientIdBtn" type="button" class="v-ss-btn-tint">บันทึก Client ID</button>
+        </div>
+        <div class="ai-key-actions v-ss-conn-acts">
+          <button id="gdriveConnectBtn" type="button" class="v-ss-btn-tint">เชื่อมต่อ Google Drive</button>
+          <button class="danger-btn" id="gdriveDisconnectBtn" type="button" style="display:none;">ยกเลิกการเชื่อมต่อ</button>
+        </div>
+        <p class="ai-hint">สำรองไฟล์ข้อมูล (ไม่รวม API Key) ขึ้น Google Drive ส่วนตัวของคุณโดยตรง เชื่อมครั้งเดียว ล้างเครื่องยังไงก็กู้คืนจาก Drive ได้เสมอ</p>
       </div>
-      <div class="ai-key-actions" style="margin-top:10px;">
-        <button id="gdriveConnectBtn" style="background:var(--accent1); color:#fff; border:none; border-radius:12px; padding:10px 0; font-family:inherit; font-size:13px; font-weight:600; cursor:pointer;">เชื่อมต่อ Google Drive</button>
-        <button class="danger-btn" id="gdriveDisconnectBtn" style="display:none;">ยกเลิกการเชื่อมต่อ</button>
-      </div>
-      <div class="ai-key-actions" style="margin-top:10px;">
-        <button id="gdriveSyncNowBtn">สำรองเดี๋ยวนี้</button>
-        <button id="gdriveRestoreBtn">กู้คืนจาก Drive</button>
-      </div>
-      <label class="v-set-switchrow" for="gdriveAutoSyncToggle">
-        <span class="v-set-switchtxt"><b>สำรองอัตโนมัติ</b><small>สำรองเองเมื่อข้อมูลเปลี่ยน (ขณะมีสิทธิ์ Drive)</small></span>
-        <input type="checkbox" id="gdriveAutoSyncToggle" class="v-switch" role="switch" />
-      </label>
-      <div class="gdrive-auto-status" id="gdriveAutoStatus">ยังไม่ได้เปิด Auto Backup</div>
     </div>
 
     <div class="settings-card">
@@ -475,8 +527,8 @@
       <label class="field-label">ข้อจำกัด/นิสัยการเงิน (ไม่บังคับ)</label>
       <textarea class="ai-textarea" id="aiProfileNotes" placeholder="เช่น กำลังพยายามลดค่ากาแฟ, ห้ามแตะเงินในบัญชีออม"></textarea>
       <div class="ai-key-actions">
-        <button id="saveAIProfileBtn" style="background:var(--accent1); color:#fff; border:none; border-radius:12px; padding:10px 0; font-family:inherit; font-size:13px; font-weight:600; cursor:pointer;">บันทึกโปรไฟล์</button>
-        <button class="danger-btn" id="clearAIProfileBtn">ลบโปรไฟล์ทั้งหมด</button>
+        <button id="saveAIProfileBtn" type="button" class="v-ss-btn-go">บันทึกโปรไฟล์</button>
+        <button class="danger-btn" id="clearAIProfileBtn" type="button">ลบโปรไฟล์ทั้งหมด</button>
       </div>
     </div>
 
@@ -495,15 +547,15 @@
 
     <div class="settings-card">
       <div class="settings-card-title">Memory ที่ AI จำได้</div>
-      <p class="ai-hint">AI จำข้อมูลสำคัญให้อัตโนมัติ (แยกถาวร/ชั่วคราวพร้อมวันหมดอายุ) แตะปักหมุดเพื่อกัน AI ลบข้อที่สำคัญ</p>
       <div class="v-mem-bar" id="aiMemoryBar">
         <span class="v-mem-stat" id="aiMemoryStat"></span>
         <button type="button" class="v-mem-tidy-btn" id="tidyAiMemoryBtn"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></svg><span>จัดระเบียบด้วย AI</span></button>
       </div>
+      <p class="ai-hint">AI จำข้อมูลสำคัญให้อัตโนมัติ (แยกถาวร/ชั่วคราวพร้อมวันหมดอายุ) แตะปักหมุดเพื่อกัน AI ลบข้อที่สำคัญ</p>
       <div class="v-mem-note" id="aiMemoryTidyStatus" role="status" aria-live="polite" hidden></div>
       <div id="aiMemoryList"></div>
       <div class="memory-add-row">
-        <input id="aiMemoryInput" type="text" placeholder="เพิ่มสิ่งที่อยากให้ AI จำเอง เช่น เงินเดือนออกทุกวันที่ 25" autocomplete="off" />
+        <input id="aiMemoryInput" type="text" placeholder="เพิ่มสิ่งที่อยากให้ AI จำ..." autocomplete="off" />
         <button id="addAiMemoryBtn" type="button">+ เพิ่ม</button>
       </div>
     </div>
@@ -936,46 +988,46 @@
 
 <!-- Final patch: restore AI top actions + guarantee first-message arrow -->
 
-<script src="dialog.js?v=ds143"></script>
-<script src="app/01-base.js?v=ds143"></script>
-<script src="app/02-state.js?v=ds143"></script>
-<script src="app/03-calc.js?v=ds143"></script>
-<script src="app/04-compare-totals.js?v=ds143"></script>
-<script src="app/05-render-form.js?v=ds143"></script>
-<script src="app/06-backup-ui.js?v=ds143"></script>
-<script src="app/07-boot-money.js?v=ds143"></script>
-<script src="app/07b-loans.js?v=ds143"></script>
-<script src="app/08-plans-ui.js?v=ds143"></script>
-<script src="app/08b-budget-ui.js?v=ds143"></script>
-<script src="app/09-nav-home.js?v=ds143"></script>
-<script src="app/09b-profile.js?v=ds143"></script>
-<script src="app/10-ai-ui-lock.js?v=ds143"></script>
-<script src="app/11-tools.js?v=ds143"></script>
-<script src="app/12-portfolio.js?v=ds143"></script>
-<script src="app/13-form-v2.js?v=ds143"></script>
-<script src="app/14-report.js?v=ds143"></script>
-<script src="app/14b-report-sheet.js?v=ds143"></script>
-<script src="app/15-money.js?v=ds143"></script>
-<script src="app/16-polish.js?v=ds143"></script>
-<script src="app/17-rhythm.js?v=ds143"></script>
-<script src="app/17a-want.js?v=ds143"></script>
-<script src="app/17b-game.js?v=ds143"></script>
-<script src="openrouter.js?v=ds143"></script>
-<script src="ai/01-settings.js?v=ds143"></script>
-<script src="ai/02-gemini.js?v=ds143"></script>
-<script src="ai/03-snapshot.js?v=ds143"></script>
-<script src="ai/04-brain-chat.js?v=ds143"></script>
-<script src="ai/04b-lookup.js?v=ds143"></script>
-<script src="ai/05-memory-status.js?v=ds143"></script>
-<script src="ai/05b-memory-tidy.js?v=ds143"></script>
-<script src="ai/06-stream-proactive.js?v=ds143"></script>
-<script src="ai/07-weekly.js?v=ds143"></script>
-<script src="ai/07b-weekly-ui.js?v=ds143"></script>
-<script src="ai/08-notify-chat.js?v=ds143"></script>
-<script src="ai/09-chat-ui.js?v=ds143"></script>
-<script src="ai/10-confirm-boot.js?v=ds143"></script>
-<script src="ai/11-chat-look.js?v=ds143"></script>
-<script src="ai/12-voice.js?v=ds143"></script>
-<script src="ui.js?v=ds143"></script>
+<script src="dialog.js?v=ds144"></script>
+<script src="app/01-base.js?v=ds144"></script>
+<script src="app/02-state.js?v=ds144"></script>
+<script src="app/03-calc.js?v=ds144"></script>
+<script src="app/04-compare-totals.js?v=ds144"></script>
+<script src="app/05-render-form.js?v=ds144"></script>
+<script src="app/06-backup-ui.js?v=ds144"></script>
+<script src="app/07-boot-money.js?v=ds144"></script>
+<script src="app/07b-loans.js?v=ds144"></script>
+<script src="app/08-plans-ui.js?v=ds144"></script>
+<script src="app/08b-budget-ui.js?v=ds144"></script>
+<script src="app/09-nav-home.js?v=ds144"></script>
+<script src="app/09b-profile.js?v=ds144"></script>
+<script src="app/10-ai-ui-lock.js?v=ds144"></script>
+<script src="app/11-tools.js?v=ds144"></script>
+<script src="app/12-portfolio.js?v=ds144"></script>
+<script src="app/13-form-v2.js?v=ds144"></script>
+<script src="app/14-report.js?v=ds144"></script>
+<script src="app/14b-report-sheet.js?v=ds144"></script>
+<script src="app/15-money.js?v=ds144"></script>
+<script src="app/16-polish.js?v=ds144"></script>
+<script src="app/17-rhythm.js?v=ds144"></script>
+<script src="app/17a-want.js?v=ds144"></script>
+<script src="app/17b-game.js?v=ds144"></script>
+<script src="openrouter.js?v=ds144"></script>
+<script src="ai/01-settings.js?v=ds144"></script>
+<script src="ai/02-gemini.js?v=ds144"></script>
+<script src="ai/03-snapshot.js?v=ds144"></script>
+<script src="ai/04-brain-chat.js?v=ds144"></script>
+<script src="ai/04b-lookup.js?v=ds144"></script>
+<script src="ai/05-memory-status.js?v=ds144"></script>
+<script src="ai/05b-memory-tidy.js?v=ds144"></script>
+<script src="ai/06-stream-proactive.js?v=ds144"></script>
+<script src="ai/07-weekly.js?v=ds144"></script>
+<script src="ai/07b-weekly-ui.js?v=ds144"></script>
+<script src="ai/08-notify-chat.js?v=ds144"></script>
+<script src="ai/09-chat-ui.js?v=ds144"></script>
+<script src="ai/10-confirm-boot.js?v=ds144"></script>
+<script src="ai/11-chat-look.js?v=ds144"></script>
+<script src="ai/12-voice.js?v=ds144"></script>
+<script src="ui.js?v=ds144"></script>
 </body>
 </html>
