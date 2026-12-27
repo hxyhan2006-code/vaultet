@@ -64,7 +64,24 @@ await pg.evaluate(()=>showAiCompletionNotification('x')); await pg.waitForTimeou
 const tb=await pg.evaluate(()=>{const r=document.getElementById('aiCompletionNotice').getBoundingClientRect();return {cx:Math.round(r.left+r.width/2),w:Math.round(r.width),l:Math.round(r.left),r:Math.round(window.innerWidth-r.right)}});
 ok('"AI ตอบแล้ว" card is horizontally centred ('+JSON.stringify(tb)+')', Math.abs(tb.cx-190)<=2 && Math.abs(tb.l-tb.r)<=2 && tb.l>=12);
 await pg.screenshot({path:shots+'layers-toast.png'});
-await pg.click('#aiCompletionDismissBtn'); await pg.waitForTimeout(300);
+ok('ds140: AI notice has no dismiss X button', (await pg.locator('#aiCompletionDismissBtn').count())===0 && !/×/.test(await pg.textContent('#aiCompletionNotice')));
+const swipeNotice=async (dx,dy)=>{
+  const r=await pg.evaluate(()=>{const b=document.getElementById('aiCompletionNotice').getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2};});
+  await pg.mouse.move(r.x,r.y);
+  await pg.mouse.down();
+  await pg.mouse.move(r.x+dx,r.y+dy,{steps:8});
+  await pg.mouse.up();
+  await pg.waitForTimeout(350);
+};
+await swipeNotice(0,-60);
+ok('ds140: swipe up dismisses AI notice without opening chat', await pg.evaluate(()=>!document.getElementById('aiCompletionNotice').classList.contains('show') && !document.body.classList.contains('ux-chat-active')));
+await pg.evaluate(()=>showAiCompletionNotification('x')); await pg.waitForTimeout(350);
+await swipeNotice(90,0);
+ok('ds140: swipe right dismisses AI notice without opening chat', await pg.evaluate(()=>!document.getElementById('aiCompletionNotice').classList.contains('show') && !document.body.classList.contains('ux-chat-active')));
+await pg.evaluate(()=>showAiCompletionNotification('x')); await pg.waitForTimeout(350);
+await pg.click('#aiCompletionOpenBtn'); await pg.waitForTimeout(400);
+ok('ds140: tapping AI notice hides it and opens AI chat', await pg.evaluate(()=>!document.getElementById('aiCompletionNotice').classList.contains('show') && document.body.classList.contains('ux-chat-active')));
+await pg.evaluate(()=>vaultetGo('home')); await pg.waitForTimeout(300);
 
 // ---- เงินของฉัน (ds52): ทางลัดเดิม (รวมจัดเรียง) ถูกแทนด้วยแถวในหน้า จึงซ่อนไว้ ----
 await pg.evaluate(()=>vaultetGo('plan')); await pg.evaluate(()=>window.scrollTo(0,0)); await pg.waitForTimeout(300);

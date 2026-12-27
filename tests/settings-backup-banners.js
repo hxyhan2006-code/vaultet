@@ -120,6 +120,42 @@ const dd2 = await pg.evaluate(async () => {
   }
 });
 ok('ds131: Drive dirty tracks want/goals/awards/rhythm and marks #gameSettingsBtn & #vSetBackupNow', dd1.cleanAfterUpload && dd1.dirtyAfterWant && dd1.gameDotOn && dd2.pillText === 'ค้างสำรอง' && !/[✓✔✗✕]/.test(dd2.pillText) && dd2.cleanAfterWantUpload && dd2.gameDotOff && dd2.dirtyAfterGoal && dd2.dirtyAfterAwards && dd2.dirtyAfterRhythm);
+// ds140: localStorage space monitor, 40-chat auto-cap, manual cleanup, and 80% bell warning
+await gotoPage(pg,'more'); await pg.waitForTimeout(250);
+const st1 = await pg.evaluate(() => ({
+  groups: document.querySelectorAll('#ux-more .v-group').length,
+  hasRow: !!document.getElementById('vSetStorage'),
+  hasIcon: !!document.querySelector('#vSetStorage .v-set-ic svg'),
+  hasBar: !!document.querySelector('#vSetStorageBar .v-sbar-track'),
+  noMarks: !/[✓✔✗✕]/.test(document.getElementById('vSetStorage').innerText + document.getElementById('vSetStorageBar').innerText)
+}));
+ok('ds140: storage row and segmented bar live in group 5 with icon', st1.groups === 5 && st1.hasRow && st1.hasIcon && st1.hasBar && st1.noMarks);
+const capRes = await pg.evaluate(() => {
+  const chats = [];
+  for (let i = 0; i < 45; i++) {
+    const iso = new Date(Date.now() - (45 - i) * 60000).toISOString();
+    chats.push({ id: 'c' + i, title: 'แชท ' + i, messages: [{ role: 'user', text: 'ถามข้อ ' + i }], createdAt: iso, updatedAt: iso });
+  }
+  saveAllChats({ chats, activeId: 'c0' });
+  const after = loadAllChats();
+  return { len: after.chats.length, hasActive: after.chats.some(c => c.id === 'c0'), sub: document.querySelector('#vSetStorage .v-set-sub')?.textContent || '' };
+});
+ok('ds140: saveAllChats caps at 40 rooms and keeps active chat', capRes.len === 40 && capRes.hasActive && capRes.sub.includes('40 ห้อง'));
+await pg.click('#vSetStorage');
+await T.dlgChoose(pg, '10 แชทล่าสุด');
+await T.dlgOK(pg); await pg.waitForTimeout(300);
+const pruneRes = await pg.evaluate(() => ({
+  len: loadAllChats().chats.length,
+  sub: document.querySelector('#vSetStorage .v-set-sub')?.textContent || ''
+}));
+ok('ds140: manual cleanup keeps 10 newest chats and updates meter', pruneRes.len === 10 && pruneRes.sub.includes('10 ห้อง'));
+const noticeRes = await pg.evaluate(() => {
+  window.vaultetStorage.checkNotice(85);
+  window.vaultetStorage.checkNotice(90);
+  const hits = loadVaultetNotifications().filter(n => n.id === 'storage-' + monthKey(todayISO()));
+  return { count: hits.length, unread: hits[0]?.read === false, title: hits[0]?.title || '' };
+});
+ok('ds140: storage >=80% adds single unread bell warning', noticeRes.count === 1 && noticeRes.unread && noticeRes.title.includes('ใกล้เต็ม'));
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

@@ -288,3 +288,152 @@
     animate(d, willOpen);
   }, true);
 })();
+
+// ===== ตัวดูแลพื้นที่ localStorage + ล้างแชทเก่า (ds140) =====
+(function(){
+  const LIMIT_BYTES = 5 * 1024 * 1024;
+  const CHAT_KEYS = new Set(["finance_tracker_ai_chats_v1", "finance_tracker_ai_chat_v1"]);
+  const FINANCE_KEYS = new Set([
+    "finance_tracker_entries_v1", "finance_tracker_accounts_v1", "finance_tracker_budgets_v1",
+    "finance_tracker_recurring_v1", "finance_tracker_reserved_v1", "finance_tracker_loans_v1",
+    "finance_tracker_debts_v1", "finance_tracker_categories_v1", "finance_tracker_emergency_v1",
+    "finance_tracker_buffer_v1", "finance_tracker_last_cat_v1", "finance_tracker_last_acc_v1",
+    "vaultet_goals_v1", "vaultet_portfolio_v1", "vaultet_rhythm_v1", "vaultet_awards_v1",
+    "vaultet_want_rules_v1", "vaultet_want_clips_v1", "vaultet_templates_v1"
+  ]);
+  function fmtSize(bytes){
+    const b = Math.max(0, Number(bytes) || 0);
+    if(b === 0) return "0 KB";
+    if(b < 1024) return "< 1 KB";
+    if(b < 1024 * 1024) return Math.round(b / 1024) + " KB";
+    return (b / (1024 * 1024)).toFixed(2) + " MB";
+  }
+  function stats(){
+    let financeBytes = 0, chatBytes = 0, otherBytes = 0, totalBytes = 0;
+    try{
+      for(let i = 0; i < localStorage.length; i++){
+        const k = localStorage.key(i);
+        if(k == null) continue;
+        const v = localStorage.getItem(k) || "";
+        const sz = (k.length + v.length) * 2;
+        totalBytes += sz;
+        if(CHAT_KEYS.has(k)) chatBytes += sz;
+        else if(FINANCE_KEYS.has(k)) financeBytes += sz;
+        else otherBytes += sz;
+      }
+    }catch(e){}
+    let chatCount = 0, chatMsgCount = 0;
+    try{
+      const parsed = JSON.parse(localStorage.getItem("finance_tracker_ai_chats_v1") || "null");
+      if(parsed && Array.isArray(parsed.chats)){
+        chatCount = parsed.chats.length;
+        chatMsgCount = parsed.chats.reduce((s, c) => s + (Array.isArray(c?.messages) ? c.messages.length : 0), 0);
+      }
+    }catch(e){}
+    return {
+      totalBytes, financeBytes, chatBytes, otherBytes,
+      limitBytes: LIMIT_BYTES,
+      pct: Math.min(100, (totalBytes / LIMIT_BYTES) * 100),
+      chatCount, chatMsgCount, fmtSize
+    };
+  }
+  function checkNotice(overridePct){
+    if(typeof loadVaultetNotifications !== "function" || typeof saveVaultetNotifications !== "function") return;
+    const pct = overridePct != null ? Number(overridePct) : stats().pct;
+    const id = "storage-" + monthKey(todayISO());
+    const list = loadVaultetNotifications();
+    const existing = list.find(n => n.id === id);
+    let changed = false;
+    if(pct >= 80 && !existing){
+      list.unshift({
+        id, icon: "⚠️",
+        title: "พื้นที่จัดเก็บใกล้เต็ม",
+        body: "ใช้พื้นที่เบราว์เซอร์ไปแล้ว " + Math.round(pct) + "% แตะเพื่อไปล้างแชทเก่าในตั้งค่า",
+        read: false, day: todayISO(), createdAt: new Date().toISOString()
+      });
+      changed = true;
+    }else if(pct < 75 && existing && !existing.read){
+      existing.read = true;
+      changed = true;
+    }
+    if(changed){
+      saveVaultetNotifications(list);
+      if(typeof renderVaultetNotifications === "function") renderVaultetNotifications();
+    }
+  }
+  function pruneChats(keepCount){
+    const beforeBytes = stats().totalBytes;
+    const now = new Date().toISOString();
+    let data = null;
+    try{
+      data = typeof loadAllChats === "function" ? loadAllChats() : JSON.parse(localStorage.getItem("finance_tracker_ai_chats_v1") || "null");
+    }catch(e){}
+    if(!data || !Array.isArray(data.chats)) return { removed: 0, freedBytes: 0 };
+    const origLen = data.chats.length;
+    const ts = c => String((c && (c.updatedAt || c.createdAt)) || "");
+    const sorted = data.chats.slice().sort((a, b) => ts(b).localeCompare(ts(a)));
+    if(keepCount <= 0){
+      const fresh = { id: typeof makeId === "function" ? makeId() : ("c-" + Date.now()), title: null, messages: [], createdAt: now, updatedAt: now };
+      data.chats = [fresh];
+      data.activeId = fresh.id;
+    }else{
+      const keep = [];
+      const active = sorted.find(c => c && c.id === data.activeId);
+      if(active && ((Array.isArray(active.messages) && active.messages.length > 0) || sorted[0]?.id === active.id)){
+        keep.push(active);
+      }
+      for(const c of sorted){
+        if(keep.length >= keepCount) break;
+        if(!keep.some(k => k.id === c.id)) keep.push(c);
+      }
+      data.chats = keep.length ? keep : sorted.slice(0, 1);
+      if(!data.chats.some(c => c.id === data.activeId)) data.activeId = data.chats[0]?.id || null;
+    }
+    try{ localStorage.removeItem("finance_tracker_ai_chat_v1"); }catch(e){}
+    if(typeof saveAllChats === "function") saveAllChats(data);
+    else { try{ localStorage.setItem("finance_tracker_ai_chats_v1", JSON.stringify(data)); }catch(e){} }
+    try{ if(typeof renderAiChatBubbles === "function") renderAiChatBubbles(); }catch(e){}
+    const removed = Math.max(0, origLen - data.chats.length);
+    const freedBytes = Math.max(0, beforeBytes - stats().totalBytes);
+    try{ checkNotice(); }catch(e){}
+    try{ document.dispatchEvent(new CustomEvent("vaultet-storage-changed")); }catch(e){}
+    return { removed, freedBytes };
+  }
+  async function openCleanup(){
+    const before = stats();
+    if(before.chatCount <= 1 && before.chatMsgCount === 0){
+      showToast("พื้นที่ยังเหลือเฟือ (" + fmtSize(before.totalBytes) + " / ~5 MB) · ยังไม่มีแชทเก่าให้ล้าง");
+      return;
+    }
+    const opts = [];
+    if(before.chatCount > 10) opts.push({ value: "keep10", label: "เก็บเฉพาะ 10 แชทล่าสุด (ลบ " + (before.chatCount - 10) + " ห้อง)" });
+    if(before.chatCount > 1) opts.push({ value: "keep1", label: "เก็บเฉพาะแชทล่าสุด 1 ห้อง (ลบ " + (before.chatCount - 1) + " ห้อง)" });
+    opts.push({ value: "clearAll", label: "ล้างประวัติแชท AI ทั้งหมด", danger: true });
+    const pick = await vaultetChoice({
+      title: "จัดการพื้นที่จัดเก็บ",
+      message: "ข้อมูลเงิน " + fmtSize(before.financeBytes) + " · แชท AI " + fmtSize(before.chatBytes) + " (" + before.chatCount + " ห้อง) · อื่นๆ " + fmtSize(before.otherBytes),
+      options: opts
+    });
+    if(!pick) return;
+    const plan = pick === "keep10"
+      ? { keep: 10, ask: "เก็บเฉพาะ 10 แชทล่าสุด และลบแชทเก่ากว่านั้น " + (before.chatCount - 10) + " ห้องใช่ไหม? (ข้อมูลเงินไม่หาย)" }
+      : pick === "keep1"
+        ? { keep: 1, ask: "เก็บเฉพาะแชทล่าสุด 1 ห้อง และลบแชทเก่า " + (before.chatCount - 1) + " ห้องใช่ไหม? (ข้อมูลเงินไม่หาย)" }
+        : { keep: 0, ask: "ล้างประวัติแชท AI ทั้งหมด " + before.chatCount + " ห้องใช่ไหม? กู้คืนไม่ได้ (ข้อมูลเงินและ Memory ไม่หาย)" };
+    if(!(await vaultetAsk("ล้างแชทเก่า", plan.ask, true))) return;
+    const res = pruneChats(plan.keep);
+    showToast("ล้างแชทเก่าแล้ว" + (res.freedBytes > 0 ? " (คืนพื้นที่ " + fmtSize(res.freedBytes) + ")" : ""));
+  }
+  document.addEventListener("click", e => {
+    if(!e.target.closest || !e.target.closest('[data-notif-id^="storage-"]')) return;
+    setTimeout(() => {
+      if(typeof closeVaultetNotificationCenter === "function") closeVaultetNotificationCenter();
+      if(window.vaultetOpenSettings) window.vaultetOpenSettings();
+      setTimeout(() => document.getElementById("vSetStorage")?.scrollIntoView({ block: "center", behavior: "smooth" }), 120);
+    }, 0);
+  });
+  const late = () => { try{ checkNotice(); }catch(e){} };
+  if(document.readyState === "complete") setTimeout(late, 0); else window.addEventListener("load", late);
+  window.vaultetStorage = { stats, fmtSize, pruneChats, openCleanup, checkNotice };
+  window.vaultetCheckStorageNotice = checkNotice;
+})();

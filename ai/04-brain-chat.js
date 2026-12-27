@@ -315,8 +315,46 @@ function loadAllChats(){
   saveAllChats(data);
   return data;
 }
+const AI_CHATS_MAX = 40;
 function saveAllChats(data){
-  try{ localStorage.setItem(AI_CHATS_KEY, JSON.stringify(data)); }catch(e){}
+  if(!data || !Array.isArray(data.chats)) return;
+  const ts = c => String((c && (c.updatedAt || c.createdAt)) || "");
+  if(data.chats.length > AI_CHATS_MAX){
+    const sorted = data.chats.slice().sort((a, b) => ts(b).localeCompare(ts(a)));
+    const active = sorted.find(c => c && c.id === data.activeId);
+    const next = active ? [active] : [];
+    for(const c of sorted){
+      if(next.length >= AI_CHATS_MAX) break;
+      if(!next.some(k => k.id === c.id)) next.push(c);
+    }
+    data.chats = next;
+    if(!data.chats.some(c => c.id === data.activeId)) data.activeId = data.chats[0]?.id || null;
+  }
+  let saved = false;
+  for(let tries = 0; tries < 40; tries++){
+    try{
+      localStorage.setItem(AI_CHATS_KEY, JSON.stringify(data));
+      saved = true;
+      break;
+    }catch(e){
+      const idx = data.chats.reduce((best, c, i) => {
+        if(!c || c.id === data.activeId) return best;
+        if(best < 0 || ts(c).localeCompare(ts(data.chats[best])) < 0) return i;
+        return best;
+      }, -1);
+      if(idx >= 0){ data.chats.splice(idx, 1); continue; }
+      const only = data.chats[0];
+      if(only && Array.isArray(only.messages) && only.messages.length > 12){
+        only.messages = only.messages.slice(-12);
+        continue;
+      }
+      break;
+    }
+  }
+  if(saved){
+    try{ window.vaultetCheckStorageNotice?.(); }catch(e){}
+    try{ document.dispatchEvent(new CustomEvent("vaultet-storage-changed")); }catch(e){}
+  }
 }
 function chatTitleFrom(messages){
   const firstUser = (messages || []).find(m => m.role === "user");

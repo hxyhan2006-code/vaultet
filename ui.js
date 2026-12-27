@@ -1,7 +1,7 @@
 // Vaultet — ui.js: พฤติกรรมเล็กๆ ของ UI ใหม่ (ซ่อนตัวเลข, ปุ่มเพิ่มเติม, พับ/กางสินทรัพย์, เลขเวอร์ชัน)
 // ไม่แตะข้อมูลหรือโลจิกการเงิน — อ่าน/เขียนเฉพาะ localStorage ที่ขึ้นต้นด้วย vaultet_ui_
 (function(){
-  const UI_VERSION = "ds139";
+  const UI_VERSION = "ds140";
   const K_HIDE = "vaultet_ui_hide_numbers_v1", K_ASSETS = "vaultet_ui_assets_open_v1";
   const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const set = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
@@ -109,9 +109,10 @@
     lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.2" r="1.1" fill="currentColor" stroke="none"/>',
     cents: '<path d="M5.5 18.5L18.5 5.5"/><circle cx="7.5" cy="7.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/>',
     chart: '<path d="M3.5 17l5.5-5.5 3.8 3.8L20.5 7.5M15.5 7.5h5v5"/>',
+    storage: '<ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v11c0 1.66 3.13 3 7 3s7-1.34 7-3v-11"/><path d="M5 12c0 1.66 3.13 3 7 3s7-1.34 7-3"/>',
     quest: '<path d="M5 21V4m0 1h11l-2.5 4.5L16 14H5"/>'
   };
-  const SI_TONE = { key: "ai", pulse: "ai", up: "drive", fileDown: "drive", fileUp: "drive", cloud: "drive", bell: "alert", lock: "sec", cents: "disp", chart: "disp" };
+  const SI_TONE = { key: "ai", pulse: "ai", up: "drive", fileDown: "drive", fileUp: "drive", cloud: "drive", bell: "alert", lock: "sec", cents: "disp", chart: "disp", storage: "disp" };
   const sic = k => SI[k] ? '<span class="v-set-ic" data-tone="' + (SI_TONE[k] || "") + '" aria-hidden="true"><svg viewBox="0 0 24 24">' + SI[k] + "</svg></span>" : "";
   function rowBtn(id, title, sub, onClick, icon){
     const b = document.createElement("button");
@@ -164,6 +165,8 @@
     const costBox = document.createElement("div"); costBox.id = "vSetAiCost"; costBox.className = "v-set-cost"; costBox.hidden = true;
     const orRow = rowBtn("vSetOR", "OpenRouter · AI หลายค่าย", "", () => openSettingsSheet("or"), "pulse");
     const stock = rowBtn("vSetStock", "ราคาหุ้น (Twelve Data)", "", () => openSettingsSheet("stock"), "chart");
+    const storageRow = rowBtn("vSetStorage", "พื้นที่จัดเก็บข้อมูล", "", () => window.vaultetStorage && window.vaultetStorage.openCleanup(), "storage");
+    const storageBar = document.createElement("div"); storageBar.id = "vSetStorageBar"; storageBar.className = "v-set-sbar";
 
     // แสดงเศษสตางค์: ย้ายสวิตช์เดิมมาไว้หน้านี้ (id เดิม ตัวจัดการเดิมยังทำงาน) แล้วลบการ์ดเก่าที่ว่างแล้วออก
     const dec = document.getElementById("showDecimalsToggle");
@@ -186,7 +189,7 @@
       group("สำรองข้อมูล", backupNow, exp, imp, drive),
       group("การแจ้งเตือน", notif),
       lockCard ? group("ความปลอดภัย", lockRow, lockCard) : null,
-      group("การแสดงผลและข้อมูล", ...[decRow, stock].filter(Boolean))
+      group("การแสดงผลและข้อมูล", ...[decRow, stock, storageRow, storageBar].filter(Boolean))
     ].filter(Boolean);
     const anchor = more.querySelector(".v-version");
     groups.forEach(g => anchor ? more.insertBefore(g, anchor) : more.append(g));
@@ -206,8 +209,42 @@
       + '<div class="v-or-urow"><span>ค่า AI เดือนนี้' + (fx ? '<small> ≈ ' + Math.round(u.month * fx).toLocaleString("en-US") + " บาท</small>" : "") + "</span>" + pill(u.month, cap.month) + "</div>"
       + '<div class="v-set-cost-note v-set-cost-foot">"วันนี้" นับตามเวลา UTC (รีเซ็ต 07:00 น.)</div>';
   }
+  function renderStorageMeter(){
+    const row = document.getElementById("vSetStorage");
+    const bar = document.getElementById("vSetStorageBar");
+    if(!row || !bar) return;
+    const api = window.vaultetStorage;
+    if(!api || typeof api.stats !== "function"){ bar.hidden = true; return; }
+    const st = api.stats(), f = api.fmtSize;
+    const pctLbl = st.totalBytes === 0 ? "0%" : (st.pct < 1 ? "<1%" : Math.round(st.pct) + "%");
+    const sub = row.querySelector(".v-set-sub");
+    if(sub) sub.innerHTML = '<span style="white-space:nowrap">ข้อมูลเงิน ' + f(st.financeBytes) + '</span> · <span style="white-space:nowrap">แชท AI ' + f(st.chatBytes) + " (" + st.chatCount + " ห้อง)</span>";
+    const side = row.querySelector(".v-set-side");
+    if(side) side.innerHTML = '<span class="v-set-pill' + (st.pct >= 80 ? " is-over" : st.pct >= 65 ? " is-warn" : "") + '">' + pctLbl + "</span>";
+    const lim = st.limitBytes || (5 * 1024 * 1024);
+    const seg = b => b > 0 ? Math.max(1.5, (b / lim) * 100) : 0;
+    let wFin = seg(st.financeBytes), wChat = seg(st.chatBytes), wOth = seg(st.otherBytes);
+    const sum = wFin + wChat + wOth;
+    if(sum > 100){ const k = 100 / sum; wFin *= k; wChat *= k; wOth *= k; }
+    bar.hidden = false;
+    const hint = (st.chatCount > 1 || st.chatMsgCount > 0) ? '<span class="v-sbar-hint">แตะด้านบนเพื่อล้างแชทเก่า</span>' : "";
+    bar.innerHTML =
+      '<div class="v-sbar-top"><span>ใช้ไปแล้ว <b>' + f(st.totalBytes) + '</b></span><span class="v-sbar-cap">จาก ~5 MB</span></div>'
+      + '<div class="v-sbar-track" aria-hidden="true">'
+      + (wFin ? '<i class="v-sbar-fin" style="width:' + wFin.toFixed(2) + '%"></i>' : "")
+      + (wChat ? '<i class="v-sbar-chat" style="width:' + wChat.toFixed(2) + '%"></i>' : "")
+      + (wOth ? '<i class="v-sbar-oth" style="width:' + wOth.toFixed(2) + '%"></i>' : "")
+      + '</div>'
+      + '<div class="v-sbar-leg">'
+      + '<span class="v-sbar-item"><i class="v-sbar-dot is-fin"></i>ข้อมูลเงิน</span>'
+      + '<span class="v-sbar-item"><i class="v-sbar-dot is-chat"></i>แชท AI</span>'
+      + '<span class="v-sbar-item"><i class="v-sbar-dot is-oth"></i>อื่นๆ</span>'
+      + hint
+      + '</div>';
+  }
   document.addEventListener("vaultet-or-usage", renderAiCost);
-  new MutationObserver(() => { if(document.body.classList.contains("ux-more-active")){ renderAiCost(); if(window.vaultetOR && window.vaultetOR.hasKey()) window.vaultetOR.refreshUsage(false); } }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  document.addEventListener("vaultet-storage-changed", renderStorageMeter);
+  new MutationObserver(() => { if(document.body.classList.contains("ux-more-active")){ renderAiCost(); renderStorageMeter(); if(window.vaultetOR && window.vaultetOR.hasKey()) window.vaultetOR.refreshUsage(false); } }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   function refreshSettings(){
     const set = (id, text, side) => { const el = document.getElementById(id); if(!el) return; const s = el.querySelector(".v-set-sub"); if(s && text != null) s.textContent = text; const sd = el.querySelector(".v-set-side"); if(sd && side != null) sd.innerHTML = side; };
     const n = unreadCount();
@@ -221,6 +258,7 @@
     const last = document.getElementById("gdriveLastSyncStatus")?.textContent || "";
     set("vSetDrive", last && !/ยังไม่เคย/.test(last) ? conn + " · สำรองขึ้น Drive ล่าสุด " + last : conn);
     set("vSetStock", document.getElementById("pfKeyStatus2")?.textContent || "");
+    renderStorageMeter();
     renderAiCost();
     set("vSetAiKey", typeof aiGeminiSummary === "function" ? aiGeminiSummary() : (document.getElementById("apiKeyStatus")?.textContent || ""));
     set("vSetOR", typeof aiORSummary === "function" ? aiORSummary() : "");

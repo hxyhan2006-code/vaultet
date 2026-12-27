@@ -205,25 +205,129 @@ document.getElementById("aiInsList")?.addEventListener("click", async e => {
   else if(x === "del"){ const o = loadAIInstructions(); o.items = o.items.filter(i => i.id !== id); saveAIInstructions(o); renderAiInstructions(); }
 });
 
-function hideAiCompletionNotification(){
-  document.getElementById('aiCompletionNotice')?.classList.remove('show');
+let _aiNoticeTimer = 0;
+function hideAiCompletionNotification(dir){
+  const el = document.getElementById('aiCompletionNotice');
+  if(!el) return;
+  clearTimeout(_aiNoticeTimer);
+  el.classList.remove('is-dragging');
+  if(dir === 'left' || dir === 'right' || dir === 'up'){
+    const tf = dir === 'left' ? 'translate3d(calc(-50% - 120vw), 0, 0)'
+      : dir === 'right' ? 'translate3d(calc(-50% + 120vw), 0, 0)'
+      : 'translate3d(-50%, -90px, 0)';
+    el.style.transition = 'transform .22s ease, opacity .2s ease';
+    el.style.transform = tf;
+    el.style.opacity = '0';
+    el.classList.remove('show');
+    _aiNoticeTimer = setTimeout(() => {
+      if(!el.classList.contains('show')){
+        el.style.transform = '';
+        el.style.opacity = '';
+        el.style.transition = '';
+      }
+    }, 240);
+  }else{
+    el.style.transform = '';
+    el.style.opacity = '';
+    el.style.transition = '';
+    el.classList.remove('show');
+  }
+}
+function bindAiCompletionSwipe(el){
+  if(!el || el._vSwipeBound) return;
+  el._vSwipeBound = true;
+  let active = false, pid = null, sx = 0, sy = 0, dx = 0, dy = 0, st = 0, axis = null, moved = false;
+  el.addEventListener('pointerdown', e => {
+    if(!el.classList.contains('show') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    active = true; pid = e.pointerId; sx = e.clientX; sy = e.clientY; dx = 0; dy = 0; st = Date.now(); axis = null; moved = false;
+    clearTimeout(_aiNoticeTimer);
+  });
+  window.addEventListener('pointermove', e => {
+    if(!active || e.pointerId !== pid) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    if(!axis && Math.hypot(dx, dy) >= 7){
+      axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+      moved = true;
+      el.classList.add('is-dragging');
+      try{ el.setPointerCapture(pid); }catch(err){}
+    }
+    if(!axis) return;
+    if(axis === 'x'){
+      const p = Math.min(1, Math.abs(dx) / 120);
+      el.style.transform = `translate3d(calc(-50% + ${dx}px), 0, 0)`;
+      el.style.opacity = String(Math.max(0.15, 1 - p * 0.85));
+    }else{
+      const ty = dy < 0 ? dy : dy * 0.22;
+      const p = Math.min(1, Math.max(0, -dy) / 56);
+      el.style.transform = `translate3d(-50%, ${ty}px, 0)`;
+      el.style.opacity = String(Math.max(0.15, 1 - p * 0.85));
+    }
+  });
+  const finish = e => {
+    if(!active || e.pointerId !== pid) return;
+    active = false;
+    if(moved){ try{ el.releasePointerCapture(pid); }catch(err){} }
+    const dt = Math.max(1, Date.now() - st);
+    if(moved){
+      el._vSuppressClick = true;
+      setTimeout(() => { el._vSuppressClick = false; }, 320);
+    }
+    if(e.type !== 'pointercancel'){
+      if(axis === 'x' && (Math.abs(dx) >= 44 || (Math.abs(dx) >= 20 && Math.abs(dx) / dt > 0.3))){
+        hideAiCompletionNotification(dx >= 0 ? 'right' : 'left');
+        return;
+      }
+      if(axis === 'y' && (dy <= -22 || (dy <= -10 && -dy / dt > 0.2))){
+        hideAiCompletionNotification('up');
+        return;
+      }
+    }
+    el.classList.remove('is-dragging');
+    if(moved){
+      el.style.transition = 'transform .2s cubic-bezier(.22, 1, .36, 1), opacity .18s ease';
+      el.style.transform = 'translate3d(-50%, 0, 0)';
+      el.style.opacity = '1';
+      _aiNoticeTimer = setTimeout(() => {
+        if(el.classList.contains('show') && !active){
+          el.style.transform = '';
+          el.style.opacity = '';
+          el.style.transition = '';
+        }
+      }, 220);
+    }else{
+      el.style.transform = '';
+      el.style.opacity = '';
+      el.style.transition = '';
+    }
+  };
+  window.addEventListener('pointerup', finish);
+  window.addEventListener('pointercancel', finish);
 }
 function showAiCompletionNotification(chatId){
   if(isAdvisorPageActive()) return;
-  const el=document.getElementById('aiCompletionNotice');
+  const el = document.getElementById('aiCompletionNotice');
   if(!el) return;
-  el.dataset.chatId=chatId||'';
+  bindAiCompletionSwipe(el);
+  clearTimeout(_aiNoticeTimer);
+  el._vSuppressClick = false;
+  el.dataset.chatId = chatId || '';
+  el.classList.remove('is-dragging');
+  el.style.transform = '';
+  el.style.opacity = '';
+  el.style.transition = '';
+  void el.offsetWidth;
   el.classList.add('show');
 }
 function openAiCompletionChat(){
-  const el=document.getElementById('aiCompletionNotice');
-  const chatId=el?.dataset.chatId;
+  const el = document.getElementById('aiCompletionNotice');
+  if(el && el._vSuppressClick){ el._vSuppressClick = false; return; }
+  const chatId = el?.dataset.chatId;
   if(chatId && getChatById(chatId)){ switchToChat(chatId); }
   hideAiCompletionNotification();
   window.bancheeOpenChatPage?.();
 }
-document.getElementById('aiCompletionOpenBtn')?.addEventListener('click',openAiCompletionChat);
-document.getElementById('aiCompletionDismissBtn')?.addEventListener('click',hideAiCompletionNotification);
+bindAiCompletionSwipe(document.getElementById('aiCompletionNotice'));
+document.getElementById('aiCompletionOpenBtn')?.addEventListener('click', openAiCompletionChat);
 
 // ส่งข้อความต่อเนื่องในหน้าต่างแชท (ไม่ผ่านการคัดกรองแบบหน้าพิมพ์รายการ — คุยได้อิสระเต็มที่)
 document.getElementById("aiChatSendBtn").addEventListener("click", async () => {
