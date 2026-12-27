@@ -34,6 +34,82 @@ await pg.click('.pause-recurring-btn'); await pg.waitForTimeout(200); rc=await g
 await pg.click('.resume-recurring-btn'); await pg.waitForTimeout(200); rc=await get('finance_tracker_recurring_v1'); ok('resume works', rc[0].status==='active');
 await pg.click('.cancel-recurring-btn'); await T.dlgOK(pg); await pg.waitForTimeout(250); rc=await get('finance_tracker_recurring_v1'); ok('cancel (confirm) works', rc[0].status==='cancelled');
 await pg.click('.delete-recurring-btn'); await T.dlgOK(pg); await pg.waitForTimeout(250); rc=await get('finance_tracker_recurring_v1'); ok('delete (confirm) works', rc.length===0);
+
+// ===== ds136: redesigned upcoming, recurring, and mark-paid sheets =====
+await pg.evaluate(()=>{
+  const t = todayISO();
+  recurringExpenses = [
+    {id:'rec1',name:'Elevenlabs',amount:222,category:'กิน',accountId:'a1',frequency:'monthly',startDate:addDaysISO(t,6),nextDueDate:addDaysISO(t,6),status:'active',reservedItemId:''},
+    {id:'rec2',name:'netflix',amount:169,category:'คาเฟ่',accountId:'a1',frequency:'monthly',startDate:addDaysISO(t,-2),nextDueDate:addDaysISO(t,-2),status:'active',reservedItemId:''},
+    {id:'rec3',name:'ค่าห้อง',amount:4000,category:'อื่นๆ',accountId:'a1',frequency:'monthly',startDate:addDaysISO(t,31),nextDueDate:addDaysISO(t,31),status:'active',reservedItemId:'r1'}
+  ];
+  saveRecurring();
+  renderRecurringManageList();
+  document.getElementById('recurringOverlay').classList.add('open');
+});
+await pg.waitForTimeout(250);
+const recUi = await pg.evaluate(()=>{
+  const list = document.getElementById('recurringManageList');
+  const txt = list?.innerText || '';
+  const allTxt = document.getElementById('recurringOverlay')?.innerText || '';
+  const badCls = [...document.querySelectorAll('#recurringOverlay .v-rec-card, #recurringOverlay .v-rec-card *')].some(el=>{
+    const c = typeof el.className === 'string' ? el.className : (el.className?.baseVal || '');
+    return /primary|income|positive|expense|negative/.test(c);
+  });
+  return {
+    cards: list?.querySelectorAll('.v-rec-card').length || 0,
+    hasIso: /\b\d{4}-\d{2}-\d{2}\b/.test(txt),
+    hasSub: (document.getElementById('recurringActiveSub')?.textContent || '').includes('3 รายการใช้งานอยู่'),
+    hasQuickPay: list?.querySelectorAll('.mark-paid-btn').length === 3,
+    badCls,
+    hasMark: /[✓✔✗✕]/.test(allTxt)
+  };
+});
+ok('ds136: recurring sheet shows 3 modern cards with Thai dates and quick pay buttons', recUi.cards===3 && !recUi.hasIso && recUi.hasSub && recUi.hasQuickPay);
+ok('ds136: recurring cards have no forbidden class names or check/cross marks', !recUi.badCls && !recUi.hasMark);
+await pg.click('#recurringManageList .mark-paid-btn >> nth=0');
+await pg.waitForTimeout(250);
+const mpVis = await pg.evaluate(()=>({
+  open: document.getElementById('markPaidOverlay').classList.contains('open'),
+  recClosed: !document.getElementById('recurringOverlay').classList.contains('open'),
+  native: [...document.querySelectorAll('#markPaidOverlay select, #markPaidOverlay input[type=date]')].filter(e=>e.offsetParent!==null).length
+}));
+ok('ds136: quick pay opens markPaidOverlay with enhanced pickers only', mpVis.open && mpVis.recClosed && mpVis.native===0);
+await pg.click('#closeMarkPaidBtn'); await pg.waitForTimeout(200);
+
+await pg.evaluate(()=>{ renderUpcomingOverlay(); document.getElementById('upcomingOverlay').classList.add('open'); });
+await pg.waitForTimeout(250);
+const upUi1 = await pg.evaluate(()=>{
+  const grid = document.getElementById('upcomingStatsGrid');
+  const txt = document.getElementById('upcomingOverlay')?.innerText || '';
+  const badCls = [...document.querySelectorAll('#upcomingOverlay .v-rec-card, #upcomingOverlay .v-rec-card *, #upcomingOverlay .v-rec-sum, #upcomingOverlay .v-rec-sum *, #upcomingOverlay .v-rec-chips *')].some(el=>{
+    const c = typeof el.className === 'string' ? el.className : (el.className?.baseVal || '');
+    return /primary|income|positive|expense|negative/.test(c);
+  });
+  return {
+    noStatBox: grid?.querySelectorAll('.stat-box').length === 0,
+    hasSum: !!grid?.querySelector('.v-rec-sum'),
+    chipCount: document.querySelectorAll('#upcomingFilterChips .v-rec-chip').length,
+    cards30: document.querySelectorAll('#upcomingFullList .v-rec-card').length,
+    sumText: grid?.innerText || '',
+    hasIso: /\b\d{4}-\d{2}-\d{2}\b/.test(document.getElementById('upcomingFullList')?.innerText || ''),
+    hasMark: /[✓✔✗✕]/.test(txt),
+    badCls,
+    native: [...document.querySelectorAll('#upcomingOverlay select, #upcomingOverlay input[type=date]')].filter(e=>e.offsetParent!==null).length
+  };
+});
+ok('ds136: upcoming sheet uses compact summary, filter chips, Thai dates, and hides native select', upUi1.noStatBox && upUi1.hasSum && upUi1.chipCount===5 && upUi1.cards30===2 && upUi1.sumText.includes('฿391') && upUi1.sumText.includes('ค้างจ่าย ฿169') && !upUi1.hasIso && upUi1.native===0);
+ok('ds136: upcoming sheet has no forbidden class names or check/cross marks', !upUi1.badCls && !upUi1.hasMark);
+await pg.click('#upcomingFilterChips .v-rec-chip[data-uf="all"]');
+await pg.waitForTimeout(200);
+const upAll = await pg.evaluate(()=>({
+  cards: document.querySelectorAll('#upcomingFullList .v-rec-card').length,
+  sumText: document.getElementById('upcomingStatsGrid')?.innerText || '',
+  on: document.querySelector('#upcomingFilterChips .v-rec-chip[data-uf="all"]')?.classList.contains('is-on'),
+  selVal: document.getElementById('upcomingFilterSelect')?.value
+}));
+ok('ds136: tapping filter chip "ทั้งหมด" updates cards, summary, and hidden select', upAll.cards===3 && upAll.sumText.includes('฿4,391') && upAll.on && upAll.selVal==='all');
+await pg.evaluate(()=>{ upcomingFilter='30d'; recurringExpenses=[]; saveRecurring(); render(); });
 await closeAll();
 
 // ===== loans: add / edit amount / repay / edit repayment =====

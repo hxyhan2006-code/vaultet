@@ -25,25 +25,26 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds135">
-<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds135">
-<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds135">
-<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds135">
-<link rel="stylesheet" href="css/05-old-themes.css?v=ds135">
-<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds135">
-<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds135">
-<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds135">
-<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds135">
-<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds135">
-<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds135">
-<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds135">
-<link rel="stylesheet" href="css/13-ds-base.css?v=ds135">
-<link rel="stylesheet" href="css/14-ds-pages.css?v=ds135">
-<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds135">
-<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds135">
-<link rel="stylesheet" href="css/17-ds-features.css?v=ds135">
-<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds135">
-<link rel="stylesheet" href="css/19-player.css?v=ds135">
+<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds136">
+<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds136">
+<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds136">
+<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds136">
+<link rel="stylesheet" href="css/05-old-themes.css?v=ds136">
+<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds136">
+<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds136">
+<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds136">
+<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds136">
+<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds136">
+<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds136">
+<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds136">
+<link rel="stylesheet" href="css/13-ds-base.css?v=ds136">
+<link rel="stylesheet" href="css/14-ds-pages.css?v=ds136">
+<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds136">
+<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds136">
+<link rel="stylesheet" href="css/17-ds-features.css?v=ds136">
+<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds136">
+<link rel="stylesheet" href="css/19-player.css?v=ds136">
+<link rel="stylesheet" href="css/20-ds-recurring.css?v=ds136">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 </head>
@@ -723,18 +724,21 @@
       <span class="modal-title">กำลังจะต้องจ่าย</span>
       <button class="close-btn" id="closeUpcomingBtn" type="button" aria-label="ปิด"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
-    <div class="range-row">
-      <select id="upcomingFilterSelect" style="flex:1;">
+    <div class="v-rec-body">
+      <select id="upcomingFilterSelect" data-native class="v-native-hidden" aria-hidden="true" tabindex="-1">
         <option value="7d">7 วันข้างหน้า</option>
         <option value="30d" selected>30 วันข้างหน้า</option>
         <option value="thisMonth">เดือนนี้</option>
         <option value="nextMonth">เดือนหน้า</option>
         <option value="all">ทั้งหมด</option>
       </select>
+      <div class="v-rec-chips" id="upcomingFilterChips" role="group" aria-label="ช่วงเวลา"></div>
+      <div class="stats-grid" id="upcomingStatsGrid"></div>
+      <div id="upcomingFullList"></div>
     </div>
-    <div class="stats-grid" id="upcomingStatsGrid"></div>
-    <div id="upcomingFullList" style="margin-top:14px;"></div>
-    <button class="manage-accounts-btn" id="openRecurringFromUpcomingBtn" style="width:100%; margin-top:14px;">จัดการค่าใช้จ่ายประจำ</button>
+    <div class="v-rec-foot">
+      <button class="manage-accounts-btn" id="openRecurringFromUpcomingBtn" type="button">จัดการค่าใช้จ่ายประจำ</button>
+    </div>
   </div>
 </div>
 
@@ -744,10 +748,22 @@
       <span class="modal-title">ค่าใช้จ่ายประจำ</span>
       <button class="close-btn" id="closeRecurringBtn" type="button" aria-label="ปิด"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
-    <p style="font-size:12.5px; color:var(--faint); margin:0 0 8px;">ค่าใช้จ่ายที่เกิดซ้ำ เช่น ค่าเช่า, เน็ต, Subscription — ยังไม่นับเป็นรายจ่ายจริงจนกว่าจะกดว่า "จ่ายแล้ว"</p>
-    <div class="networth-sub" style="margin-bottom:10px;"><span>ประมาณต่อเดือน</span><span class="mono" id="monthlyRecurringNum">฿0</span></div>
-    <div id="recurringManageList"></div>
-    <button class="manage-accounts-btn" id="addRecurringBtn" style="width:100%; margin-top:14px;">+ เพิ่มค่าใช้จ่ายประจำ</button>
+    <div class="v-rec-body">
+      <div class="v-rec-sum">
+        <div class="v-rec-sum-main">
+          <div class="v-rec-sum-lbl">ประมาณต่อเดือน</div>
+          <div class="v-rec-sum-val" id="monthlyRecurringNum">฿0</div>
+        </div>
+        <div class="v-rec-sum-side">
+          <div class="v-rec-sum-sub" id="recurringActiveSub">ยังไม่มีรายการ</div>
+        </div>
+      </div>
+      <p class="v-rec-note">ยังไม่นับเป็นรายจ่ายจริงจนกว่าจะกด &ldquo;จ่ายแล้ว&rdquo;</p>
+      <div id="recurringManageList"></div>
+    </div>
+    <div class="v-rec-foot">
+      <button class="manage-accounts-btn" id="addRecurringBtn" type="button">+ เพิ่มค่าใช้จ่ายประจำ</button>
+    </div>
   </div>
 </div>
 
@@ -757,17 +773,23 @@
       <span class="modal-title" id="markPaidTitle">บันทึกว่าจ่ายแล้ว</span>
       <button class="close-btn" id="closeMarkPaidBtn" type="button" aria-label="ปิด"><svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
-    <label class="field-label">จำนวนเงินที่จ่ายจริง (บาท)</label>
-    <input id="markPaidAmount" class="text-input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" autocomplete="off" />
-    <label class="field-label">หมวด</label>
-    <select class="field-select" id="markPaidCategory"></select>
-    <label class="field-label">บัญชี</label>
-    <select class="field-select" id="markPaidAccount"></select>
-    <label class="field-label">วันที่จ่าย</label>
-    <input id="markPaidDate" class="text-input" type="date" autocomplete="off" />
-    <label class="field-label">โน้ต (ไม่บังคับ)</label>
-    <input id="markPaidNote" class="text-input" type="text" autocomplete="off" />
-    <button id="markPaidSubmitBtn" class="v-btn-solid" type="button" style="width:100%; margin-top:20px;">ยืนยันว่าจ่ายแล้ว</button>
+    <div class="v-rec-body">
+      <label class="field-label">จำนวนเงินที่จ่ายจริง (บาท)</label>
+      <input id="markPaidAmount" class="text-input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" autocomplete="off" />
+      <label class="field-label">หมวด</label>
+      <select class="field-select" id="markPaidCategory"></select>
+      <div class="v-mp-acc">
+        <label class="field-label">บัญชี</label>
+        <select class="field-select" id="markPaidAccount"></select>
+      </div>
+      <label class="field-label">วันที่จ่าย</label>
+      <input id="markPaidDate" class="text-input" type="date" autocomplete="off" />
+      <label class="field-label">โน้ต (ไม่บังคับ)</label>
+      <input id="markPaidNote" class="text-input" type="text" autocomplete="off" />
+    </div>
+    <div class="v-rec-foot">
+      <button id="markPaidSubmitBtn" class="v-btn-solid" type="button">ยืนยันว่าจ่ายแล้ว</button>
+    </div>
   </div>
 </div>
 
@@ -822,45 +844,45 @@
 
 <!-- Final patch: restore AI top actions + guarantee first-message arrow -->
 
-<script src="dialog.js?v=ds135"></script>
-<script src="app/01-base.js?v=ds135"></script>
-<script src="app/02-state.js?v=ds135"></script>
-<script src="app/03-calc.js?v=ds135"></script>
-<script src="app/04-compare-totals.js?v=ds135"></script>
-<script src="app/05-render-form.js?v=ds135"></script>
-<script src="app/06-backup-ui.js?v=ds135"></script>
-<script src="app/07-boot-money.js?v=ds135"></script>
-<script src="app/07b-loans.js?v=ds135"></script>
-<script src="app/08-plans-ui.js?v=ds135"></script>
-<script src="app/09-nav-home.js?v=ds135"></script>
-<script src="app/09b-profile.js?v=ds135"></script>
-<script src="app/10-ai-ui-lock.js?v=ds135"></script>
-<script src="app/11-tools.js?v=ds135"></script>
-<script src="app/12-portfolio.js?v=ds135"></script>
-<script src="app/13-form-v2.js?v=ds135"></script>
-<script src="app/14-report.js?v=ds135"></script>
-<script src="app/14b-report-sheet.js?v=ds135"></script>
-<script src="app/15-money.js?v=ds135"></script>
-<script src="app/16-polish.js?v=ds135"></script>
-<script src="app/17-rhythm.js?v=ds135"></script>
-<script src="app/17a-want.js?v=ds135"></script>
-<script src="app/17b-game.js?v=ds135"></script>
-<script src="openrouter.js?v=ds135"></script>
-<script src="ai/01-settings.js?v=ds135"></script>
-<script src="ai/02-gemini.js?v=ds135"></script>
-<script src="ai/03-snapshot.js?v=ds135"></script>
-<script src="ai/04-brain-chat.js?v=ds135"></script>
-<script src="ai/04b-lookup.js?v=ds135"></script>
-<script src="ai/05-memory-status.js?v=ds135"></script>
-<script src="ai/05b-memory-tidy.js?v=ds135"></script>
-<script src="ai/06-stream-proactive.js?v=ds135"></script>
-<script src="ai/07-weekly.js?v=ds135"></script>
-<script src="ai/07b-weekly-ui.js?v=ds135"></script>
-<script src="ai/08-notify-chat.js?v=ds135"></script>
-<script src="ai/09-chat-ui.js?v=ds135"></script>
-<script src="ai/10-confirm-boot.js?v=ds135"></script>
-<script src="ai/11-chat-look.js?v=ds135"></script>
-<script src="ai/12-voice.js?v=ds135"></script>
-<script src="ui.js?v=ds135"></script>
+<script src="dialog.js?v=ds136"></script>
+<script src="app/01-base.js?v=ds136"></script>
+<script src="app/02-state.js?v=ds136"></script>
+<script src="app/03-calc.js?v=ds136"></script>
+<script src="app/04-compare-totals.js?v=ds136"></script>
+<script src="app/05-render-form.js?v=ds136"></script>
+<script src="app/06-backup-ui.js?v=ds136"></script>
+<script src="app/07-boot-money.js?v=ds136"></script>
+<script src="app/07b-loans.js?v=ds136"></script>
+<script src="app/08-plans-ui.js?v=ds136"></script>
+<script src="app/09-nav-home.js?v=ds136"></script>
+<script src="app/09b-profile.js?v=ds136"></script>
+<script src="app/10-ai-ui-lock.js?v=ds136"></script>
+<script src="app/11-tools.js?v=ds136"></script>
+<script src="app/12-portfolio.js?v=ds136"></script>
+<script src="app/13-form-v2.js?v=ds136"></script>
+<script src="app/14-report.js?v=ds136"></script>
+<script src="app/14b-report-sheet.js?v=ds136"></script>
+<script src="app/15-money.js?v=ds136"></script>
+<script src="app/16-polish.js?v=ds136"></script>
+<script src="app/17-rhythm.js?v=ds136"></script>
+<script src="app/17a-want.js?v=ds136"></script>
+<script src="app/17b-game.js?v=ds136"></script>
+<script src="openrouter.js?v=ds136"></script>
+<script src="ai/01-settings.js?v=ds136"></script>
+<script src="ai/02-gemini.js?v=ds136"></script>
+<script src="ai/03-snapshot.js?v=ds136"></script>
+<script src="ai/04-brain-chat.js?v=ds136"></script>
+<script src="ai/04b-lookup.js?v=ds136"></script>
+<script src="ai/05-memory-status.js?v=ds136"></script>
+<script src="ai/05b-memory-tidy.js?v=ds136"></script>
+<script src="ai/06-stream-proactive.js?v=ds136"></script>
+<script src="ai/07-weekly.js?v=ds136"></script>
+<script src="ai/07b-weekly-ui.js?v=ds136"></script>
+<script src="ai/08-notify-chat.js?v=ds136"></script>
+<script src="ai/09-chat-ui.js?v=ds136"></script>
+<script src="ai/10-confirm-boot.js?v=ds136"></script>
+<script src="ai/11-chat-look.js?v=ds136"></script>
+<script src="ai/12-voice.js?v=ds136"></script>
+<script src="ui.js?v=ds136"></script>
 </body>
 </html>

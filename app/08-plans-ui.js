@@ -1,46 +1,95 @@
 // Vaultet — app/08-plans-ui.js : รายการที่ต้องจ่าย/ค่าใช้จ่ายประจำ (หน้าต่าง), เงินสำรองฉุกเฉิน, งบประมาณ (หน้าจอ)
 // (แยกจาก app.js เดิม — โหลดเรียงตามเลขไฟล์ ทุกไฟล์ใช้ตัวแปร/ฟังก์ชันร่วมกันแบบ global)
-// ----- Upcoming overlay: filter, summary stats, full list, mark paid / skip -----
+// ----- Helpers: recurring/upcoming sheets (ds136) -----
+const UPCOMING_FILTER_OPTS = [
+  { v: "30d", t: "30 วัน", l: "ยอดใน 30 วัน" },
+  { v: "7d", t: "7 วัน", l: "ยอดใน 7 วัน" },
+  { v: "thisMonth", t: "เดือนนี้", l: "ยอดเดือนนี้" },
+  { v: "nextMonth", t: "เดือนหน้า", l: "ยอดเดือนหน้า" },
+  { v: "all", t: "ทั้งหมด", l: "ยอดที่กำลังจะถึง" }
+];
+const FALLBACK_REC_ICON = '<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>';
+function recurringDateLabel(iso){
+  if(typeof window.vaultetDateLabel === "function"){
+    const lbl = window.vaultetDateLabel(iso);
+    if(lbl) return lbl;
+  }
+  return isValidISODate(iso) ? dayLabel(iso) : (iso || "-");
+}
+function recurringCatSvg(cat){
+  const path = typeof window.vaultetCatIcon === "function" ? window.vaultetCatIcon(cat || "", "expense") : FALLBACK_REC_ICON;
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${path || FALLBACK_REC_ICON}</svg>`;
+}
+
+// ----- Upcoming overlay: filter chips, compact summary, modern bill cards, mark paid / skip -----
 function renderUpcomingOverlay(){
-  document.getElementById("upcomingFilterSelect").value = upcomingFilter;
+  const sel = document.getElementById("upcomingFilterSelect");
+  if(sel) sel.value = upcomingFilter;
+  const chipBox = document.getElementById("upcomingFilterChips");
+  if(chipBox){
+    chipBox.innerHTML = UPCOMING_FILTER_OPTS.map(o =>
+      `<button type="button" class="v-rec-chip${o.v === upcomingFilter ? " is-on" : ""}" data-uf="${o.v}" aria-pressed="${o.v === upcomingFilter ? "true" : "false"}">${o.t}</button>`
+    ).join("");
+    chipBox.querySelectorAll(".v-rec-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        upcomingFilter = btn.dataset.uf;
+        renderUpcomingOverlay();
+      });
+    });
+  }
   const summary = getUpcomingSummary();
-  document.getElementById("upcomingStatsGrid").innerHTML = `
-    <div class="stat-box"><div class="stat-box-label">ค่าใช้จ่ายที่กำลังจะถึง</div><div class="stat-box-num">฿${fmt(summary.total)}</div></div>
-    <div class="stat-box"><div class="stat-box-label">จำนวนรายการ</div><div class="stat-box-num">${summary.count} รายการ</div></div>
-    <div class="stat-box"><div class="stat-box-label">ภายใน 7 วัน</div><div class="stat-box-num">฿${fmt(summary.within7)}</div></div>
-    <div class="stat-box"><div class="stat-box-label">ภายใน 30 วัน</div><div class="stat-box-num">฿${fmt(summary.within30)}</div></div>
-    <div class="stat-box"><div class="stat-box-label" style="color:var(--expense)">Overdue</div><div class="stat-box-num" style="color:var(--expense)">฿${fmt(summary.overdue)}</div></div>
-    <div class="stat-box"><div class="stat-box-label">ประมาณต่อเดือน</div><div class="stat-box-num">฿${fmt(computeMonthlyRecurringCost())}</div></div>
-  `;
   const items = getUpcomingOccurrences(upcomingFilter);
+  const shownTotal = items.reduce((s, o) => s + toCents(o.r.amount), 0) / 100;
+  const filterMeta = UPCOMING_FILTER_OPTS.find(o => o.v === upcomingFilter) || UPCOMING_FILTER_OPTS[0];
+  document.getElementById("upcomingStatsGrid").innerHTML = `
+    <div class="v-rec-sum">
+      <div class="v-rec-sum-main">
+        <div class="v-rec-sum-lbl">${filterMeta.l}</div>
+        <div class="v-rec-sum-val">฿${fmt(shownTotal)}</div>
+        <div class="v-rec-sum-sub">${items.length ? `${items.length} รายการ` : "ไม่มีรายการในช่วงนี้"}</div>
+      </div>
+      <div class="v-rec-sum-side">
+        <div class="v-rec-sum-lbl">ประมาณต่อเดือน</div>
+        <div class="v-rec-sum-mini">฿${fmt(computeMonthlyRecurringCost())}</div>
+        ${summary.overdue > 0 ? `<span class="v-rec-pill is-over">ค้างจ่าย ฿${fmt(summary.overdue)}</span>` : ""}
+      </div>
+    </div>
+  `;
   const listEl = document.getElementById("upcomingFullList");
   if(!items.length){
     listEl.innerHTML = `<div class="empty-state">ไม่มีรายการที่กำลังจะถึงในช่วงนี้</div>`;
     return;
   }
   listEl.innerHTML = items.map(({r, status, days}) => {
-    const dayText = status==="overdue" ? `เลยกำหนดมาแล้ว ${Math.abs(days)} วัน` : status==="dueToday" ? "ครบกำหนดวันนี้" : `อีก ${days} วัน`;
-    const color = status==="overdue" ? "var(--expense)" : status==="dueToday" ? "var(--locked)" : "var(--ink)";
+    const dayText = status==="overdue" ? `เลยกำหนด ${Math.abs(days)} วัน` : status==="dueToday" ? "วันนี้" : `อีก ${days} วัน`;
+    const pillCls = status==="overdue" ? "is-over" : status==="dueToday" ? "is-today" : (days <= 7 ? "is-soon" : "is-muted");
+    const icCls = status==="overdue" ? " is-over" : status==="dueToday" ? " is-today" : "";
     const accName = accounts.find(a => a.id===r.accountId)?.name || "บัญชีที่ถูกลบ";
+    const metaTail = [frequencyLabel(r.frequency), accounts.length > 1 ? escapeHtml(accName) : ""].filter(Boolean).map(t => `<span class="v-rec-nw">${t}</span>`).join(" · ");
     const link = getReservedLinkInfo(r);
-    let reservedLine;
-    if(!link){
-      reservedLine = `<div class="list-note">ยังไม่ได้กันเงิน</div>`;
-    }else if(link.shortfall <= 0){
-      reservedLine = `<div class="list-note" style="color:var(--income)">กันไว้แล้ว ฿${fmt(link.reservedAmount)} · ครบแล้ว</div>`;
-    }else{
-      reservedLine = `<div class="list-note" style="color:var(--expense)">กันไว้แล้ว ฿${fmt(link.reservedAmount)} · ยังขาด ฿${fmt(link.shortfall)}</div>`;
-    }
-    return `<div class="upcoming-item">
-      <div>
-        <div class="list-cat" style="color:${color}">${escapeHtml(r.name)} · ${dayText}</div>
-        <div class="list-note">${[frequencyLabel(r.frequency), accounts.length>1?escapeHtml(accName):"", "฿"+fmt(r.amount)].filter(Boolean).join(" · ")}</div>
-        ${reservedLine}
+    const reservedLine = !link ? "" : link.shortfall <= 0
+      ? `<div class="v-rec-resv is-ok">กันไว้แล้ว ฿${fmt(link.reservedAmount)} · ครบแล้ว</div>`
+      : `<div class="v-rec-resv is-warn">กันไว้แล้ว ฿${fmt(link.reservedAmount)} · ยังขาด ฿${fmt(link.shortfall)}</div>`;
+    return `<div class="v-rec-card">
+      <div class="v-rec-top">
+        <span class="v-rec-ic${icCls}" aria-hidden="true">${recurringCatSvg(r.category)}</span>
+        <div class="v-rec-info">
+          <div class="v-rec-name-row">
+            <span class="v-rec-name">${escapeHtml(r.name)}</span>
+            <span class="v-rec-pill ${pillCls}">${dayText}</span>
+          </div>
+          <div class="v-rec-meta">ครบกำหนด <span class="v-rec-date">${escapeHtml(recurringDateLabel(r.nextDueDate))}</span>${metaTail ? ` · ${metaTail}` : ""}</div>
+          ${reservedLine}
+        </div>
+        <span class="v-rec-amt${status==="overdue" ? " is-over" : ""}">฿${fmt(r.amount)}</span>
       </div>
-      <div class="upcoming-actions">
-        <span class="mono" style="font-weight:600;color:var(--expense)">฿${fmt(r.amount)}</span>
-        <button class="small-btn primary mark-paid-btn" data-id="${r.id}">บันทึกว่าจ่ายแล้ว</button>
-        <button class="small-btn skip-recurring-btn" data-id="${r.id}">ข้ามรอบนี้</button>
+      <div class="v-rec-acts">
+        <div class="v-rec-acts-l">
+          <button type="button" class="v-rec-pay mark-paid-btn" data-id="${r.id}">จ่ายแล้ว</button>
+        </div>
+        <div class="v-rec-acts-r">
+          <button type="button" class="v-rec-ghost skip-recurring-btn" data-id="${r.id}">ข้ามรอบนี้</button>
+        </div>
       </div>
     </div>`;
   }).join("");
@@ -71,33 +120,65 @@ function closeUpcomingSheet(){ document.getElementById("upcomingOverlay").classL
 document.getElementById("closeUpcomingBtn").addEventListener("click", closeUpcomingSheet);
 document.getElementById("upcomingOverlay").addEventListener("click", closeUpcomingSheet);
 
-// ----- Recurring management overlay (add / edit / pause / resume / cancel / delete) -----
+// ----- Recurring management overlay (add / mark paid / edit / pause / resume / cancel / delete) -----
 function renderRecurringManageList(){
   document.getElementById("monthlyRecurringNum").textContent = "฿" + fmt(computeMonthlyRecurringCost());
+  const subEl = document.getElementById("recurringActiveSub");
+  if(subEl){
+    const activeN = recurringExpenses.filter(r => r.status === "active").length;
+    const pausedN = recurringExpenses.filter(r => r.status === "paused").length;
+    const cancelledN = recurringExpenses.filter(r => r.status === "cancelled").length;
+    const parts = [];
+    if(activeN) parts.push(`${activeN} รายการใช้งานอยู่`);
+    if(pausedN) parts.push(`พัก ${pausedN}`);
+    if(cancelledN) parts.push(`ยกเลิก ${cancelledN}`);
+    subEl.textContent = parts.length ? parts.join(" · ") : "ยังไม่มีรายการ";
+  }
   const el = document.getElementById("recurringManageList");
   if(!recurringExpenses.length){
     el.innerHTML = `<div class="empty-state">ยังไม่มีค่าใช้จ่ายประจำ</div>`;
     return;
   }
-  const sorted = [...recurringExpenses].sort((a,b) => a.nextDueDate.localeCompare(b.nextDueDate));
+  const rank = { active: 0, paused: 1, cancelled: 2 };
+  const sorted = [...recurringExpenses].sort((a,b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || a.nextDueDate.localeCompare(b.nextDueDate));
   el.innerHTML = sorted.map(r => {
     const accName = accounts.find(a => a.id===r.accountId)?.name || "บัญชีที่ถูกลบ";
     const displayStatus = r.status === "active" ? getDueStatus(r) : r.status;
-    const badgeColor = (displayStatus==="overdue") ? "var(--expense)" : (displayStatus==="paused"||displayStatus==="cancelled") ? "var(--faint)" : "var(--income)";
-    return `<div class="account-row" style="align-items:flex-start;">
-      <span class="acc-name" style="flex-direction:column; align-items:flex-start; display:flex;">
-        <span>${escapeHtml(r.name)} <span style="color:${badgeColor}">— ${statusLabel(displayStatus)}</span></span>
-        <span class="mono" style="font-size:12px;color:var(--faint)">฿${fmt(r.amount)} · ${frequencyLabel(r.frequency)} · ${accounts.length>1?escapeHtml(accName)+" · ":""}ครบกำหนด ${r.nextDueDate}</span>
-      </span>
-      <span class="acc-actions">
-        <button class="icon-btn edit-recurring-btn" data-id="${r.id}" aria-label="แก้ไข">${ICON_EDIT}</button>
-        ${r.status==="active" ? `<button class="icon-btn pause-recurring-btn" data-id="${r.id}" aria-label="หยุดชั่วคราว" title="หยุดชั่วคราว">${ICON_PAUSE}</button>` : `<button class="icon-btn resume-recurring-btn" data-id="${r.id}" aria-label="เปิดใช้งาน" title="เปิดใช้งาน">${ICON_PLAY}</button>`}
-        ${r.status!=="cancelled" ? `<button class="icon-btn cancel-recurring-btn" data-id="${r.id}" aria-label="ยกเลิก" title="ยกเลิกรายการนี้">${ICON_BAN}</button>` : ""}
-        <button class="icon-btn delete-recurring-btn" data-id="${r.id}" aria-label="ลบ">${ICON_TRASH}</button>
-      </span>
+    const off = r.status !== "active";
+    const pillCls = displayStatus==="overdue" ? "is-over" : displayStatus==="dueToday" ? "is-today" : off ? "is-muted" : "is-soon";
+    const icCls = displayStatus==="overdue" ? " is-over" : displayStatus==="dueToday" ? " is-today" : off ? " is-off" : "";
+    const metaTail = [frequencyLabel(r.frequency), accounts.length > 1 ? escapeHtml(accName) : ""].filter(Boolean).map(t => `<span class="v-rec-nw">${t}</span>`).join(" · ");
+    return `<div class="v-rec-card${off ? " is-off" : ""}">
+      <div class="v-rec-top">
+        <span class="v-rec-ic${icCls}" aria-hidden="true">${recurringCatSvg(r.category)}</span>
+        <div class="v-rec-info">
+          <div class="v-rec-name-row">
+            <span class="v-rec-name">${escapeHtml(r.name)}</span>
+            <span class="v-rec-pill ${pillCls}">${statusLabel(displayStatus)}</span>
+          </div>
+          <div class="v-rec-meta">ครบกำหนด <span class="v-rec-date">${escapeHtml(recurringDateLabel(r.nextDueDate))}</span>${metaTail ? ` · ${metaTail}` : ""}</div>
+        </div>
+        <span class="v-rec-amt${displayStatus==="overdue" ? " is-over" : ""}">฿${fmt(r.amount)}</span>
+      </div>
+      <div class="v-rec-acts">
+        <div class="v-rec-acts-l">
+          ${r.status==="active"
+            ? `<button type="button" class="v-rec-pay mark-paid-btn" data-id="${r.id}">จ่ายแล้ว</button>`
+            : `<span class="v-rec-state-note">${statusLabel(r.status)}</span>`}
+        </div>
+        <div class="v-rec-acts-r">
+          <button type="button" class="icon-btn edit-recurring-btn" data-id="${r.id}" aria-label="แก้ไข" title="แก้ไข">${ICON_EDIT}</button>
+          ${r.status==="active" ? `<button type="button" class="icon-btn pause-recurring-btn" data-id="${r.id}" aria-label="หยุดชั่วคราว" title="หยุดชั่วคราว">${ICON_PAUSE}</button>` : `<button type="button" class="icon-btn resume-recurring-btn" data-id="${r.id}" aria-label="เปิดใช้งาน" title="เปิดใช้งาน">${ICON_PLAY}</button>`}
+          ${r.status!=="cancelled" ? `<button type="button" class="icon-btn cancel-recurring-btn" data-id="${r.id}" aria-label="ยกเลิก" title="ยกเลิกรายการนี้">${ICON_BAN}</button>` : ""}
+          <button type="button" class="icon-btn delete-recurring-btn" data-id="${r.id}" aria-label="ลบ" title="ลบ">${ICON_TRASH}</button>
+        </div>
+      </div>
     </div>`;
   }).join("");
 
+  el.querySelectorAll(".mark-paid-btn").forEach(btn => {
+    btn.addEventListener("click", () => openMarkPaid(btn.dataset.id));
+  });
   el.querySelectorAll(".edit-recurring-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
       const r = recurringExpenses.find(x => x.id === btn.dataset.id);
@@ -186,15 +267,24 @@ function openMarkPaid(id){
   document.getElementById("markPaidTitle").textContent = `บันทึกว่าจ่ายแล้ว — ${r.name}`;
   document.getElementById("markPaidAmount").value = r.amount;
   const cats = CATS_BY_TYPE.expense.length ? CATS_BY_TYPE.expense : [r.category];
-  document.getElementById("markPaidCategory").innerHTML = cats.map(c =>
+  const catEl = document.getElementById("markPaidCategory");
+  catEl.innerHTML = cats.map(c =>
     `<option value="${escapeHtml(c)}" ${c===r.category ? "selected" : ""}>${escapeHtml(c)}</option>`
   ).join("");
-  document.getElementById("markPaidAccount").innerHTML = accounts.map(a =>
+  catEl.value = cats.includes(r.category) ? r.category : cats[0];
+  catEl.__vSync?.();
+  const accEl = document.getElementById("markPaidAccount");
+  accEl.innerHTML = accounts.map(a =>
     `<option value="${a.id}" ${a.id===r.accountId ? "selected" : ""}>${escapeHtml(a.name)}</option>`
   ).join("");
-  document.getElementById("markPaidDate").value = todayISO();
+  if(accounts.some(a => a.id === r.accountId)) accEl.value = r.accountId;
+  accEl.__vSync?.();
+  const dateEl = document.getElementById("markPaidDate");
+  dateEl.value = todayISO();
+  dateEl.__vSync?.();
   document.getElementById("markPaidNote").value = r.note || "";
   document.getElementById("upcomingOverlay").classList.remove("open");
+  document.getElementById("recurringOverlay").classList.remove("open");
   document.getElementById("markPaidOverlay").classList.add("open");
 }
 document.getElementById("closeMarkPaidBtn").addEventListener("click", () => {

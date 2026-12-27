@@ -1,0 +1,385 @@
+/* Vaultet — css/20-ds-recurring.css : ดีไซน์ใหม่หน้าต่าง "กำลังจะต้องจ่าย", "ค่าใช้จ่ายประจำ" และ "บันทึกว่าจ่ายแล้ว" (ds136) */
+
+/* โครงแผ่นล่าง: หัวและปุ่มล่างตรึงกับที่ เลื่อนเฉพาะรายการตรงกลาง */
+html body #upcomingOverlay .sheet-modal,
+html body #recurringOverlay .sheet-modal,
+html body #markPaidOverlay .sheet-modal {
+  display: flex;
+  flex-direction: column;
+  max-height: 88dvh;
+  padding: 16px 18px 0 !important;
+  overflow: hidden;
+  background: var(--v-surface, #131518) !important;
+}
+html body #upcomingOverlay .modal-header,
+html body #recurringOverlay .modal-header,
+html body #markPaidOverlay .modal-header {
+  flex: none;
+  margin-bottom: 12px;
+}
+.v-rec-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 14px;
+  overscroll-behavior: contain;
+}
+.v-rec-foot {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  padding: 10px 0 calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--v-line);
+  background: var(--v-surface, #131518);
+}
+
+html body #upcomingOverlay #openRecurringFromUpcomingBtn,
+html body #recurringOverlay #addRecurringBtn,
+html body #markPaidOverlay #markPaidSubmitBtn {
+  width: 100%;
+  min-height: 46px !important;
+  margin: 0 !important;
+  border-radius: 14px !important;
+  font: inherit;
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+html body #upcomingOverlay #openRecurringFromUpcomingBtn {
+  background: var(--v-surface-2) !important;
+  border: 1px solid var(--v-line) !important;
+  color: var(--v-fg) !important;
+}
+html body #recurringOverlay #addRecurringBtn,
+html body #markPaidOverlay #markPaidSubmitBtn {
+  background: var(--v-accent) !important;
+  border: 0 !important;
+  color: var(--v-accent-ink) !important;
+}
+
+/* แถบชิปกรองช่วงเวลา */
+.v-rec-chips {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 0 12px;
+  padding-bottom: 2px;
+}
+.v-rec-chips::-webkit-scrollbar { display: none; }
+html body #upcomingOverlay .v-rec-chip {
+  flex: none;
+  height: 31px;
+  padding: 0 10px;
+  border-radius: 999px !important;
+  background: var(--v-surface-2) !important;
+  border: 1px solid var(--v-line) !important;
+  color: var(--v-muted) !important;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+html body #upcomingOverlay .v-rec-chip.is-on {
+  background: var(--v-accent) !important;
+  border-color: transparent !important;
+  color: var(--v-accent-ink) !important;
+  font-weight: 600;
+}
+
+/* การ์ดสรุป 1 แถวกระชับ (แทนกล่องสถิติ 6 ช่องเดิม) */
+html body #upcomingStatsGrid.stats-grid {
+  display: block !important;
+  grid-template-columns: none !important;
+  margin: 0 0 12px !important;
+  padding: 0 !important;
+  background: none !important;
+  border: 0 !important;
+}
+.v-rec-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: var(--v-surface-2);
+  border: 1px solid var(--v-line);
+  margin-bottom: 12px;
+}
+#upcomingStatsGrid .v-rec-sum { margin-bottom: 0; }
+.v-rec-sum-main { min-width: 0; }
+.v-rec-sum-lbl { font-size: 12px; color: var(--v-muted); line-height: 1.3; }
+.v-rec-sum-val {
+  margin-top: 2px;
+  font-family: var(--v-mono);
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--v-fg);
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+.v-rec-sum-sub { margin-top: 2px; font-size: 12px; color: var(--v-muted); line-height: 1.3; }
+.v-rec-sum-side {
+  flex: none;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.v-rec-sum-mini {
+  font-family: var(--v-mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--v-fg);
+  font-variant-numeric: tabular-nums;
+}
+.v-rec-note {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--v-muted);
+}
+
+/* การ์ดรายการบิล 2 ชั้น */
+html body #upcomingFullList,
+html body #recurringManageList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 0 !important;
+}
+.v-rec-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--v-surface-2);
+  border: 1px solid var(--v-line);
+}
+.v-rec-card.is-off { opacity: .72; }
+.v-rec-top { display: flex; align-items: flex-start; gap: 11px; }
+.v-rec-ic {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--v-accent) 12%, var(--v-surface));
+  color: var(--v-in);
+}
+.v-rec-ic.is-over {
+  background: color-mix(in srgb, var(--v-out) 14%, var(--v-surface));
+  color: var(--v-out);
+}
+.v-rec-ic.is-today {
+  background: color-mix(in srgb, var(--v-xfer) 14%, var(--v-surface));
+  color: var(--v-xfer);
+}
+.v-rec-ic.is-off {
+  background: var(--v-surface);
+  color: var(--v-muted);
+}
+.v-rec-ic svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.v-rec-info { flex: 1; min-width: 0; }
+.v-rec-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.v-rec-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--v-fg);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.v-rec-pill {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.v-rec-pill.is-over { background: color-mix(in srgb, var(--v-out) 16%, transparent); color: var(--v-out); }
+.v-rec-pill.is-today { background: color-mix(in srgb, var(--v-xfer) 16%, transparent); color: var(--v-xfer); }
+.v-rec-pill.is-soon { background: color-mix(in srgb, var(--v-accent) 14%, transparent); color: var(--v-in); }
+.v-rec-pill.is-muted { background: var(--v-surface); color: var(--v-muted); border: 1px solid var(--v-line); }
+.v-rec-meta {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--v-muted);
+  line-height: 1.45;
+}
+.v-rec-date {
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--v-fg) 82%, var(--v-muted));
+}
+.v-rec-nw { white-space: nowrap; }
+.v-rec-resv { margin-top: 4px; font-size: 12px; font-weight: 500; line-height: 1.35; }
+.v-rec-resv.is-ok { color: var(--v-in); }
+.v-rec-resv.is-warn { color: var(--v-out); }
+.v-rec-amt {
+  flex: none;
+  font-family: var(--v-mono);
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--v-fg);
+  white-space: nowrap;
+  padding-top: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.v-rec-amt.is-over { color: var(--v-out); }
+
+/* แถบปุ่มด้านล่างการ์ด */
+.v-rec-acts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--v-line);
+}
+.v-rec-acts-l,
+.v-rec-acts-r {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.v-rec-state-note { font-size: 12px; color: var(--v-muted); }
+
+html body #upcomingOverlay .v-rec-pay.mark-paid-btn,
+html body #recurringOverlay .v-rec-pay.mark-paid-btn {
+  width: auto;
+  height: 32px;
+  padding: 0 14px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--v-accent) 15%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--v-accent) 38%, transparent) !important;
+  color: var(--v-in) !important;
+  font: inherit;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+html body #upcomingOverlay .v-rec-ghost.skip-recurring-btn {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 12px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px !important;
+  background: var(--v-surface) !important;
+  border: 1px solid var(--v-line) !important;
+  color: var(--v-muted) !important;
+  font: inherit;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+html body #recurringOverlay .v-rec-acts-r .icon-btn {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 9px !important;
+  background: var(--v-surface) !important;
+  border: 1px solid var(--v-line) !important;
+  color: var(--v-muted) !important;
+  cursor: pointer;
+}
+html body #recurringOverlay .v-rec-acts-r .icon-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html body #recurringOverlay .v-rec-acts-r .cancel-recurring-btn {
+  background: var(--v-surface) !important;
+  border-color: var(--v-line) !important;
+  color: var(--v-muted) !important;
+}
+html body #recurringOverlay .v-rec-acts-r .delete-recurring-btn {
+  background: rgba(255,107,96,.12) !important;
+  border-color: rgba(255,107,96,.28) !important;
+  color: var(--v-out) !important;
+}
+
+/* ฟอร์มบันทึกว่าจ่ายแล้ว */
+html body #markPaidOverlay .field-label {
+  display: block;
+  margin: 12px 0 6px !important;
+  font-size: 13px;
+  color: var(--v-muted);
+}
+html body #markPaidOverlay .v-rec-body > .field-label:first-child { margin-top: 2px !important; }
+html body #markPaidOverlay .text-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+  background: var(--v-surface-2) !important;
+  border: 1px solid var(--v-line) !important;
+  border-radius: 12px !important;
+  color: var(--v-fg) !important;
+  font: inherit;
+  font-size: 15px;
+}
+html body #markPaidOverlay .v-fbtn-auto { width: 100%; }
+html body.v-single-account .v-mp-acc { display: none !important; }
+
+/* ว่างเปล่า */
+html body #upcomingOverlay .empty-state,
+html body #recurringOverlay .empty-state {
+  padding: 28px 16px;
+  border-radius: 16px;
+  background: var(--v-surface-2);
+  border: 1px dashed var(--v-line);
+  color: var(--v-muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html body #upcomingOverlay .v-rec-chip,
+  html body #upcomingOverlay .v-rec-pay,
+  html body #recurringOverlay .v-rec-pay,
+  html body #upcomingOverlay .v-rec-ghost,
+  html body #recurringOverlay .v-rec-acts-r .icon-btn,
+  html body #upcomingOverlay #openRecurringFromUpcomingBtn,
+  html body #recurringOverlay #addRecurringBtn,
+  html body #markPaidOverlay #markPaidSubmitBtn {
+    transition: transform .12s ease;
+  }
+  html body #upcomingOverlay .v-rec-chip:active,
+  html body #upcomingOverlay .v-rec-pay:active,
+  html body #recurringOverlay .v-rec-pay:active,
+  html body #upcomingOverlay .v-rec-ghost:active,
+  html body #recurringOverlay .v-rec-acts-r .icon-btn:active { transform: scale(.95); }
+  html body #upcomingOverlay #openRecurringFromUpcomingBtn:active,
+  html body #recurringOverlay #addRecurringBtn:active,
+  html body #markPaidOverlay #markPaidSubmitBtn:active { transform: scale(.98); }
+}
