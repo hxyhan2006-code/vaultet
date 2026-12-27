@@ -1,0 +1,14 @@
+/* ds143: settings sub-sheets (Drive / keys / OpenRouter / stocks) polish */
+html body #settingsOverlay .v-set-switchrow { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 16px 0 10px; padding: 12px 14px; min-height: 60px; background: var(--v-surface-2); border: 1px solid var(--v-line); border-radius: var(--v-r-md); cursor: pointer; }
+html body #settingsOverlay .v-set-switchtxt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html body #settingsOverlay .v-set-switchtxt b { font-size: 15px; font-weight: 600; color: var(--v-fg); }
+html body #settingsOverlay .v-set-switchtxt small { font-size: 12px; line-height: 1.4; color: var(--v-muted); }
+html body #settingsOverlay .gdrive-auto-status { padding: 10px 14px !important; font-size: 12.5px !important; line-height: 1.45; background: var(--v-surface-2) !important; border: 1px solid var(--v-line) !important; color: var(--v-muted) !important; }
+html body #settingsOverlay .gdrive-auto-status[data-state="ready"] { color: var(--v-in) !important; background: color-mix(in srgb, var(--v-in) 10%, transparent) !important; border-color: color-mix(in srgb, var(--v-in) 30%, transparent) !important; }
+html body #settingsOverlay .gdrive-auto-status[data-state="error"],
+html body #settingsOverlay .gdrive-auto-status[data-state="needs-auth"] { color: var(--v-out) !important; background: color-mix(in srgb, var(--v-out) 10%, transparent) !important; border-color: color-mix(in srgb, var(--v-out) 30%, transparent) !important; }
+html body #settingsOverlay .ai-key-actions button:active { transform: scale(.98); }
+html body #settingsOverlay input[type="checkbox"].v-switch { width: 50px !important; height: 30px !important; border: 0 !important; border-radius: 15px !important; background: #3a3f47 !important; display: block; position: relative; }
+html body #settingsOverlay input[type="checkbox"].v-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; transform: none; }
+html body #settingsOverlay input[type="checkbox"].v-switch:checked { background: var(--v-accent) !important; }
+html body #settingsOverlay input[type="checkbox"].v-switch:checked::after { transform: translateX(20px); }

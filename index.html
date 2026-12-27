@@ -25,27 +25,28 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds142">
-<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds142">
-<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds142">
-<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds142">
-<link rel="stylesheet" href="css/05-old-themes.css?v=ds142">
-<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds142">
-<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds142">
-<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds142">
-<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds142">
-<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds142">
-<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds142">
-<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds142">
-<link rel="stylesheet" href="css/13-ds-base.css?v=ds142">
-<link rel="stylesheet" href="css/14-ds-pages.css?v=ds142">
-<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds142">
-<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds142">
-<link rel="stylesheet" href="css/17-ds-features.css?v=ds142">
-<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds142">
-<link rel="stylesheet" href="css/19-player.css?v=ds142">
-<link rel="stylesheet" href="css/20-ds-recurring.css?v=ds142">
-<link rel="stylesheet" href="css/21-ds-budget.css?v=ds142">
+<link rel="stylesheet" href="css/01-old-foundation-1.css?v=ds143">
+<link rel="stylesheet" href="css/02-old-foundation-2.css?v=ds143">
+<link rel="stylesheet" href="css/03-old-foundation-3.css?v=ds143">
+<link rel="stylesheet" href="css/04-old-foundation-4.css?v=ds143">
+<link rel="stylesheet" href="css/05-old-themes.css?v=ds143">
+<link rel="stylesheet" href="css/06-old-fixes-notify-modal.css?v=ds143">
+<link rel="stylesheet" href="css/07-old-ai-chat-spacing.css?v=ds143">
+<link rel="stylesheet" href="css/08-old-ui-fixes.css?v=ds143">
+<link rel="stylesheet" href="css/09-old-profile-nav.css?v=ds143">
+<link rel="stylesheet" href="css/10-old-advisor-ai.css?v=ds143">
+<link rel="stylesheet" href="css/11-old-advisor-portfolio.css?v=ds143">
+<link rel="stylesheet" href="css/12-old-portfolio-fixes.css?v=ds143">
+<link rel="stylesheet" href="css/13-ds-base.css?v=ds143">
+<link rel="stylesheet" href="css/14-ds-pages.css?v=ds143">
+<link rel="stylesheet" href="css/15-ds-sheets-ai.css?v=ds143">
+<link rel="stylesheet" href="css/16-ds-redesign.css?v=ds143">
+<link rel="stylesheet" href="css/17-ds-features.css?v=ds143">
+<link rel="stylesheet" href="css/18-ds-ai-chat.css?v=ds143">
+<link rel="stylesheet" href="css/19-player.css?v=ds143">
+<link rel="stylesheet" href="css/20-ds-recurring.css?v=ds143">
+<link rel="stylesheet" href="css/21-ds-budget.css?v=ds143">
+  <link rel="stylesheet" href="css/22-ds-settings-sheets.css?v=ds143">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 </head>
@@ -451,9 +452,9 @@
         <button id="gdriveSyncNowBtn">สำรองเดี๋ยวนี้</button>
         <button id="gdriveRestoreBtn">กู้คืนจาก Drive</button>
       </div>
-      <label class="field-label" style="display:flex; align-items:center; gap:8px; text-transform:none; font-size:13px; margin-top:14px; cursor:pointer;">
-        <input type="checkbox" id="gdriveAutoSyncToggle" style="width:16px;height:16px;margin:0;" />
-        สำรองอัตโนมัติเมื่อข้อมูลเปลี่ยน (ขณะมีสิทธิ์ Drive ใช้งานได้)
+      <label class="v-set-switchrow" for="gdriveAutoSyncToggle">
+        <span class="v-set-switchtxt"><b>สำรองอัตโนมัติ</b><small>สำรองเองเมื่อข้อมูลเปลี่ยน (ขณะมีสิทธิ์ Drive)</small></span>
+        <input type="checkbox" id="gdriveAutoSyncToggle" class="v-switch" role="switch" />
       </label>
       <div class="gdrive-auto-status" id="gdriveAutoStatus">ยังไม่ได้เปิด Auto Backup</div>
     </div>
@@ -935,46 +936,46 @@
 
 <!-- Final patch: restore AI top actions + guarantee first-message arrow -->
 
-<script src="dialog.js?v=ds142"></script>
-<script src="app/01-base.js?v=ds142"></script>
-<script src="app/02-state.js?v=ds142"></script>
-<script src="app/03-calc.js?v=ds142"></script>
-<script src="app/04-compare-totals.js?v=ds142"></script>
-<script src="app/05-render-form.js?v=ds142"></script>
-<script src="app/06-backup-ui.js?v=ds142"></script>
-<script src="app/07-boot-money.js?v=ds142"></script>
-<script src="app/07b-loans.js?v=ds142"></script>
-<script src="app/08-plans-ui.js?v=ds142"></script>
-<script src="app/08b-budget-ui.js?v=ds142"></script>
-<script src="app/09-nav-home.js?v=ds142"></script>
-<script src="app/09b-profile.js?v=ds142"></script>
-<script src="app/10-ai-ui-lock.js?v=ds142"></script>
-<script src="app/11-tools.js?v=ds142"></script>
-<script src="app/12-portfolio.js?v=ds142"></script>
-<script src="app/13-form-v2.js?v=ds142"></script>
-<script src="app/14-report.js?v=ds142"></script>
-<script src="app/14b-report-sheet.js?v=ds142"></script>
-<script src="app/15-money.js?v=ds142"></script>
-<script src="app/16-polish.js?v=ds142"></script>
-<script src="app/17-rhythm.js?v=ds142"></script>
-<script src="app/17a-want.js?v=ds142"></script>
-<script src="app/17b-game.js?v=ds142"></script>
-<script src="openrouter.js?v=ds142"></script>
-<script src="ai/01-settings.js?v=ds142"></script>
-<script src="ai/02-gemini.js?v=ds142"></script>
-<script src="ai/03-snapshot.js?v=ds142"></script>
-<script src="ai/04-brain-chat.js?v=ds142"></script>
-<script src="ai/04b-lookup.js?v=ds142"></script>
-<script src="ai/05-memory-status.js?v=ds142"></script>
-<script src="ai/05b-memory-tidy.js?v=ds142"></script>
-<script src="ai/06-stream-proactive.js?v=ds142"></script>
-<script src="ai/07-weekly.js?v=ds142"></script>
-<script src="ai/07b-weekly-ui.js?v=ds142"></script>
-<script src="ai/08-notify-chat.js?v=ds142"></script>
-<script src="ai/09-chat-ui.js?v=ds142"></script>
-<script src="ai/10-confirm-boot.js?v=ds142"></script>
-<script src="ai/11-chat-look.js?v=ds142"></script>
-<script src="ai/12-voice.js?v=ds142"></script>
-<script src="ui.js?v=ds142"></script>
+<script src="dialog.js?v=ds143"></script>
+<script src="app/01-base.js?v=ds143"></script>
+<script src="app/02-state.js?v=ds143"></script>
+<script src="app/03-calc.js?v=ds143"></script>
+<script src="app/04-compare-totals.js?v=ds143"></script>
+<script src="app/05-render-form.js?v=ds143"></script>
+<script src="app/06-backup-ui.js?v=ds143"></script>
+<script src="app/07-boot-money.js?v=ds143"></script>
+<script src="app/07b-loans.js?v=ds143"></script>
+<script src="app/08-plans-ui.js?v=ds143"></script>
+<script src="app/08b-budget-ui.js?v=ds143"></script>
+<script src="app/09-nav-home.js?v=ds143"></script>
+<script src="app/09b-profile.js?v=ds143"></script>
+<script src="app/10-ai-ui-lock.js?v=ds143"></script>
+<script src="app/11-tools.js?v=ds143"></script>
+<script src="app/12-portfolio.js?v=ds143"></script>
+<script src="app/13-form-v2.js?v=ds143"></script>
+<script src="app/14-report.js?v=ds143"></script>
+<script src="app/14b-report-sheet.js?v=ds143"></script>
+<script src="app/15-money.js?v=ds143"></script>
+<script src="app/16-polish.js?v=ds143"></script>
+<script src="app/17-rhythm.js?v=ds143"></script>
+<script src="app/17a-want.js?v=ds143"></script>
+<script src="app/17b-game.js?v=ds143"></script>
+<script src="openrouter.js?v=ds143"></script>
+<script src="ai/01-settings.js?v=ds143"></script>
+<script src="ai/02-gemini.js?v=ds143"></script>
+<script src="ai/03-snapshot.js?v=ds143"></script>
+<script src="ai/04-brain-chat.js?v=ds143"></script>
+<script src="ai/04b-lookup.js?v=ds143"></script>
+<script src="ai/05-memory-status.js?v=ds143"></script>
+<script src="ai/05b-memory-tidy.js?v=ds143"></script>
+<script src="ai/06-stream-proactive.js?v=ds143"></script>
+<script src="ai/07-weekly.js?v=ds143"></script>
+<script src="ai/07b-weekly-ui.js?v=ds143"></script>
+<script src="ai/08-notify-chat.js?v=ds143"></script>
+<script src="ai/09-chat-ui.js?v=ds143"></script>
+<script src="ai/10-confirm-boot.js?v=ds143"></script>
+<script src="ai/11-chat-look.js?v=ds143"></script>
+<script src="ai/12-voice.js?v=ds143"></script>
+<script src="ui.js?v=ds143"></script>
 </body>
 </html>
