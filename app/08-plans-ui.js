@@ -20,6 +20,30 @@ function recurringCatSvg(cat){
   const path = typeof window.vaultetCatIcon === "function" ? window.vaultetCatIcon(cat || "", "expense") : FALLBACK_REC_ICON;
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${path || FALLBACK_REC_ICON}</svg>`;
 }
+function recurringBudgetRowHtml(r){
+  const on = !!r.includeInBudget, off = r.status !== "active", cat = r.category || "ไม่ระบุหมวด";
+  const manualCov = !off && on && typeof isCategoryManualBudgeted === "function" && isCategoryManualBudgeted(cat);
+  const sub = off ? "หยุดใช้งานอยู่" : manualCov ? `หมวด ${cat} · ใช้งบที่ตั้งเองอยู่` : `หมวด ${cat}`;
+  return `<label class="v-rec-bgt-row${off ? " is-off" : ""}"><span class="v-rec-bgt-txt"><span class="v-rec-bgt-lbl">เข้างบอัตโนมัติ</span><span class="v-rec-bgt-sub">${escapeHtml(sub)}</span></span><input type="checkbox" class="v-switch v-rec-sw rec-auto-budget-sw" data-id="${escapeHtml(r.id)}" role="switch" aria-label="เข้างบอัตโนมัติ ${escapeHtml(r.name)}"${on ? " checked" : ""}${off ? " disabled" : ""} /></label>`;
+}
+function bindRecurringBudgetSwitches(container, rerenderFn){
+  if(!container) return;
+  container.querySelectorAll(".rec-auto-budget-sw").forEach(sw => {
+    sw.addEventListener("change", () => {
+      const r = recurringExpenses.find(x => x.id === sw.dataset.id);
+      if(!r) return;
+      r.includeInBudget = !!sw.checked;
+      saveRecurring();
+      const body = container.closest(".v-rec-body"), top = body ? body.scrollTop : 0;
+      rerenderFn();
+      if(body) body.scrollTop = top;
+      render();
+      if(document.getElementById("budgetOverlay")?.classList.contains("open") && typeof renderBudgetManager === "function") renderBudgetManager();
+      const manualCov = r.includeInBudget && typeof isCategoryManualBudgeted === "function" && isCategoryManualBudgeted(r.category);
+      showToast(r.includeInBudget ? (manualCov ? `เปิดแล้ว · เดือนนี้ยึดงบหมวด ${r.category} ที่ตั้งเองไว้ก่อน` : `เปิดเข้างบอัตโนมัติแล้ว (หมวด ${r.category})`) : "ปิดเข้างบอัตโนมัติแล้ว");
+    });
+  });
+}
 
 // ----- Upcoming overlay: filter chips, compact summary, modern bill cards, mark paid / skip -----
 function renderUpcomingOverlay(){
@@ -83,6 +107,7 @@ function renderUpcomingOverlay(){
         </div>
         <span class="v-rec-amt${status==="overdue" ? " is-over" : ""}">฿${fmt(r.amount)}</span>
       </div>
+      ${recurringBudgetRowHtml(r)}
       <div class="v-rec-acts">
         <div class="v-rec-acts-l">
           <button type="button" class="v-rec-pay mark-paid-btn" data-id="${r.id}">จ่ายแล้ว</button>
@@ -93,6 +118,7 @@ function renderUpcomingOverlay(){
       </div>
     </div>`;
   }).join("");
+  bindRecurringBudgetSwitches(listEl, renderUpcomingOverlay);
   listEl.querySelectorAll(".mark-paid-btn").forEach(btn => {
     btn.addEventListener("click", () => openMarkPaid(btn.dataset.id));
   });
@@ -106,6 +132,7 @@ function renderUpcomingOverlay(){
       saveRecurring();
       renderUpcomingOverlay();
       renderUpcomingWidget();
+      render();
       showToast("ข้ามรอบนี้แล้ว");
     });
   });
@@ -160,6 +187,7 @@ function renderRecurringManageList(){
         </div>
         <span class="v-rec-amt${displayStatus==="overdue" ? " is-over" : ""}">฿${fmt(r.amount)}</span>
       </div>
+      ${recurringBudgetRowHtml(r)}
       <div class="v-rec-acts">
         <div class="v-rec-acts-l">
           ${r.status==="active"
@@ -175,6 +203,7 @@ function renderRecurringManageList(){
       </div>
     </div>`;
   }).join("");
+  bindRecurringBudgetSwitches(el, renderRecurringManageList);
 
   el.querySelectorAll(".mark-paid-btn").forEach(btn => {
     btn.addEventListener("click", () => openMarkPaid(btn.dataset.id));
@@ -188,9 +217,11 @@ function renderRecurringManageList(){
       r.name = v.name; r.amount = v.amt; r.category = v.cat || r.category; r.accountId = v.acc || r.accountId;
       r.frequency = v.freq; r.nextDueDate = v.next; r.endDate = v.end || "";
       r.note = v.note || ""; if(reservedItems.length) r.reservedItemId = v.link || "";
+      r.includeInBudget = v.autoBudget === "1";
       saveRecurring();
       renderRecurringManageList();
       renderUpcomingWidget();
+      render();
       showToast("บันทึกการแก้ไขแล้ว");
     });
   });
@@ -198,7 +229,7 @@ function renderRecurringManageList(){
     btn.addEventListener("click", () => {
       const r = recurringExpenses.find(x => x.id === btn.dataset.id);
       if(!r) return;
-      r.status = "paused"; saveRecurring(); renderRecurringManageList(); renderUpcomingWidget();
+      r.status = "paused"; saveRecurring(); renderRecurringManageList(); renderUpcomingWidget(); render();
       showToast("หยุดชั่วคราวแล้ว");
     });
   });
@@ -206,7 +237,7 @@ function renderRecurringManageList(){
     btn.addEventListener("click", () => {
       const r = recurringExpenses.find(x => x.id === btn.dataset.id);
       if(!r) return;
-      r.status = "active"; saveRecurring(); renderRecurringManageList(); renderUpcomingWidget();
+      r.status = "active"; saveRecurring(); renderRecurringManageList(); renderUpcomingWidget(); render();
       showToast("เปิดใช้งานแล้ว");
     });
   });
@@ -215,14 +246,14 @@ function renderRecurringManageList(){
       if(!(await vaultetAsk("ยกเลิกค่าใช้จ่าย", "ยกเลิกค่าใช้จ่ายประจำนี้ใช่ไหม? จะไม่แสดงใน Upcoming อีก แต่ประวัติการจ่ายเดิมจะยังอยู่เหมือนเดิม", true))) return;
       const r = recurringExpenses.find(x => x.id === btn.dataset.id);
       if(!r) return;
-      r.status = "cancelled"; saveRecurring(); renderRecurringManageList(); renderUpcomingWidget();
+      r.status = "cancelled"; saveRecurring(); renderRecurringManageList(); renderUpcomingWidget(); render();
     });
   });
   el.querySelectorAll(".delete-recurring-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
       if(!(await vaultetAsk("ลบ", "ลบค่าใช้จ่ายประจำนี้ใช่ไหม? รายการที่เคยบันทึกว่าจ่ายไปแล้วจะไม่ถูกลบ", true))) return;
       recurringExpenses = recurringExpenses.filter(x => x.id !== btn.dataset.id);
-      saveRecurring(); renderRecurringManageList(); renderUpcomingWidget();
+      saveRecurring(); renderRecurringManageList(); renderUpcomingWidget(); render();
     });
   });
 }
@@ -249,11 +280,13 @@ document.getElementById("addRecurringBtn").addEventListener("click", async () =>
   recurringExpenses.push({
     id: makeId(), name: v.name, amount: v.amt, category: v.cat, accountId: v.acc || accounts[0].id,
     frequency: v.freq, nextDueDate: v.next, startDate: v.next, endDate: "",
-    note: v.note || "", status: "active", reservedItemId: v.link || "", lastPaidDate: ""
+    note: v.note || "", status: "active", reservedItemId: v.link || "", lastPaidDate: "",
+    includeInBudget: v.autoBudget === "1"
   });
   saveRecurring();
   renderRecurringManageList();
   renderUpcomingWidget();
+  render();
   showToast("เพิ่มค่าใช้จ่ายประจำแล้ว");
 });
 

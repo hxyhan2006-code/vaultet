@@ -259,6 +259,7 @@ function buildFinancialSnapshot(){
             daysUntil: daysUntil(r.nextDueDate),
           };
           if(link) o.reservedAmount = link.reservedAmount;
+          if(r.includeInBudget) o.includeInBudget = true;
           return o;
         }),
     },

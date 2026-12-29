@@ -359,3 +359,37 @@ html body #budgetOverlay .empty-state {
   html body #budgetOverlay .v-bm-cancel:active,
   html body #budgetOverlay .v-bm-save:active { transform: scale(.98); }
 }
+
+/* ปุ่มบนการ์ดงบอัตโนมัติจากบิลประจำ (ds145) */
+html body #budgetOverlay .v-bm-auto-btn,
+html body #budgetOverlay .v-bm-rec-btn {
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px !important;
+  font: inherit;
+  font-size: 12px !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+html body #budgetOverlay .v-bm-auto-btn {
+  padding: 0 11px !important;
+  background: rgba(29, 185, 84, .14) !important;
+  border: 1px solid rgba(29, 185, 84, .34) !important;
+  color: var(--v-in) !important;
+  font-weight: 600 !important;
+}
+html body #budgetOverlay .v-bm-rec-btn {
+  padding: 0 10px !important;
+  background: var(--v-surface) !important;
+  border: 1px solid var(--v-line) !important;
+  color: var(--v-muted) !important;
+  font-weight: 500 !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html body #budgetOverlay .v-bm-auto-btn,
+  html body #budgetOverlay .v-bm-rec-btn { transition: transform .12s ease; }
+  html body #budgetOverlay .v-bm-auto-btn:active,
+  html body #budgetOverlay .v-bm-rec-btn:active { transform: scale(.95); }
+}

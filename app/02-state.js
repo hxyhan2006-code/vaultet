@@ -387,6 +387,7 @@ function isLoanRepaymentIncome(e){ return !!e && e.type==="income" && (e.source=
 function getBufferInfo(month=monthKey(todayISO())){
   const amt=__readBuffer().months[month]; if(amt==null) return null;
   const covered=new Set(); budgets.filter(b=>b.enabled!==false&&(b.kind||"expense")==="expense"&&b.month===month).forEach(b=>(b.categories||[]).forEach(c=>covered.add(c)));
+  if(typeof getAutoRecurringBudgets==="function") getAutoRecurringBudgets(month).forEach(b=>(b.categories||[]).forEach(c=>covered.add(c)));
   const used=covered.size?entries.filter(e=>e.type==="expense"&&monthKey(e.date)===month&&!covered.has(e.category)).reduce((t,e)=>t+toCents(e.amount),0)/100:0;
   const swept=Number((__readBuffer().swept||{})[month]||0);
   return {month,amount:Number(amt),used,swept,remaining:Number(amt)-used-swept,daysLeft:getBudgetRemainingDays(month)};
@@ -453,10 +454,12 @@ function getBudgetStatus(spent,budget,projected){
   return "SAFE";
 }
 function computeBudgetSummary(month=monthKey(todayISO()),kind="expense",through){
-  const rows=budgets.filter(b=>b.enabled!==false && b.period==="monthly" && b.month===month && (b.kind||"expense")===kind).map(b=>{
+  const list=budgets.filter(b=>b.enabled!==false && b.period==="monthly" && b.month===month && (b.kind||"expense")===kind);
+  if(kind==="expense" && typeof getAutoRecurringBudgets==="function") list.push(...getAutoRecurringBudgets(month));
+  const rows=list.map(b=>{
     const spent=(kind==="saving"?getMonthSavingByCategories:getMonthExpenseByCategories)(month,b.categories,through), days=getDaysInMonth(month), elapsed=getBudgetElapsedDays(month), remainingDays=getBudgetRemainingDays(month);
     const remaining=b.amount-spent, pct=b.amount>0?(spent/b.amount)*100:(spent>0?100:0), projected=elapsed>0?(spent/elapsed)*days:spent;
-    return {id:b.id,category:b.category,categories:b.categories,budget:b.amount,spent,remaining,pct,projected,dailyAllowance:remainingDays>0?Math.max(0,remaining)/remainingDays:0,status:kind==="saving"?(spent>=b.amount?"DONE":"SAVING"):getBudgetStatus(spent,b.amount,projected),kind,elapsedDays:elapsed,remainingDays,daysInMonth:days};
+    return {id:b.id,category:b.category,categories:b.categories,budget:b.amount,spent,remaining,pct,projected,dailyAllowance:remainingDays>0?Math.max(0,remaining)/remainingDays:0,status:kind==="saving"?(spent>=b.amount?"DONE":"SAVING"):getBudgetStatus(spent,b.amount,projected),kind,elapsedDays:elapsed,remainingDays,daysInMonth:days,autoRecurring:!!b.autoRecurring,autoNames:b.autoNames||null};
   });
   const totalBudget=rows.reduce((s,r)=>s+r.budget,0), totalSpent=rows.reduce((s,r)=>s+r.spent,0);
   return {month,daysInMonth:getDaysInMonth(month),elapsedDays:getBudgetElapsedDays(month),remainingDays:getBudgetRemainingDays(month),rows,totalBudget,totalSpent,totalRemaining:totalBudget-totalSpent,totalPct:totalBudget>0?totalSpent/totalBudget*100:0,projectedTotal:getBudgetElapsedDays(month)>0?totalSpent/getBudgetElapsedDays(month)*getDaysInMonth(month):totalSpent,overCount:rows.filter(r=>r.status==="OVER").length,watchCount:rows.filter(r=>r.status==="WATCH").length,budgetCount:rows.length};

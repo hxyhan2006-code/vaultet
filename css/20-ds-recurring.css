@@ -504,3 +504,67 @@ html body #loansOverlay .empty-state {
   html body #loansOverlay #addLoanBtn:active,
   html body #emergencyOverlay #saveEmergencyBtn:active { transform: scale(.98); }
 }
+
+/* แถวสวิตช์เข้างบอัตโนมัติในการ์ดค่าใช้จ่ายประจำ (ds145) */
+.v-rec-bgt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  cursor: pointer;
+}
+.v-rec-bgt-row.is-off {
+  opacity: .55;
+  cursor: default;
+}
+.v-rec-bgt-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.v-rec-bgt-lbl {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--v-fg);
+  line-height: 1.3;
+}
+.v-rec-bgt-sub {
+  font-size: 11.5px;
+  color: var(--v-muted);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html body #upcomingOverlay input[type="checkbox"].v-switch.v-rec-sw,
+html body #recurringOverlay input[type="checkbox"].v-switch.v-rec-sw {
+  width: 42px !important;
+  height: 24px !important;
+  border-radius: 12px !important;
+  background: #3a3f47 !important;
+}
+html body #upcomingOverlay input[type="checkbox"].v-switch.v-rec-sw::after,
+html body #recurringOverlay input[type="checkbox"].v-switch.v-rec-sw::after {
+  top: 3px;
+  left: 3px;
+  width: 18px !important;
+  height: 18px !important;
+}
+html body #upcomingOverlay input[type="checkbox"].v-switch.v-rec-sw:checked,
+html body #recurringOverlay input[type="checkbox"].v-switch.v-rec-sw:checked {
+  background: var(--v-accent) !important;
+}
+html body #upcomingOverlay input[type="checkbox"].v-switch.v-rec-sw:checked::after,
+html body #recurringOverlay input[type="checkbox"].v-switch.v-rec-sw:checked::after {
+  transform: translateX(18px);
+}
+html body #upcomingOverlay input[type="checkbox"].v-switch.v-rec-sw:disabled,
+html body #recurringOverlay input[type="checkbox"].v-switch.v-rec-sw:disabled {
+  opacity: .45;
+  cursor: default;
+}

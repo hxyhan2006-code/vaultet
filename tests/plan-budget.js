@@ -138,6 +138,93 @@ const back1=await pg.evaluate(()=>({ovOpen:document.getElementById('budgetOverla
 await pg.evaluate(()=>window.vaultetBackStep()); await pg.waitForTimeout(200);
 const back2=await pg.evaluate(()=>document.getElementById('budgetOverlay').classList.contains('open'));
 ok('ds139: back step closes budget form first, then budget sheet', back1.ovOpen && back1.formHidden && !back2);
+
+// ds145: per-bill auto-budget toggle on recurring expenses
+await pg.evaluate(()=>{
+  const mk = monthKey(todayISO()), now = new Date().toISOString();
+  const [yy, mm] = mk.split('-').map(Number);
+  const nextM = mm === 12 ? `${yy+1}-01` : `${yy}-${String(mm+1).padStart(2,'0')}`;
+  const otherM = mm === 12 ? `${yy+1}-06` : `${yy}-${String(mm===6?1:6).padStart(2,'0')}`;
+  localStorage.setItem('vaultet_buffer_v1', JSON.stringify({ months: { [mk]: 1000 } }));
+  budgets = [
+    { id: 'b1', kind: 'expense', categories: ['กิน'], name: 'กิน', amount: 3500, period: 'monthly', month: mk, enabled: true, createdAt: now, updatedAt: now },
+    { id: 'b2', kind: 'expense', categories: ['คาเฟ่'], name: 'คาเฟ่', amount: 1200, period: 'monthly', month: mk, enabled: true, createdAt: now, updatedAt: now }
+  ];
+  saveBudgets();
+  ['ค่าหอ', 'งาน', 'ประกัน'].forEach(c => { if (!CATS_BY_TYPE.expense.includes(c)) CATS_BY_TYPE.expense.push(c); });
+  saveCategories();
+  entries = [
+    { id: 'e_room', type: 'expense', category: 'ค่าหอ', amount: 4008, note: 'ค่าห้อง', date: mk + '-10', accountId: 'a1', recurringId: 'rec_room' }
+  ];
+  saveEntries();
+  recurringExpenses = [
+    { id: 'rec_room', name: 'ค่าห้อง', amount: 4000, category: 'ค่าหอ', accountId: 'a1', frequency: 'monthly', startDate: mk + '-10', nextDueDate: nextM + '-10', status: 'active', reservedItemId: '', includeInBudget: false },
+    { id: 'rec_gpt', name: 'ChatGPT', amount: 750, category: 'งาน', accountId: 'a1', frequency: 'monthly', startDate: mk + '-24', nextDueDate: mk + '-24', status: 'active', reservedItemId: '', includeInBudget: false },
+    { id: 'rec_g1', name: 'Google One', amount: 189, category: 'งาน', accountId: 'a1', frequency: 'monthly', startDate: mk + '-27', nextDueDate: mk + '-27', status: 'active', reservedItemId: '', includeInBudget: false },
+    { id: 'rec_yr', name: 'ประกัน', amount: 6000, category: 'ประกัน', accountId: 'a1', frequency: 'yearly', startDate: otherM + '-15', nextDueDate: otherM + '-15', status: 'active', reservedItemId: '', includeInBudget: false }
+  ];
+  saveRecurring();
+  render();
+});
+const bfBefore = await pg.evaluate(()=>({ used: getBufferInfo().used, hasDorm: computeBudgetSummary().rows.some(r=>r.category==='ค่าหอ') }));
+ok('ds145: before enabling toggle, paid recurring bill hits buffer (฿4,008)', bfBefore.used===4008 && !bfBefore.hasDorm);
+await pg.evaluate(()=>{ upcomingFilter='all'; renderUpcomingOverlay(); document.getElementById('upcomingOverlay').classList.add('open'); });
+await pg.waitForTimeout(200);
+await pg.click('#upcomingFullList .rec-auto-budget-sw[data-id="rec_room"]');
+await pg.waitForTimeout(250);
+const bfAfterRoom = await pg.evaluate(()=>{
+  const dorm = computeBudgetSummary().rows.find(r=>r.category==='ค่าหอ');
+  const bf = getBufferInfo();
+  return { dorm: dorm ? { budget: dorm.budget, spent: dorm.spent, auto: dorm.autoRecurring } : null, used: bf.used, rem: bf.remaining };
+});
+ok('ds145: toggling ค่าห้อง ON creates ค่าหอ auto-budget (฿4,000, spent ฿4,008) and clears buffer to ฿0 used / ฿1,000 left', !!bfAfterRoom.dorm && bfAfterRoom.dorm.budget===4000 && bfAfterRoom.dorm.spent===4008 && bfAfterRoom.dorm.auto && bfAfterRoom.used===0 && bfAfterRoom.rem===1000);
+await pg.evaluate(()=>{ document.getElementById('upcomingOverlay').classList.remove('open'); renderRecurringManageList(); document.getElementById('recurringOverlay').classList.add('open'); });
+await pg.waitForTimeout(200);
+await pg.click('#recurringManageList .rec-auto-budget-sw[data-id="rec_gpt"]'); await pg.waitForTimeout(150);
+await pg.click('#recurringManageList .rec-auto-budget-sw[data-id="rec_g1"]'); await pg.waitForTimeout(150);
+await pg.click('#recurringManageList .rec-auto-budget-sw[data-id="rec_yr"]'); await pg.waitForTimeout(200);
+const sumCheck = await pg.evaluate(()=>{
+  const rows = computeBudgetSummary().rows;
+  const work = rows.find(r=>r.category==='งาน');
+  const yr = rows.find(r=>r.category==='ประกัน');
+  return { workBudget: work ? work.budget : 0, workNames: work?.autoNames || [], hasYr: !!yr };
+});
+ok('ds145: two bills in same category sum into one auto-budget (฿939) and yearly bill in other month is excluded', sumCheck.workBudget===939 && sumCheck.workNames.includes('ChatGPT') && sumCheck.workNames.includes('Google One') && !sumCheck.hasYr);
+await pg.evaluate(()=>{ document.getElementById('recurringOverlay').classList.remove('open'); openBudgetManager(); });
+await pg.waitForTimeout(250);
+const bmAuto = await pg.evaluate(()=>{
+  const ov = document.getElementById('budgetOverlay');
+  const badCls = [...ov.querySelectorAll('*')].some(el=>{
+    const c = typeof el.className==='string'?el.className:(el.className?.baseVal||'');
+    return /primary|income|positive|expense|negative/.test(c);
+  });
+  return {
+    overrides: ov.querySelectorAll('.budget-override-btn').length,
+    recBtns: ov.querySelectorAll('.budget-open-rec-btn').length,
+    badCls, hasMark: /[✓✔✗✕]/.test(ov.innerText || '')
+  };
+});
+ok('ds145: budget manager renders override and recurring pills with no forbidden classes or marks', bmAuto.overrides===2 && bmAuto.recBtns===2 && !bmAuto.badCls && !bmAuto.hasMark);
+await pg.click('#budgetManageList .budget-override-btn[data-cat="งาน"]'); await pg.waitForTimeout(200);
+const pre = await pg.evaluate(()=>({ amt: document.getElementById('budgetAmountInput').value, checked: document.querySelector('#budgetCategoryInput input[value="งาน"]')?.checked }));
+await pg.fill('#budgetAmountInput', '1500');
+await pg.click('#saveBudgetBtn'); await pg.waitForTimeout(250);
+const ovRes = await pg.evaluate(()=>computeBudgetSummary().rows.filter(r=>r.category==='งาน').map(r=>({ b: r.budget, auto: r.autoRecurring })));
+ok('ds145: override pre-fills 939 and manual 1500 replaces auto-budget without double counting', pre.amt==='939' && pre.checked && ovRes.length===1 && ovRes[0].b===1500 && !ovRes[0].auto);
+const delIdx = await pg.evaluate(()=>[...document.querySelectorAll('#budgetManageList .v-rec-card.v-brow')].findIndex(c=>c.innerText.includes('งาน')));
+await pg.click(`#budgetManageList .v-rec-card.v-brow >> nth=${delIdx} >> .budget-delete-btn`); await T.dlgOK(pg); await pg.waitForTimeout(250);
+const afterDel = await pg.evaluate(()=>computeBudgetSummary().rows.find(r=>r.category==='งาน'));
+ok('ds145: deleting manual override restores auto-budget (฿939)', !!afterDel && afterDel.budget===939 && afterDel.autoRecurring);
+await pg.evaluate(()=>{ document.getElementById('budgetOverlay').classList.remove('open'); renderRecurringManageList(); document.getElementById('recurringOverlay').classList.add('open'); });
+await pg.waitForTimeout(200);
+await pg.click('#recurringManageList .v-rec-card:has(.rec-auto-budget-sw[data-id="rec_room"]) .pause-recurring-btn'); await pg.waitForTimeout(200);
+const afterPause = await pg.evaluate(()=>({ hasDorm: computeBudgetSummary().rows.some(r=>r.category==='ค่าหอ'), used: getBufferInfo().used }));
+ok('ds145: pausing recurring bill removes auto-budget and returns spend to buffer', !afterPause.hasDorm && afterPause.used===4008);
+await pg.click('#recurringManageList .v-rec-card:has(.rec-auto-budget-sw[data-id="rec_room"]) .resume-recurring-btn'); await pg.waitForTimeout(200);
+await pg.click('#recurringManageList .rec-auto-budget-sw[data-id="rec_room"]'); await pg.waitForTimeout(200);
+const afterOff = await pg.evaluate(()=>({ hasDorm: computeBudgetSummary().rows.some(r=>r.category==='ค่าหอ'), used: getBufferInfo().used }));
+ok('ds145: switching auto-budget OFF removes ค่าหอ auto-budget and restores buffer used (฿4,008)', !afterOff.hasDorm && afterOff.used===4008);
+
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

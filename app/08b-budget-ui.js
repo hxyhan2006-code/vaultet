@@ -110,17 +110,27 @@ function budgetRowHtml(r, manage){
   const proj = !sv && (r.status === "OVER" || r.status === "WATCH") ? `คาดทั้งเดือน ฿${fmt(r.projected)}` : "";
   const meta1 = [rem, pace].filter(Boolean).join(" · ");
   if(!manage){
-    const detail = [pace, proj].filter(Boolean).join(" · ");
+    const autoNote = r.autoRecurring ? `จากบิลประจำ${r.autoNames?.length ? ` (${r.autoNames.join(", ")})` : ""}` : "";
+    const detail = [autoNote, pace, proj].filter(Boolean).join(" · ");
     const stTxt = sv ? (r.remaining <= 0 ? "ครบเป้า" : `อีก ฿${fmt(r.remaining)}`) : (r.status === "OVER" ? `เกินงบ ฿${fmt(Math.abs(r.remaining))}` : r.status === "WATCH" ? `${rem} · เฝ้าดู` : rem);
     const stCls = !sv && r.status === "OVER" ? "over" : !sv && r.status === "WATCH" ? "watch" : "";
     return `<details class="v-brow v-brow-c"><summary><div class="v-brow-top"><span class="v-brow-name">${escapeHtml(r.category)}<span class="v-brow-st ${stCls}">${escapeHtml(stTxt)}</span></span><span class="v-brow-amt">฿${fmt(r.spent)}<small> / ฿${fmt(r.budget)}</small></span></div><div class="v-bar v-bar-xs"><i style="width:${w}%;background:${col}"></i></div></summary>${detail ? `<div class="v-brow-more">${escapeHtml(detail)}</div>` : ""}</details>`;
   }
-  const isEditing = budgetFormOpen && budgetEditingId === r.id;
+  const isEditing = !r.autoRecurring && budgetFormOpen && budgetEditingId === r.id;
   const icTone = sv ? " is-save" : (r.status === "OVER" ? " is-over" : r.status === "WATCH" ? " is-today" : "");
   const spentTone = r.status === "OVER" ? " is-over" : (sv ? " is-save" : "");
   const metaParts = [rem, pace, proj].filter(Boolean);
   const metaHtml = metaParts.map(t => `<span class="v-rec-nw">${escapeHtml(t)}</span>`).join(" · ");
-  const hasSubcats = Array.isArray(r.categories) && r.categories.length > 1 && r.category !== r.categories.join(" + ");
+  const hasSubcats = !r.autoRecurring && Array.isArray(r.categories) && r.categories.length > 1 && r.category !== r.categories.join(" + ");
+  const subLine = r.autoRecurring
+    ? `<div class="v-bm-subcats">อัตโนมัติจากบิลประจำ${r.autoNames?.length ? " · " + escapeHtml(r.autoNames.join(", ")) : ""}</div>`
+    : (hasSubcats ? `<div class="v-bm-subcats">${escapeHtml(r.categories.join(" · "))}</div>` : "");
+  const actsLeft = r.autoRecurring
+    ? `<span class="v-bm-pct">${Math.round(r.pct)}% · จากบิลประจำ</span>`
+    : `<span class="v-bm-pct${isEditing ? " is-editing" : ""}">${isEditing ? "กำลังแก้ไข" : `${Math.round(r.pct)}% · ${sv ? "เป้าออม" : "งบรายจ่าย"}`}</span>`;
+  const actsRight = r.autoRecurring
+    ? `<button type="button" class="v-bm-auto-btn budget-override-btn" data-cat="${escapeHtml(r.categories[0])}" data-amt="${r.budget}">กำหนดงบเอง</button><button type="button" class="v-bm-rec-btn budget-open-rec-btn" aria-label="จัดการค่าใช้จ่ายประจำ">บิลประจำ</button>`
+    : `<button type="button" class="icon-btn budget-edit-btn" data-id="${escapeHtml(r.id)}" aria-label="แก้ไขงบ" title="แก้ไข">${ICON_EDIT}</button><button type="button" class="icon-btn budget-delete-btn" data-id="${escapeHtml(r.id)}" aria-label="ลบงบ" title="ลบ">${ICON_TRASH}</button>`;
   return `<div class="v-rec-card v-brow${isEditing ? " is-editing" : ""}" data-id="${escapeHtml(r.id)}">
     <div class="v-rec-top">
       <span class="v-rec-ic${icTone}" aria-hidden="true">${budgetCatSvg(r.categories, r.kind)}</span>
@@ -129,7 +139,7 @@ function budgetRowHtml(r, manage){
           <span class="v-rec-name">${escapeHtml(r.category)}</span>
           <span class="v-rec-pill ${budgetPillCls(r.status, sv)}">${m.label}</span>
         </div>
-        ${hasSubcats ? `<div class="v-bm-subcats">${escapeHtml(r.categories.join(" · "))}</div>` : ""}
+        ${subLine}
         <div class="v-rec-meta">${metaHtml}</div>
       </div>
       <div class="v-bm-amt">
@@ -139,13 +149,8 @@ function budgetRowHtml(r, manage){
     </div>
     <div class="v-bar v-bm-bar"><i style="width:${w}%;background:${col}"></i></div>
     <div class="v-rec-acts">
-      <div class="v-rec-acts-l">
-        <span class="v-bm-pct${isEditing ? " is-editing" : ""}">${isEditing ? "กำลังแก้ไข" : `${Math.round(r.pct)}% · ${sv ? "เป้าออม" : "งบรายจ่าย"}`}</span>
-      </div>
-      <div class="v-rec-acts-r">
-        <button type="button" class="icon-btn budget-edit-btn" data-id="${escapeHtml(r.id)}" aria-label="แก้ไขงบ" title="แก้ไข">${ICON_EDIT}</button>
-        <button type="button" class="icon-btn budget-delete-btn" data-id="${escapeHtml(r.id)}" aria-label="ลบงบ" title="ลบ">${ICON_TRASH}</button>
-      </div>
+      <div class="v-rec-acts-l">${actsLeft}</div>
+      <div class="v-rec-acts-r">${actsRight}</div>
     </div>
   </div>`;
 }
@@ -210,6 +215,24 @@ function renderBudgetManager(){
   }else{
     listEl.innerHTML = s.rows.concat(sv.rows).map(r => budgetRowHtml(r, true)).join("");
   }
+  listEl.querySelectorAll(".budget-override-btn").forEach(btn => btn.addEventListener("click", () => {
+    const cat = btn.dataset.cat || "";
+    budgetEditingId = null;
+    budgetFormKind = "expense";
+    renderBudgetCategorySelect(cat ? [cat] : []);
+    updateBudgetKindUI();
+    document.getElementById("budgetNameInput").value = "";
+    document.getElementById("budgetAmountInput").value = btn.dataset.amt || "";
+    setBudgetFormOpen(true, { scroll: true });
+    const titleEl = document.getElementById("budgetFormTitle");
+    if(titleEl && cat) titleEl.textContent = "กำหนดงบเอง · " + cat;
+  }));
+  listEl.querySelectorAll(".budget-open-rec-btn").forEach(btn => btn.addEventListener("click", () => {
+    setBudgetFormOpen(false);
+    document.getElementById("budgetOverlay")?.classList.remove("open");
+    renderRecurringManageList();
+    document.getElementById("recurringOverlay")?.classList.add("open");
+  }));
   listEl.querySelectorAll(".budget-edit-btn").forEach(btn => btn.addEventListener("click", () => {
     const b = budgets.find(x => x.id === btn.dataset.id);
     if(!b) return;

@@ -453,6 +453,7 @@ async function askRecurringForm(r){
     { key: "next", label: "วันครบกำหนดจ่ายครั้งถัดไป", type: "date", value: r ? r.nextDueDate : todayISO(), required: true },
     ...(r ? [{ key: "end", label: "วันสิ้นสุด (ไม่บังคับ)", type: "date", value: r.endDate || "" }] : []),
     ...(reservedItems.length ? [{ key: "link", label: "เชื่อมกับเงินกันไว้", type: "select", options: [{ value: "", label: "ไม่เชื่อม" }, ...reservedItems.map(x => ({ value: x.id, label: `${x.name} (฿${fmt(x.amount)})` }))], value: r ? (r.reservedItemId || "") : "" }] : []),
+    { key: "autoBudget", label: "เข้างบเดือนนี้อัตโนมัติ", type: "select", options: [{ value: "0", label: "ไม่เข้างบอัตโนมัติ" }, { value: "1", label: "เข้างบตามหมวดอัตโนมัติ" }], value: r && r.includeInBudget ? "1" : "0" },
     { key: "note", label: "โน้ต (ไม่บังคับ)", value: r ? (r.note || "") : "" }
   ] });
 }

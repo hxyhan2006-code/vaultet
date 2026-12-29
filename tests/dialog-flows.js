@@ -23,13 +23,13 @@ const closeAll=()=>pg.evaluate(()=>document.querySelectorAll('.overlay.open,.ope
 // ===== recurring: add / edit / pause / skip(cancel) / delete =====
 await pg.evaluate(()=>{renderRecurringManageList();document.getElementById('recurringOverlay').classList.add('open')}); await pg.waitForTimeout(300);
 await pg.click('#addRecurringBtn');
-ok('recurring add form has category, account, frequency, link and note fields', await pg.evaluate(()=>['name','amt','cat','acc','freq','next','link','note'].every(k=>document.querySelector('.v-dlg [name="'+k+'"]'))));
+ok('recurring add form has category, account, frequency, link, autoBudget and note fields', await pg.evaluate(()=>['name','amt','cat','acc','freq','next','link','autoBudget','note'].every(k=>document.querySelector('.v-dlg [name="'+k+'"]'))));
 await pg.screenshot({path:shots+'dlg-recurring.png'});
-await T.dlgOK(pg,{name:'Netflix',amt:'199',cat:'กิน',acc:'a2',freq:'monthly',next:'2026-11-01',link:'r1',note:'ดูหนัง'}); await pg.waitForTimeout(300);
-let rc=await get('finance_tracker_recurring_v1'); ok('recurring saved with all fields', rc.length===1&&rc[0].name==='Netflix'&&rc[0].amount===199&&rc[0].category==='กิน'&&rc[0].accountId==='a2'&&rc[0].frequency==='monthly'&&rc[0].nextDueDate==='2026-11-01'&&rc[0].reservedItemId==='r1'&&rc[0].note==='ดูหนัง'&&rc[0].status==='active');
+await T.dlgOK(pg,{name:'Netflix',amt:'199',cat:'กิน',acc:'a2',freq:'monthly',next:'2026-11-01',link:'r1',autoBudget:'1',note:'ดูหนัง'}); await pg.waitForTimeout(300);
+let rc=await get('finance_tracker_recurring_v1'); ok('recurring saved with all fields', rc.length===1&&rc[0].name==='Netflix'&&rc[0].amount===199&&rc[0].category==='กิน'&&rc[0].accountId==='a2'&&rc[0].frequency==='monthly'&&rc[0].nextDueDate==='2026-11-01'&&rc[0].reservedItemId==='r1'&&rc[0].includeInBudget===true&&rc[0].note==='ดูหนัง'&&rc[0].status==='active');
 ok('recurring row uses svg icons', (await pg.locator('#recurringManageList .edit-recurring-btn svg').count())===1 && (await pg.locator('#recurringManageList .delete-recurring-btn svg').count())===1);
-await pg.click('.edit-recurring-btn'); await T.dlgOK(pg,{amt:'219',freq:'yearly',end:'2027-12-31'}); await pg.waitForTimeout(300);
-rc=await get('finance_tracker_recurring_v1'); ok('recurring edit saved', rc[0].amount===219&&rc[0].frequency==='yearly'&&rc[0].endDate==='2027-12-31'&&rc[0].name==='Netflix');
+await pg.click('.edit-recurring-btn'); await T.dlgOK(pg,{amt:'219',freq:'yearly',end:'2027-12-31',autoBudget:'0'}); await pg.waitForTimeout(300);
+rc=await get('finance_tracker_recurring_v1'); ok('recurring edit saved', rc[0].amount===219&&rc[0].frequency==='yearly'&&rc[0].endDate==='2027-12-31'&&rc[0].includeInBudget===false&&rc[0].name==='Netflix');
 await pg.click('.pause-recurring-btn'); await pg.waitForTimeout(200); rc=await get('finance_tracker_recurring_v1'); ok('pause works', rc[0].status==='paused');
 await pg.click('.resume-recurring-btn'); await pg.waitForTimeout(200); rc=await get('finance_tracker_recurring_v1'); ok('resume works', rc[0].status==='active');
 await pg.click('.cancel-recurring-btn'); await T.dlgOK(pg); await pg.waitForTimeout(250); rc=await get('finance_tracker_recurring_v1'); ok('cancel (confirm) works', rc[0].status==='cancelled');

@@ -102,6 +102,48 @@ function computeMonthlyRecurringCost(){
   }, 0);
   return cents / 100;
 }
+function isCategoryManualBudgeted(cat, month=monthKey(todayISO())){
+  if(!cat || !Array.isArray(budgets)) return false;
+  return budgets.some(b => b && b.enabled !== false && b.period === "monthly" && b.month === month && (b.kind || "expense") === "expense" && (b.categories || []).includes(cat));
+}
+function countRecurringForMonth(r, month){
+  if(!r || r.status !== "active" || !r.includeInBudget || !r.category || !(toCents(r.amount) > 0) || !/^\d{4}-\d{2}$/.test(String(month || ""))) return 0;
+  const mStart = month + "-01", mEnd = month + "-" + String(getDaysInMonth(month)).padStart(2, "0");
+  const paidCount = entries.filter(e => e && e.type === "expense" && e.recurringId === r.id && isValidISODate(e.date) && monthKey(e.date) === month).length;
+  let schedCount = 0;
+  if(isValidISODate(r.nextDueDate)){
+    const anchor = isValidISODate(r.startDate) ? r.startDate : r.nextDueDate;
+    const endCap = (r.endDate && isValidISODate(r.endDate) && r.endDate < mEnd) ? r.endDate : mEnd;
+    let d = r.nextDueDate, guard = 0;
+    while(d && d <= endCap && guard < 400){
+      if(d >= mStart) schedCount++;
+      const next = computeNextDueDate(d, r.frequency, anchor);
+      if(!next || next <= d) break;
+      d = next; guard++;
+    }
+  }
+  return paidCount + schedCount;
+}
+function getAutoRecurringBudgets(month=monthKey(todayISO())){
+  if(!Array.isArray(recurringExpenses) || !/^\d{4}-\d{2}$/.test(String(month || ""))) return [];
+  const manualCovered = new Set();
+  (budgets || []).filter(b => b && b.enabled !== false && b.period === "monthly" && b.month === month && (b.kind || "expense") === "expense")
+    .forEach(b => (b.categories || []).forEach(c => manualCovered.add(c)));
+  const byCat = new Map();
+  getActiveRecurring().forEach(r => {
+    if(!r || !r.includeInBudget || !r.category || manualCovered.has(r.category)) return;
+    const count = countRecurringForMonth(r, month);
+    if(count <= 0) return;
+    let g = byCat.get(r.category);
+    if(!g){ g = { cents: 0, names: [] }; byCat.set(r.category, g); }
+    g.cents += toCents(r.amount) * count;
+    if(r.name && !g.names.includes(r.name)) g.names.push(r.name);
+  });
+  return Array.from(byCat.entries()).map(([cat, g]) => ({
+    id: `auto-rec:${month}:${cat}`, kind: "expense", category: cat, categories: [cat], name: cat,
+    amount: Math.round(g.cents) / 100, period: "monthly", month, enabled: true, autoRecurring: true, autoNames: g.names
+  }));
+}
 
 // ===== Phase 5: Cash Flow Forecast — PURE CALCULATION, read-only =====
 // ห้ามแก้ accounts / entries / recurringExpenses / reservedItems ใดๆ ทั้งสิ้น — คำนวณจากข้อมูลปัจจุบันแล้ว render อย่างเดียว
