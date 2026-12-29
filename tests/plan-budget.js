@@ -225,6 +225,69 @@ await pg.click('#recurringManageList .rec-auto-budget-sw[data-id="rec_room"]'); 
 const afterOff = await pg.evaluate(()=>({ hasDorm: computeBudgetSummary().rows.some(r=>r.category==='ค่าหอ'), used: getBufferInfo().used }));
 ok('ds145: switching auto-budget OFF removes ค่าหอ auto-budget and restores buffer used (฿4,008)', !afterOff.hasDorm && afterOff.used===4008);
 
+// ds146: live recurring-bill floor hint & quick-fill inside budget manager form
+await pg.evaluate(()=>{
+  const mk = monthKey(todayISO());
+  const [yy, mm] = mk.split('-').map(Number);
+  const otherM = mm === 12 ? `${yy+1}-06` : `${yy}-${String(mm===6?1:6).padStart(2,'0')}`;
+  ['งาน', 'อินเทอร์เน็ต', 'ค่าหอ', 'ประกัน'].forEach(c => { if (!CATS_BY_TYPE.expense.includes(c)) CATS_BY_TYPE.expense.push(c); });
+  saveCategories();
+  entries = [];
+  saveEntries();
+  budgets = [];
+  saveBudgets();
+  recurringExpenses = [
+    { id: 'r_gpt', name: 'ChatGPT', amount: 750, category: 'งาน', accountId: 'a1', frequency: 'monthly', startDate: mk + '-24', nextDueDate: mk + '-24', status: 'active', reservedItemId: '', includeInBudget: true },
+    { id: 'r_el', name: 'Elevenlabs', amount: 222, category: 'งาน', accountId: 'a1', frequency: 'monthly', startDate: mk + '-02', nextDueDate: mk + '-02', status: 'active', reservedItemId: '', includeInBudget: true },
+    { id: 'r_net', name: 'อินเทอร์เน็ต', amount: 200, category: 'อินเทอร์เน็ต', accountId: 'a1', frequency: 'monthly', startDate: mk + '-03', nextDueDate: mk + '-03', status: 'active', reservedItemId: '', includeInBudget: false },
+    { id: 'r_yr', name: 'ประกัน', amount: 6000, category: 'ประกัน', accountId: 'a1', frequency: 'yearly', startDate: otherM + '-15', nextDueDate: otherM + '-15', status: 'active', reservedItemId: '', includeInBudget: true }
+  ];
+  saveRecurring();
+  render();
+  document.getElementById('recurringOverlay').classList.remove('open');
+  openBudgetManager();
+});
+await pg.click('#openBudgetFormBtn'); await pg.waitForTimeout(150);
+const hInit = await pg.evaluate(()=>document.getElementById('budgetRecurringHint').hidden);
+ok('ds146: recurring hint is hidden before selecting categories', hInit);
+await pg.click('#budgetCategoryInput input[value="งาน"]', { force: true });
+await pg.click('#budgetCategoryInput input[value="อินเทอร์เน็ต"]', { force: true });
+await pg.waitForTimeout(150);
+const hEmpty = await pg.evaluate(()=>{
+  const el = document.getElementById('budgetRecurringHint');
+  const badCls = [...el.querySelectorAll('*')].concat(el).some(n=>{
+    const c = typeof n.className==='string'?n.className:(n.className?.baseVal||'');
+    return /primary|income|positive|expense|negative/.test(c);
+  });
+  return { hidden: el.hidden, warn: el.classList.contains('is-warn'), text: el.innerText || '', hasFill: !!el.querySelector('.v-bm-rec-hint-fill'), badCls, hasMark: /[✓✔✗✕]/.test(el.innerText || '') };
+});
+ok('ds146: hint shows ฿1,172 total, all 3 bills, auto-override note, quick-fill pill, and clean markup', !hEmpty.hidden && !hEmpty.warn && hEmpty.text.includes('฿1,172') && hEmpty.text.includes('ChatGPT') && hEmpty.text.includes('Elevenlabs') && hEmpty.text.includes('อินเทอร์เน็ต') && hEmpty.text.includes('แทนงบอัตโนมัติ') && hEmpty.hasFill && !hEmpty.badCls && !hEmpty.hasMark);
+await pg.fill('#budgetAmountInput', '1000'); await pg.waitForTimeout(100);
+const hWarn = await pg.evaluate(()=>{
+  const el = document.getElementById('budgetRecurringHint');
+  return { warn: el.classList.contains('is-warn'), text: el.innerText || '', hasFill: !!el.querySelector('.v-bm-rec-hint-fill') };
+});
+ok('ds146: amount below recurring floor triggers amber warning with shortfall ฿172', hWarn.warn && hWarn.text.includes('ขาดอีก ฿172') && hWarn.text.includes('฿1,172') && hWarn.hasFill);
+await pg.click('#budgetRecurringHint .v-bm-rec-hint-fill'); await pg.waitForTimeout(100);
+const hFill = await pg.evaluate(()=>{
+  const el = document.getElementById('budgetRecurringHint');
+  return { val: document.getElementById('budgetAmountInput').value, warn: el.classList.contains('is-warn'), text: el.innerText || '', hasFill: !!el.querySelector('.v-bm-rec-hint-fill') };
+});
+ok('ds146: quick-fill sets 1172, clears warning, shows exact-match note, hides fill pill', hFill.val==='1172' && !hFill.warn && hFill.text.includes('พอดีกับยอดบิลประจำ') && !hFill.hasFill);
+await pg.fill('#budgetAmountInput', '1500'); await pg.waitForTimeout(100);
+const hOk = await pg.evaluate(()=>{
+  const el = document.getElementById('budgetRecurringHint');
+  return { warn: el.classList.contains('is-warn'), text: el.innerText || '', hasFill: !!el.querySelector('.v-bm-rec-hint-fill') };
+});
+ok('ds146: amount above recurring floor shows remaining buffer ฿328', !hOk.warn && hOk.text.includes('เหลือเผื่อใช้เพิ่ม ฿328') && !hOk.hasFill);
+await pg.click('#budgetKindToggle [data-bk="saving"]'); await pg.waitForTimeout(100);
+const hSave = await pg.evaluate(()=>document.getElementById('budgetRecurringHint').hidden);
+ok('ds146: switching to saving budget hides recurring hint', hSave);
+await pg.click('#budgetKindToggle [data-bk="expense"]'); await pg.waitForTimeout(100);
+await pg.click('#budgetCategoryInput input[value="ประกัน"]', { force: true }); await pg.waitForTimeout(100);
+const hYr = await pg.evaluate(()=>document.getElementById('budgetRecurringHint').hidden);
+ok('ds146: yearly bill in another month keeps recurring hint hidden', hYr);
+
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

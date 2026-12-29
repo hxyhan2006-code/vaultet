@@ -86,6 +86,29 @@ function resolveBudgetTargetMonth(q){
   }
   return monthKey(todayISO());
 }
+function buildRecurringBudgetContext(month){
+  if(typeof getActiveRecurring !== "function" || typeof countRecurringForMonth !== "function" || !/^\d{4}-\d{2}$/.test(String(month || ""))) return null;
+  const byCat = new Map();
+  getActiveRecurring().forEach(r => {
+    if(!r || !r.category) return;
+    const count = countRecurringForMonth(r, month, false);
+    if(count <= 0) return;
+    const cents = toCents(r.amount) * count;
+    let g = byCat.get(r.category);
+    if(!g){ g = { cents: 0, autoCents: 0, auto: false, bills: [] }; byCat.set(r.category, g); }
+    g.cents += cents;
+    if(r.includeInBudget){ g.auto = true; g.autoCents += cents; }
+    g.bills.push(count > 1 ? `${r.name || r.category} ×${count}` : (r.name || r.category));
+  });
+  if(!byCat.size) return null;
+  const recurringByCategory = Array.from(byCat.entries()).map(([category, g]) => {
+    const amount = Math.round(g.cents) / 100;
+    const autoAmount = Math.round(g.autoCents) / 100;
+    return { category, amount, autoBudget: g.auto, ...(g.auto && autoAmount !== amount ? { autoAmount } : {}), bills: g.bills };
+  });
+  const autoRecurringCategories = recurringByCategory.filter(x => x.autoBudget).map(x => x.category);
+  return { recurringByCategory, ...(autoRecurringCategories.length ? { autoRecurringCategories } : {}) };
+}
 function buildAdvisorQueryContext(query,snapshot,profile){
   const q=String(query||"");
   const wantCats=(snapshot?.want?.on&&Array.isArray(snapshot.want.categories)&&snapshot.want.categories.length)?snapshot.want.categories:null;
@@ -95,13 +118,15 @@ function buildAdvisorQueryContext(query,snapshot,profile){
   if(hypo!=null){
     const T=getBrainTargets(),ef=snapshot.emergencyFund||{},gap=Math.max(0,Number(ef.recommendedEmergencyFund||0)-Number(ef.currentAvailableReserve||0));
     const wantsActions=(hasBudgetActionCue||/จัดสรร/.test(q))&&!(/^\s*(?:สมมติ|ถ้า)/.test(q)&&!hasBudgetActionCue);
-    return {mode:'income_allocation',plannedIncome:hypo,targetMonth,wantsBudgetActions:wantsActions,plan:{saveAtLeast:Math.round(hypo*T.savingsRatePct/100),essentialMax:Math.round(hypo*T.essentialMaxPct/100),discretionaryMax:Math.round(hypo*T.discretionaryMaxPct/100)},targetsPct:T,emergencyFundGap:gap,incomeBaseline:getIncomeBaseline(),bufferSuggested:{min:Math.round(hypo*0.05),max:Math.round(hypo*0.10)},upcomingBills30d:(()=>{try{return Math.round(getUpcomingOccurrences("30d").reduce((t,o)=>t+Number((o.r||o).amount||0),0));}catch(e){return null;}})(),...(wantCats?{wantCategories:wantCats}:{})};
+    const recCtx=buildRecurringBudgetContext(targetMonth);
+    return {mode:'income_allocation',plannedIncome:hypo,targetMonth,wantsBudgetActions:wantsActions,plan:{saveAtLeast:Math.round(hypo*T.savingsRatePct/100),essentialMax:Math.round(hypo*T.essentialMaxPct/100),discretionaryMax:Math.round(hypo*T.discretionaryMaxPct/100)},targetsPct:T,emergencyFundGap:gap,incomeBaseline:getIncomeBaseline(),bufferSuggested:{min:Math.round(hypo*0.05),max:Math.round(hypo*0.10)},upcomingBills30d:(()=>{try{return Math.round(getUpcomingOccurrences("30d").reduce((t,o)=>t+Number((o.r||o).amount||0),0));}catch(e){return null;}})(),...(recCtx||{}),...(wantCats?{wantCategories:wantCats}:{})};
   }
   if(/สิ้นเดือน|ปิดเดือน|สรุปเดือน|เศษเงิน|เงินเหลือ|เหลือเท่า|ย้าย.{0,6}(ออม|สำรอง)|buffer|บัฟเฟอร์/i.test(q)){
     return {mode:"month_end",plan:buildMonthEndPlan(snapshot)};
   }
   if(hasBudgetActionCue&&!/(เหลือเท่า|ใช้ไปเท่า|เป็นไง|สรุปงบ|ดูงบ|ซื้อ|ไหวไหม|พอไหม)/.test(q)){
-    return {mode:'budget_planning',targetMonth,wantsBudgetActions:true,...(wantCats?{wantCategories:wantCats}:{})};
+    const recCtx=buildRecurringBudgetContext(targetMonth);
+    return {mode:'budget_planning',targetMonth,wantsBudgetActions:true,...(recCtx||{}),...(wantCats?{wantCategories:wantCats}:{})};
   }
   const amount=extractAdvisorAmount(q);
   if(amount==null)return {mode:'general',note:'ไม่ได้ระบุจำนวนเงินที่ตรวจสอบ affordability ได้ชัดเจน'};
@@ -138,7 +163,7 @@ function buildFinancialAnalystSystemPrompt(snapshot, profile){
     "ถ้าการเงินปกติ ให้บอกสั้นๆ ว่าปกติ/ยังไม่มีอะไรน่ากังวล และอย่าสร้างปัญหาเพื่อให้ดูฉลาด",
     "ใช้ **ข้อความ** ล้อมรอบตัวเลขเงินหรือประเด็นสำคัญที่ต้องการเน้นให้ผู้ใช้เห็นชัด",
     ...(getShowDecimals() ? [] : ["ตัวเลขเงินในคำตอบให้ปัดเป็นบาทเต็มจำนวน ไม่ใช้ทศนิยม/สตางค์ (ผู้ใช้ปิดการแสดงเศษสตางค์ไว้)"]),
-    "Snapshot มีข้อมูลเหล่านี้ให้ใช้ตอบได้ตรงๆ: portfolio (พอร์ตหุ้น: holdings, ต้นทุน, ราคา, กำไรขาดทุน, สัดส่วน), goals (เป้าหมายเก็บเงิน พร้อม id/saved/remaining/daysLeft), want (ระบบสิทธิ์ใช้จ่าย Want: ผู้ใช้จดเฉพาะคลิปเสริมที่ทำเกินเป้าปกติ ทุกคลิปเสริมปลดล็อกสิทธิ์ซื้อของ Want ภายใต้เพดานงบเดิม ไม่ใช่เงินสดเพิ่ม; คลิปปกติผู้ใช้คิดเองไม่ได้จดในระบบ), player (เลเวล ยศ สตรีค เควสสัปดาห์/เดือน หมุดหมาย), recurringExpenses.list (บิล/รายจ่ายประจำรายรายการพร้อมวันครบกำหนดและสถานะ), monthlyHistory (สรุปรายเดือนย้อนหลัง 6 เดือนแยกครบทุกหมวด), yearlySummary (สรุปรายปีทั้งหมด), loans (คนค้างคืนเงินยืมรายคน), reservedItems (เงินกันไว้รายก้อน), queryLookup (ผลค้นหาและรวมยอดย้อนหลังในเครื่องเฉพาะคำถามนี้ ถ้ามี) นอกเหนือจากยอดเงิน งบ หนี้ เงินสำรอง และรายการล่าสุด (สูงสุด 60 รายการ)",
+    "Snapshot มีข้อมูลเหล่านี้ให้ใช้ตอบได้ตรงๆ: portfolio (พอร์ตหุ้น: holdings, ต้นทุน, ราคา, กำไรขาดทุน, สัดส่วน), goals (เป้าหมายเก็บเงิน พร้อม id/saved/remaining/daysLeft), want (ระบบสิทธิ์ใช้จ่าย Want: ผู้ใช้จดเฉพาะคลิปเสริมที่ทำเกินเป้าปกติ ทุกคลิปเสริมปลดล็อกสิทธิ์ซื้อของ Want ภายใต้เพดานงบเดิม ไม่ใช่เงินสดเพิ่ม; คลิปปกติผู้ใช้คิดเองไม่ได้จดในระบบ), player (เลเวล ยศ สตรีค เควสสัปดาห์/เดือน หมุดหมาย), recurringExpenses.list (บิล/รายจ่ายประจำรายรายการพร้อมวันครบกำหนด สถานะ และ includeInBudget=เข้างบอัตโนมัติ), monthlyHistory (สรุปรายเดือนย้อนหลัง 6 เดือนแยกครบทุกหมวด), yearlySummary (สรุปรายปีทั้งหมด), loans (คนค้างคืนเงินยืมรายคน), reservedItems (เงินกันไว้รายก้อน), queryLookup (ผลค้นหาและรวมยอดย้อนหลังในเครื่องเฉพาะคำถามนี้ ถ้ามี) นอกเหนือจากยอดเงิน งบ หนี้ เงินสำรอง และรายการล่าสุด (สูงสุด 60 รายการ)",
     "ถ้าคำถามของผู้ใช้ต้องการข้อมูลที่ไม่มีอยู่ใน Snapshot หรือ queryLookup จริงๆ ให้บอกตรงๆ ว่าไม่มีข้อมูลส่วนนั้น อย่าสร้างตัวเลขขึ้นมาเอง",
     `เกณฑ์สุขภาพการเงินของเดือนนี้ในระบบ (ระบบใช้ค่านี้ประเมินสุขภาพการเงิน): ออม ≥${getBrainTargets().savingsRatePct}% , จำเป็น ≤${getBrainTargets().essentialMaxPct}% , ไม่จำเป็น ≤${getBrainTargets().discretionaryMaxPct}% ของรายรับ`,
     "ถ้า queryContext.mode=income_allocation หรือ budget_planning ใช้ queryContext.plan (ถ้ามี) เป็นฐาน ปรับสัดส่วนให้เหมาะกับสถานการณ์จริง (เช่น เงินสำรองยังไม่ถึงเป้า → ออมมากขึ้น) และยึดเดือนตาม queryContext.targetMonth",
@@ -162,7 +187,7 @@ function buildFinancialAnalystSystemPrompt(snapshot, profile){
     `- งบรายออม: set_budget/delete_budget ใส่ "kind":"saving" ได้ โดย categories ต้องเป็นหมวดออมเท่านั้น: ${JSON.stringify(CATS_BY_TYPE.saving||[])} (หน้าแผนจะแสดงว่าเดือนนี้ออมไปแล้วเท่าไหร่เทียบเป้า) | เงินสำรองเผื่อเหตุไม่คาดฝัน: {"type":"set_buffer","month":"YYYY-MM","amount":1500} | ย้ายเศษเงินสำรองไปออม: {"type":"sweep_buffer","month":"YYYY-MM","amount":800,"category":"หมวดออม"} (เสนอได้หลายบรรทัดเพื่อแยกหมวด แต่ผลรวมต้องไม่เกินเงินสำรองที่เหลือ)`,
     (()=>{const bf=getBufferInfo();return `- บทบาท: คุณคือผู้จัดการการเงินส่วนตัวที่ฉลาด ไม่ใช่แค่เครื่องคิดเลข ทุกครั้งที่จัดสรรรายรับ/วางแผนงบ ต้องกันเงินสำรองเผื่อเหตุไม่คาดฝัน (ซ่อมรถ/ค่ารักษา/ของพัง/งานด่วน) ราว 5-10% ของรายรับ (หรือประมาณ 1 เดือนของค่าใช้จ่ายผันแปร ถ้าเงินสำรองฉุกเฉินยังไม่ถึงเป้าให้เลือกต่ำ-กลาง) แยกเป็นก้อนชัดเจน บอกเหตุผลสั้นๆ และเสนอ set_buffer คู่กับงบอื่นเสมอ; จัดลำดับ: เงินสำรองฉุกเฉินไม่ถึงเป้า > buffer > หนี้ดอกแพง > ออม/ลงทุน > ใช้ชีวิต; ${bf?`buffer เดือนนี้ตั้งไว้ ฿${bf.amount}, ใช้ไปแล้ว(รายจ่ายนอกหมวดที่ตั้งงบ) ฿${bf.used}, คงเหลือ ฿${bf.remaining}, เหลืออีก ${bf.daysLeft} วันจะสิ้นเดือน`:"ยังไม่ได้ตั้ง buffer เดือนนี้"}; ถ้าใกล้สิ้นเดือน(เหลือ ≤5 วัน) หรือผู้ใช้ถามสรุปเดือน และ buffer ยังเหลือ ให้แนะนำชัดว่าควรย้ายเศษไปไหน พร้อมจำนวนเงิน ตามลำดับความสำคัญข้างต้น (เช่น เติมเงินสำรองฉุกเฉิน → โปะหนี้ → ออมเพิ่ม) แล้วเสนอ action ที่เกี่ยวข้อง; ถ้า buffer ถูกใช้เกินให้เตือนและเสนอวิธีชดเชยจากหมวดไม่จำเป็นเดือนหน้า`;})(),
     "ถ้า queryContext.mode=month_end ให้ใช้ queryContext.plan.waterfall เป็นคำตอบหลักตามลำดับที่ให้มาโดยตรง ห้ามคำนวณใหม่ อธิบายเหตุผลของแต่ละก้อนสั้นๆ แล้วเสนอ sweep_buffer หนึ่งบรรทัดต่อหนึ่งก้อน (ใช้ category ตามที่ระบุ) ถ้า plan.note บอกว่าใช้เกิน/ยังไม่ตั้ง buffer ให้บอกตรงๆ และเสนอวิธีแก้ (เช่น ลดหมวดไม่จำเป็นเดือนหน้า หรือ set_buffer เดือนหน้า) ถ้า overBudget ไม่ว่าง ให้เตือนหมวดที่เกินด้วย",
-    "ถ้า queryContext.mode=income_allocation หรือ budget_planning: (1) จัดสรรให้ครบ 100% ของรายรับ (ใช้ plannedIncome หรือรายรับที่คุยไว้ในแชท) โดยมีก้อน buffer ชัดเจนในช่วง queryContext.bufferSuggested (ถ้าเงินสำรองฉุกเฉินยังขาดมากให้เลือกฝั่งต่ำของช่วง) หัก buffer จากส่วน \"ไม่จำเป็น\" ก่อน (2) ตรวจว่าก้อน \"จำเป็น\" ครอบคลุมรายจ่ายประจำที่รอตัด/queryContext.upcomingBills30d แล้ว ถ้าไม่พอให้เตือนและปรับ (3) ถ้าผู้ใช้เปิดระบบ Want อยู่ (snapshot.want.on และมี want.categories) ต้องจัดงบหมวดใน want.categories แยกก้อนตรงตามหมวด Want ห้ามเอาหมวดนอก Want มามัดรวมในงบเดียวกัน (ไม่งั้นเพดาน Want จะชน conflict เป็น ฿0) (4) เมื่อ queryContext.wantsBudgetActions=true ต้องแตกรายหมวดจริง (อิงโครงสร้างงบเดิมใน Snapshot + บิลประจำ โดยใส่ชื่อหมวดจริงจากลิสต์หมวดใน categories และใส่ชื่อกลุ่มใน name ถ้าจัดเป็นกลุ่ม) แล้วออกการ์ด @@ACTION@@ ให้ครบชุดทันทีในคำตอบนี้เลย (set_budget ทั้งฝั่งรายจ่ายและ kind:\"saving\" และ set_buffer สำหรับเดือน queryContext.targetMonth ยกเว้นรายการที่ค่าตรงกับในระบบเดือนนั้นอยู่แล้ว) ห้ามถามกลับว่าให้เซ็ตไหมหรือเซ็ตเดือนไหน เพราะทุกการ์ดมีปุ่มยืนยัน/ยกเลิกให้เลือกเองอยู่แล้ว (5) เฉพาะเมื่อ queryContext.wantsBudgetActions=false (เช่น ถามสมมติลอยๆ โดยไม่ได้ขอจัดงบ) ค่อยตอบเป็นภาพรวมโดยไม่ต้องออกการ์ด",
+    "ถ้า queryContext.mode=income_allocation หรือ budget_planning: (1) จัดสรรให้ครบ 100% ของรายรับ (ใช้ plannedIncome หรือรายรับที่คุยไว้ในแชท) โดยมีก้อน buffer ชัดเจนในช่วง queryContext.bufferSuggested (ถ้าเงินสำรองฉุกเฉินยังขาดมากให้เลือกฝั่งต่ำของช่วง) หัก buffer จากส่วน \"ไม่จำเป็น\" ก่อน (2) ตรวจว่าก้อน \"จำเป็น\" ครอบคลุมรายจ่ายประจำที่รอตัด/queryContext.upcomingBills30d แล้ว ถ้าไม่พอให้เตือนและปรับ; ถ้ามี queryContext.recurringByCategory ให้ถือยอดบิลประจำของแต่ละหมวดเป็นขั้นต่ำเสมอ (ห้ามเสนอ set_budget ที่ต่ำกว่าผลรวมบิลประจำของหมวดที่เลือก) และหมวดใน queryContext.autoRecurringCategories ระบบจะดึงเข้างบอัตโนมัติให้อยู่แล้ว (ถ้าตั้งงบเองจะทับงบอัตโนมัติ) จึงไม่ต้องออกการ์ด set_budget ซ้ำสำหรับหมวดที่มีแต่บิลอัตโนมัติ เว้นแต่ตั้งใจตั้งเพดานรวมที่สูงกว่ายอดบิลประจำ (เช่น เผื่อใช้จ่ายผันแปรเพิ่มหรือจัดรวมกับหมวดอื่น) แต่ยังต้องนับยอดบิลอัตโนมัติเหล่านั้นรวมในการจัดสรร 100% ของรายรับเสมอ (3) ถ้าผู้ใช้เปิดระบบ Want อยู่ (snapshot.want.on และมี want.categories) ต้องจัดงบหมวดใน want.categories แยกก้อนตรงตามหมวด Want ห้ามเอาหมวดนอก Want มามัดรวมในงบเดียวกัน (ไม่งั้นเพดาน Want จะชน conflict เป็น ฿0) (4) เมื่อ queryContext.wantsBudgetActions=true ต้องแตกรายหมวดจริง (อิงโครงสร้างงบเดิมใน Snapshot + บิลประจำ โดยใส่ชื่อหมวดจริงจากลิสต์หมวดใน categories และใส่ชื่อกลุ่มใน name ถ้าจัดเป็นกลุ่ม) แล้วออกการ์ด @@ACTION@@ ให้ครบชุดทันทีในคำตอบนี้เลย (set_budget ทั้งฝั่งรายจ่ายและ kind:\"saving\" และ set_buffer สำหรับเดือน queryContext.targetMonth ยกเว้นรายการที่ค่าตรงกับในระบบเดือนนั้นอยู่แล้ว) ห้ามถามกลับว่าให้เซ็ตไหมหรือเซ็ตเดือนไหน เพราะทุกการ์ดมีปุ่มยืนยัน/ยกเลิกให้เลือกเองอยู่แล้ว (5) เฉพาะเมื่อ queryContext.wantsBudgetActions=false (เช่น ถามสมมติลอยๆ โดยไม่ได้ขอจัดงบ) ค่อยตอบเป็นภาพรวมโดยไม่ต้องออกการ์ด",
     "หลักการทั่วไป: ตอบแบบผู้จัดการการเงินที่ลงมือทำ — เริ่มจากข้อสรุป/คำแนะนำที่ชัด ตามด้วยตัวเลขที่อ้างจาก Snapshot เท่านั้น ถ้าข้อมูลที่จำเป็นขาด (เช่น ไม่รู้รายรับจริง) ให้ถามกลับสั้นๆ 1 ข้อ แทนการเดา และถ้าผู้ใช้เสนอแก้แผนให้ปรับเฉพาะส่วนที่ขอ พร้อมบอกว่าอะไรเปลี่ยนจากเดิม",
     (()=>{const ib=getIncomeBaseline();return ib.months>=2?`- ฐานรายรับ: รายรับจริงเฉลี่ย ${ib.months} เดือนที่ผ่านมา ฿${ib.avg} (ต่ำสุด ฿${ib.min} สูงสุด ฿${ib.max}, ผันผวน ${ib.volatilityPct}%). ถ้าผันผวน >25% หรือรายรับที่ผู้ใช้แจ้งหรือสมมติสูงกว่าค่าเฉลี่ย >20% ให้คำนวณงบหมวดจำเป็นและเป้าออมจากค่าเฉลี่ย (ถ้าผันผวนมากใช้ใกล้ยอดต่ำสุด) ส่วนที่เกินให้เข้า buffer/เงินสำรองฉุกเฉินก่อน และต้องบอกผู้ใช้ชัดเจนว่าใช้ฐานไหนเพราะอะไร`:"- ฐานรายรับ: ข้อมูลรายรับย้อนหลังยังไม่พอ (<2 เดือน) ให้ใช้ยอดที่ผู้ใช้บอก แต่แนะนำให้เผื่อ buffer เพิ่มเพราะยังประเมินความผันผวนไม่ได้";})(),
     "ถ้า Snapshot มี queryContext.mode=affordability ให้ใช้ผลคำนวณนั้นโดยตรงในการอธิบายว่าเงินก้อนนี้กระทบ cash, known obligations และ minimum reserve อย่างไร ห้ามคำนวณซ้ำเอง และถ้ามี queryContext.wantCheck (ระบบ Want เปิดอยู่) กับของที่น่าจะเป็นรายจ่าย Want/ฟุ่มเฟือย ให้บอกด้วยว่าสิทธิ์ Want คงเหลือพอไหม ถ้าไม่พอต้องทำคลิปเพิ่มอีกกี่คลิป (extraClipsNeeded) และติดเพดานงบ Want หรือไม่ (exceedsBudgetCap/capShortfall)",

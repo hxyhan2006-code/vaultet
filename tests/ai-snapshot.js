@@ -153,5 +153,37 @@ ok('ds132: no-space income planning sets plannedIncome, targetMonth, wantsBudget
 ok('ds132: follow-up next-month planning triggers budget_planning with next targetMonth', p6.qcNext.mode === 'budget_planning' && p6.qcNext.targetMonth === p6.nextMk && p6.qcNext.wantsBudgetActions === true && Array.isArray(p6.qcNext.wantCategories) && p6.qcNext.wantCategories.includes('คาเฟ่'));
 ok('ds132: hypothetical income without budget request sets wantsBudgetActions false', p6.qcHypo.mode === 'income_allocation' && p6.qcHypo.plannedIncome === 25000 && p6.qcHypo.wantsBudgetActions === false);
 ok('ds132: live system prompt instructs immediate action cards and allows 3-4 line summary', p6.hasPromptPlan);
+// ds146: AI budget planning sees recurringByCategory floors and autoRecurringCategories
+const p7 = await pg.evaluate(() => {
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1);
+  const nextMk = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const otherD = new Date(); otherD.setDate(1); otherD.setMonth(otherD.getMonth() + 6);
+  const otherMk = otherD.getFullYear() + '-' + String(otherD.getMonth() + 1).padStart(2, '0');
+  recurringExpenses = [
+    { id: 'r_room', name: 'ค่าห้อง', amount: 4000, category: 'ค่าหอ', accountId: 'a1', frequency: 'monthly', startDate: nextMk + '-27', nextDueDate: nextMk + '-27', status: 'active', reservedItemId: '', includeInBudget: true },
+    { id: 'r_net', name: 'อินเทอร์เน็ต', amount: 200, category: 'อินเทอร์เน็ต', accountId: 'a1', frequency: 'monthly', startDate: nextMk + '-03', nextDueDate: nextMk + '-03', status: 'active', reservedItemId: '', includeInBudget: false },
+    { id: 'r_yr', name: 'ประกัน', amount: 6000, category: 'ประกัน', accountId: 'a1', frequency: 'yearly', startDate: otherMk + '-15', nextDueDate: otherMk + '-15', status: 'active', reservedItemId: '', includeInBudget: true }
+  ];
+  saveRecurring();
+  const s = buildFinancialSnapshot();
+  const qcAlloc = buildAdvisorQueryContext('เดือนหน้ารายรับ 18k จัดงบให้หน่อย', s, {});
+  const qcPlan = buildAdvisorQueryContext('ลองจัดของเดือนหน้าล่วงหน้า', s, {});
+  const sys = buildAIChatSystemPrompt(s, {}, 'เดือนหน้ารายรับ 18k จัดงบให้หน่อย');
+  return {
+    qcAlloc, qcPlan,
+    hasCtxInPrompt: sys.includes('autoRecurringCategories') && sys.includes('recurringByCategory') && sys.includes('includeInBudget=เข้างบอัตโนมัติ'),
+    hasRules: sys.includes('เป็นขั้นต่ำเสมอ') && sys.includes('ไม่ต้องออกการ์ด set_budget ซ้ำสำหรับหมวดที่มีแต่บิลอัตโนมัติ')
+  };
+});
+const hasValidRec = qc => Array.isArray(qc.recurringByCategory)
+  && qc.recurringByCategory.some(x => x.category === 'ค่าหอ' && x.amount === 4000 && x.autoBudget === true)
+  && qc.recurringByCategory.some(x => x.category === 'อินเทอร์เน็ต' && x.amount === 200 && x.autoBudget === false)
+  && !qc.recurringByCategory.some(x => x.category === 'ประกัน')
+  && Array.isArray(qc.autoRecurringCategories)
+  && qc.autoRecurringCategories.includes('ค่าหอ')
+  && !qc.autoRecurringCategories.includes('อินเทอร์เน็ต')
+  && !qc.autoRecurringCategories.includes('ประกัน');
+ok('ds146: income_allocation and budget_planning attach recurringByCategory and autoRecurringCategories accurately', p7.qcAlloc.mode === 'income_allocation' && p7.qcPlan.mode === 'budget_planning' && hasValidRec(p7.qcAlloc) && hasValidRec(p7.qcPlan));
+ok('ds146: system prompt documents includeInBudget, recurring floors, and skipping duplicate auto-budget cards', p7.hasCtxInPrompt && p7.hasRules);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

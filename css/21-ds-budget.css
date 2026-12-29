@@ -16,7 +16,8 @@ html body #budgetOverlay .modal-header {
 html body #budgetOverlay .v-bm-form[hidden],
 html body #budgetOverlay .v-bm-foot-edit[hidden],
 html body #budgetOverlay .v-bm-list-head[hidden],
-html body #budgetOverlay .v-bm-add[hidden] {
+html body #budgetOverlay .v-bm-add[hidden],
+html body #budgetOverlay .v-bm-rec-hint[hidden] {
   display: none !important;
 }
 
@@ -392,4 +393,89 @@ html body #budgetOverlay .v-bm-rec-btn {
   html body #budgetOverlay .v-bm-rec-btn { transition: transform .12s ease; }
   html body #budgetOverlay .v-bm-auto-btn:active,
   html body #budgetOverlay .v-bm-rec-btn:active { transform: scale(.95); }
+}
+
+/* แถบแจ้งยอดบิลประจำและปุ่มเติมยอดด่วนในฟอร์มตั้งงบ (ds146) */
+.v-bm-rec-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+}
+.v-bm-rec-hint.is-warn {
+  background: rgba(255, 190, 85, .10);
+  border-color: rgba(255, 190, 85, .36);
+}
+.v-bm-rec-hint-ic {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: rgba(29, 185, 84, .12);
+  color: var(--v-in);
+}
+.v-bm-rec-hint.is-warn .v-bm-rec-hint-ic {
+  background: rgba(255, 190, 85, .16);
+  color: var(--v-xfer);
+}
+.v-bm-rec-hint-ic svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.v-bm-rec-hint-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.v-bm-rec-hint-main {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--v-fg);
+  font-variant-numeric: tabular-nums;
+}
+.v-bm-rec-hint.is-warn .v-bm-rec-hint-main {
+  color: var(--v-xfer);
+}
+.v-bm-rec-hint-sub {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--v-muted);
+  font-variant-numeric: tabular-nums;
+}
+html body #budgetOverlay .v-bm-rec-hint-fill {
+  align-self: flex-start;
+  margin-top: 4px;
+  height: 26px;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  background: rgba(29, 185, 84, .14) !important;
+  border: 1px solid rgba(29, 185, 84, .34) !important;
+  color: var(--v-in) !important;
+  font: inherit;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+html body #budgetOverlay .v-bm-rec-hint.is-warn .v-bm-rec-hint-fill {
+  background: rgba(255, 190, 85, .16) !important;
+  border-color: rgba(255, 190, 85, .40) !important;
+  color: var(--v-xfer) !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html body #budgetOverlay .v-bm-rec-hint-fill { transition: transform .12s ease; }
+  html body #budgetOverlay .v-bm-rec-hint-fill:active { transform: scale(.95); }
 }

@@ -106,8 +106,8 @@ function isCategoryManualBudgeted(cat, month=monthKey(todayISO())){
   if(!cat || !Array.isArray(budgets)) return false;
   return budgets.some(b => b && b.enabled !== false && b.period === "monthly" && b.month === month && (b.kind || "expense") === "expense" && (b.categories || []).includes(cat));
 }
-function countRecurringForMonth(r, month){
-  if(!r || r.status !== "active" || !r.includeInBudget || !r.category || !(toCents(r.amount) > 0) || !/^\d{4}-\d{2}$/.test(String(month || ""))) return 0;
+function countRecurringForMonth(r, month, requireAuto = true){
+  if(!r || r.status !== "active" || (requireAuto && !r.includeInBudget) || !r.category || !(toCents(r.amount) > 0) || !/^\d{4}-\d{2}$/.test(String(month || ""))) return 0;
   const mStart = month + "-01", mEnd = month + "-" + String(getDaysInMonth(month)).padStart(2, "0");
   const paidCount = entries.filter(e => e && e.type === "expense" && e.recurringId === r.id && isValidISODate(e.date) && monthKey(e.date) === month).length;
   let schedCount = 0;
@@ -143,6 +143,30 @@ function getAutoRecurringBudgets(month=monthKey(todayISO())){
     id: `auto-rec:${month}:${cat}`, kind: "expense", category: cat, categories: [cat], name: cat,
     amount: Math.round(g.cents) / 100, period: "monthly", month, enabled: true, autoRecurring: true, autoNames: g.names
   }));
+}
+function getRecurringBudgetHint(cats, month=monthKey(todayISO())){
+  if(!Array.isArray(cats) || !cats.length || !/^\d{4}-\d{2}$/.test(String(month || ""))) return { total: 0, autoTotal: 0, items: [] };
+  const catSet = new Set(cats.filter(Boolean));
+  if(!catSet.size) return { total: 0, autoTotal: 0, items: [] };
+  let totalCents = 0, autoCents = 0;
+  const items = [];
+  getActiveRecurring().forEach(r => {
+    if(!r || !r.category || !catSet.has(r.category)) return;
+    const count = countRecurringForMonth(r, month, false);
+    if(count <= 0) return;
+    const cents = toCents(r.amount) * count;
+    totalCents += cents;
+    if(r.includeInBudget) autoCents += cents;
+    items.push({
+      id: r.id,
+      name: r.name || r.category,
+      category: r.category,
+      amount: Math.round(cents) / 100,
+      count,
+      includeInBudget: !!r.includeInBudget
+    });
+  });
+  return { total: Math.round(totalCents) / 100, autoTotal: Math.round(autoCents) / 100, items };
 }
 
 // ===== Phase 5: Cash Flow Forecast — PURE CALCULATION, read-only =====

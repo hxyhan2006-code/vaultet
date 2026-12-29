@@ -54,6 +54,7 @@ function setBudgetFormOpen(open, opts = {}){
   }else if(opts.scroll && card){
     card.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
+  updateBudgetRecurringHint();
 }
 window.vaultetCloseBudgetForm = () => {
   setBudgetFormOpen(false);
@@ -72,6 +73,7 @@ function updateBudgetKindUI(){
   if(amtInput) amtInput.placeholder = budgetFormKind === "saving" ? "เช่น 3000" : "เช่น 5000";
   const catLabel = document.getElementById("budgetCatLabel");
   if(catLabel) catLabel.textContent = budgetFormKind === "saving" ? "เลือกหมวดออม (เลือกได้หลายอัน)" : "เลือกหมวดรายจ่าย (เลือกได้หลายอัน)";
+  updateBudgetRecurringHint();
 }
 function renderBudgetCategorySelect(selected){
   const el = document.getElementById("budgetCategoryInput");
@@ -81,9 +83,53 @@ function renderBudgetCategorySelect(selected){
   el.innerHTML = cats.map(c =>
     `<label class="v-check"><input type="checkbox" value="${escapeHtml(c)}" ${sel.has(c) ? "checked" : ""} /><span>${escapeHtml(c)}</span></label>`
   ).join("");
+  updateBudgetRecurringHint();
 }
 function getBudgetSelectedCats(){
   return Array.from(document.querySelectorAll("#budgetCategoryInput input:checked")).map(x => x.value);
+}
+function updateBudgetRecurringHint(){
+  const el = document.getElementById("budgetRecurringHint");
+  if(!el) return;
+  if(!budgetFormOpen || budgetFormKind !== "expense" || typeof getRecurringBudgetHint !== "function"){
+    el.hidden = true; el.innerHTML = ""; el.classList.remove("is-warn"); return;
+  }
+  const cats = getBudgetSelectedCats();
+  const month = document.getElementById("budgetMonthInput")?.value || monthKey(todayISO());
+  const hint = getRecurringBudgetHint(cats, month);
+  if(!hint || !(hint.total > 0) || !hint.items.length){
+    el.hidden = true; el.innerHTML = ""; el.classList.remove("is-warn"); return;
+  }
+  const raw = (document.getElementById("budgetAmountInput")?.value || "").trim();
+  const num = raw === "" ? NaN : Number(raw);
+  const hasAmt = raw !== "" && Number.isFinite(num) && num >= 0;
+  const totalC = toCents(hint.total);
+  const amtC = hasAmt ? toCents(num) : NaN;
+  const isWarn = hasAmt && amtC < totalC;
+  const names = hint.items.map(it => it.count > 1 ? `${it.name} ×${it.count}` : it.name);
+  const shown = names.slice(0, 4).join(", ") + (names.length > 4 ? ` และอีก ${names.length - 4} รายการ` : "");
+  let mainTxt, subTxt;
+  if(isWarn){
+    mainTxt = `งบที่กรอกน้อยกว่าบิลประจำ (฿${fmt(hint.total)})`;
+    subTxt = `บิลเดือนนี้: ${shown} · ขาดอีก ฿${fmt(Math.round(totalC - amtC) / 100)}`;
+  }else{
+    mainTxt = `หมวดที่เลือกมีบิลประจำเดือนนี้ ฿${fmt(hint.total)}`;
+    if(hasAmt){
+      const extra = Math.round(amtC - totalC) / 100;
+      subTxt = extra > 0 ? `${shown} · เหลือเผื่อใช้เพิ่ม ฿${fmt(extra)}` : `${shown} · พอดีกับยอดบิลประจำ`;
+    }else{
+      subTxt = hint.autoTotal > 0 ? `${shown} · ถ้าตั้งงบเองจะใช้ยอดที่กรอกแทนงบอัตโนมัติ` : shown;
+    }
+  }
+  const icPath = isWarn
+    ? '<path d="M12 9v4"/><circle cx="12" cy="17" r=".8" fill="currentColor"/><path d="M10.3 3.9 2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>'
+    : FALLBACK_REC_ICON;
+  const fillBtn = (isWarn || !hasAmt)
+    ? `<button type="button" class="v-bm-rec-hint-fill" data-fill-amt="${hint.total}">ใช้ยอดบิล ฿${fmt(hint.total)}</button>`
+    : "";
+  el.classList.toggle("is-warn", isWarn);
+  el.innerHTML = `<span class="v-bm-rec-hint-ic" aria-hidden="true"><svg viewBox="0 0 24 24">${icPath}</svg></span><div class="v-bm-rec-hint-body"><div class="v-bm-rec-hint-main">${escapeHtml(mainTxt)}</div><div class="v-bm-rec-hint-sub">${escapeHtml(subTxt)}</div>${fillBtn}</div>`;
+  el.hidden = false;
 }
 function openBudgetManager(){
   budgetEditingId = null;
@@ -377,6 +423,16 @@ document.getElementById("saveBudgetBtn")?.addEventListener("click", () => {
   renderBudgetManager();
   render();
   showToast("บันทึกแล้ว");
+});
+
+document.getElementById("budgetCategoryInput")?.addEventListener("change", updateBudgetRecurringHint);
+document.getElementById("budgetAmountInput")?.addEventListener("input", updateBudgetRecurringHint);
+document.getElementById("budgetRecurringHint")?.addEventListener("click", e => {
+  const btn = e.target.closest(".v-bm-rec-hint-fill");
+  if(!btn) return;
+  const inp = document.getElementById("budgetAmountInput");
+  if(inp){ inp.value = btn.dataset.fillAmt || ""; inp.focus(); }
+  updateBudgetRecurringHint();
 });
 
 registerViewRenderer("home", renderBudgetDashboard);
