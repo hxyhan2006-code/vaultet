@@ -254,15 +254,51 @@ function backupStamp(){ const d=new Date(), p=n=>String(n).padStart(2,"0"); retu
   }catch(e){}
 })();
 
+function isVaultetPayloadEmpty(payload){
+  if(!payload) return true;
+  const hasEntries = Array.isArray(payload.entries) && payload.entries.length > 0;
+  const hasRealAccounts = Array.isArray(payload.accounts) && payload.accounts.some(a => a && ((a.id !== UNASSIGNED_ACCOUNT_ID && a.name !== "ไม่ระบุบัญชี") || Number(a.initialBalance || 0) !== 0));
+  const hasOther = [payload.reservedItems, payload.loans, payload.recurringExpenses, payload.debts, payload.budgets].some(arr => Array.isArray(arr) && arr.length > 0);
+  let hasGoals = false;
+  try{ const g = JSON.parse(localStorage.getItem("vaultet_goals_v1") || "[]"); hasGoals = Array.isArray(g) && g.length > 0; }catch(_){}
+  return !hasEntries && !hasRealAccounts && !hasOther && !hasGoals;
+}
+async function gdriveFindLatestBackupFile(token){
+  const q = encodeURIComponent(`name='${GDRIVE_BACKUP_FILENAME}' and trashed=false`);
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime,size)&pageSize=20`, {
+    headers: { "Authorization": "Bearer " + token }
+  });
+  if(!res.ok) throw new Error("list_failed_" + res.status);
+  const files = ((await res.json()).files || []).filter(f => f && f.id);
+  if(!files.length) return null;
+  files.sort((a, b) => {
+    const ta = Date.parse(a.modifiedTime || "") || 0;
+    const tb = Date.parse(b.modifiedTime || "") || 0;
+    if(tb !== ta) return tb - ta;
+    return (Number(b.size) || 0) - (Number(a.size) || 0);
+  });
+  return files[0];
+}
 // สร้าง/อัปเดตไฟล์ backup เดิมบน Drive (multipart upload ตาม Drive API v3) — คืน Drive file object เมื่อสำเร็จ
 async function gdriveUploadBackup(opts){
   const interactive = !!(opts && opts.interactive);
   const payload = buildBackupPayload();
+  const localEmpty = isVaultetPayloadEmpty(payload);
   const initialFileId = localStorage.getItem(GDRIVE_FILE_ID_KEY);
   // กันข้อมูลในเครื่องว่าง (เช่น ล้างเบราว์เซอร์) ไปทับไฟล์สำรองดีๆ บน Drive
-  if(initialFileId && !payload.entries.length && !payload.accounts.length) throw new Error("empty_state_guard");
-  const uploadOnce = async (token, allow404Recreate) => {
-    const fileId = localStorage.getItem(GDRIVE_FILE_ID_KEY);
+  if(initialFileId && localEmpty) throw new Error("empty_state_guard");
+  const uploadOnce = async (token, allow404Recreate, allowSearch) => {
+    let fileId = localStorage.getItem(GDRIVE_FILE_ID_KEY);
+    if(!fileId && allowSearch){
+      const existing = await gdriveFindLatestBackupFile(token);
+      if(existing && existing.id){
+        fileId = existing.id;
+        localStorage.setItem(GDRIVE_FILE_ID_KEY, fileId);
+        if(typeof refreshGDriveStatus === "function") try{ refreshGDriveStatus(); }catch(_){}
+        try{ document.dispatchEvent(new CustomEvent("vaultet-gdrive-status")); }catch(_){}
+        if(localEmpty) throw new Error("empty_state_guard");
+      }
+    }
     const metadata = fileId ? {} : { name: GDRIVE_BACKUP_FILENAME, mimeType: "application/json" };
     const boundary = "finance_tracker_backup_boundary";
     const body =
@@ -280,7 +316,7 @@ async function gdriveUploadBackup(opts){
     if(!res.ok){
       if(res.status === 404 && fileId && allow404Recreate){
         localStorage.removeItem(GDRIVE_FILE_ID_KEY);
-        return await uploadOnce(token, false);
+        return await uploadOnce(token, false, false);
       }
       throw new Error("upload_failed_" + res.status);
     }
@@ -297,12 +333,12 @@ async function gdriveUploadBackup(opts){
   };
   let token = await ensureGDriveToken({ interactive });
   try{
-    return await uploadOnce(token, true);
+    return await uploadOnce(token, true, true);
   }catch(e){
     if(interactive && /_401\b/.test(gdriveErrorCode(e))){
       gdriveAccessToken = null; gdriveAccessTokenExpiry = 0; gdriveNeedsConsent = true;
       token = await requestGDriveToken("consent");
-      return await uploadOnce(token, true);
+      return await uploadOnce(token, true, true);
     }
     throw e;
   }
@@ -310,23 +346,38 @@ async function gdriveUploadBackup(opts){
 // ดึงไฟล์ backup ล่าสุดกลับมาจาก Drive เป็น object เดียวกับที่ import ไฟล์ธรรมดาใช้
 async function gdriveDownloadBackup(opts){
   const interactive = !!(opts && opts.interactive);
-  const fileId = localStorage.getItem(GDRIVE_FILE_ID_KEY);
-  if(!fileId) throw new Error("no_backup_file_yet");
-  const downloadOnce = async (token) => {
+  const downloadOnce = async (token, allowSearchFallback) => {
+    let fileId = localStorage.getItem(GDRIVE_FILE_ID_KEY);
+    let searched = false;
+    if(!fileId){
+      const found = await gdriveFindLatestBackupFile(token);
+      if(!found || !found.id) throw new Error("no_backup_file_yet");
+      fileId = found.id;
+      searched = true;
+      localStorage.setItem(GDRIVE_FILE_ID_KEY, fileId);
+      if(typeof refreshGDriveStatus === "function") try{ refreshGDriveStatus(); }catch(_){}
+      try{ document.dispatchEvent(new CustomEvent("vaultet-gdrive-status")); }catch(_){}
+    }
     const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
       headers: { "Authorization": "Bearer " + token }
     });
-    if(!res.ok) throw new Error("download_failed_" + res.status);
+    if(!res.ok){
+      if(res.status === 404 && !searched && allowSearchFallback){
+        localStorage.removeItem(GDRIVE_FILE_ID_KEY);
+        return await downloadOnce(token, false);
+      }
+      throw new Error("download_failed_" + res.status);
+    }
     return await res.json();
   };
   let token = await ensureGDriveToken({ interactive });
   try{
-    return await downloadOnce(token);
+    return await downloadOnce(token, true);
   }catch(e){
     if(interactive && /_401\b/.test(gdriveErrorCode(e))){
       gdriveAccessToken = null; gdriveAccessTokenExpiry = 0; gdriveNeedsConsent = true;
       token = await requestGDriveToken("consent");
-      return await downloadOnce(token);
+      return await downloadOnce(token, true);
     }
     throw e;
   }

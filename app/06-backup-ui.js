@@ -387,7 +387,7 @@ function refreshGDriveStatus(){
   document.getElementById("gdriveConnectBtn").style.display = clientId ? "block" : "none";
   document.getElementById("gdriveDisconnectBtn").style.display = (clientId || fileId) ? "block" : "none";
   document.getElementById("gdriveSyncNowBtn").disabled = !clientId;
-  document.getElementById("gdriveRestoreBtn").disabled = !fileId;
+  document.getElementById("gdriveRestoreBtn").disabled = !clientId;
   const autoOn=localStorage.getItem(GDRIVE_AUTOSYNC_KEY)==="1";
   const tokenReady=!!(gdriveAccessToken && Date.now()<gdriveAccessTokenExpiry);
   document.getElementById("gdriveAutoSyncToggle").checked = autoOn;
@@ -405,12 +405,26 @@ document.getElementById("saveGDriveClientIdBtn").addEventListener("click", () =>
   gdriveTokenClient = null; // บังคับสร้าง token client ใหม่ด้วย client id ล่าสุด
   initGDriveTokenClient();
   refreshGDriveStatus();
-  showToast("บันทึก Client ID แล้ว — กด \"เชื่อมต่อ Google Drive\" ต่อได้เลย");
+  try{ document.dispatchEvent(new CustomEvent("vaultet-gdrive-status")); }catch(_){}
+  showToast(isVaultetPayloadEmpty(buildBackupPayload())
+    ? 'บันทึก Client ID แล้ว — กด "กู้คืนจาก Drive" หรือ "เชื่อมต่อ Google Drive" ได้เลย'
+    : 'บันทึก Client ID แล้ว — กด "เชื่อมต่อ Google Drive" ต่อได้เลย');
 });
 document.getElementById("gdriveConnectBtn").addEventListener("click", async () => {
   if(!localStorage.getItem(GDRIVE_CLIENT_ID_KEY)){ showToast("ใส่ Client ID แล้วกดบันทึกก่อน"); return; }
   try{
-    await requestGDriveToken("consent"); // ต้องมี user gesture (มาจาก click นี้แหละ) ถึงจะเปิด popup ได้
+    const token = await requestGDriveToken("consent"); // ต้องมี user gesture (มาจาก click นี้แหละ) ถึงจะเปิด popup ได้
+    if(isVaultetPayloadEmpty(buildBackupPayload())){
+      const existing = await gdriveFindLatestBackupFile(token);
+      if(existing && existing.id){
+        localStorage.setItem(GDRIVE_FILE_ID_KEY, existing.id);
+        refreshGDriveStatus();
+        try{ document.dispatchEvent(new CustomEvent("vaultet-gdrive-status")); }catch(_){}
+        const data = await gdriveDownloadBackup({ interactive: true });
+        promptRestore(data, "Google Drive");
+        return;
+      }
+    }
     await runGDriveSync(false); // สำรองครั้งแรกทันทีหลังเชื่อมต่อสำเร็จ เพื่อสร้างไฟล์บน Drive และยืนยันว่าเชื่อมต่อได้จริง
     refreshGDriveStatus();
   }catch(e){
@@ -438,6 +452,7 @@ document.getElementById("gdriveSyncNowBtn").addEventListener("click", async () =
 document.getElementById("gdriveRestoreBtn").addEventListener("click", async () => {
   try{
     const data = await gdriveDownloadBackup({ interactive: true });
+    refreshGDriveStatus();
     promptRestore(data, "Google Drive");
   }catch(e){
     showToast(gdriveErrorText(e, "restore"), { tone: gdriveErrorCode(e) === "popup_closed" ? "info" : "err" });

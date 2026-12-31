@@ -294,6 +294,146 @@ ok('ds142: stale fileId 404 recreates backup file via POST and saves new id', d1
 ok('ds142: expired token 401 clears token, prompts consent, and retries upload', d142_rest.ok401);
 ok('ds142: popup_closed shows info toast without retry; popup_blocked warns & forces next consent', d142_rest.closedOk && d142_rest.blockedOk);
 ok('ds142: interactive restore falls back to consent and returns backup JSON', d142_rest.restoreOk);
+// ds148: cross-device Drive auto-discovery, modifiedTime ordering, 404 fallback, upload reuse, empty-device guard & connect restore
+const d148 = await pg.evaluate(async () => {
+  const realFetch = window.fetch.bind(window);
+  const realGoogle = window.google;
+  const bakEntries = entries.slice(), bakAccounts = accounts.slice();
+  const bakBudgets = budgets.slice(), bakDebts = debts.slice(), bakLoans = loans.slice(), bakRec = recurringExpenses.slice(), bakRes = reservedItems.slice();
+  const bakGoals = localStorage.getItem('vaultet_goals_v1');
+  const bakCid = localStorage.getItem(GDRIVE_CLIENT_ID_KEY), bakFid = localStorage.getItem(GDRIVE_FILE_ID_KEY), bakLast = localStorage.getItem(GDRIVE_LAST_SYNC_KEY);
+  const st = { uploads: [], lists: 0, stored: '', prompts: [] };
+  const remoteBackup = {
+    backupSchemaVersion: 3, app: 'Vaultet', exportedAt: '2026-12-31T10:00:00Z',
+    entries: [{ id: 'e_drive', type: 'expense', amount: 120, category: 'กิน', note: 'จาก Drive', date: todayISO(), accountId: 'a1' }],
+    accounts: [{ id: 'a1', name: 'กสิกร', initialBalance: 2000 }],
+    reservedItems: [], loans: [], recurringExpenses: [], debts: [], budgets: []
+  };
+  window.google = { accounts: { oauth2: { initTokenClient: (cfg) => {
+    const cli = {
+      callback: cfg.callback,
+      requestAccessToken: ({ prompt }) => {
+        st.prompts.push(prompt);
+        setTimeout(() => cli.callback({ access_token: 'tok_148', expires_in: 3600 }), 10);
+      }
+    };
+    return cli;
+  } } } };
+  window.fetch = (url, opts) => {
+    const u = String(url);
+    const m = (opts && opts.method) || 'GET';
+    if (u.includes('drive/v3/files?q=')) {
+      st.lists++;
+      return Promise.resolve(new Response(JSON.stringify({
+        files: [
+          { id: 'f_older_big', modifiedTime: '2026-12-20T10:00:00Z', size: '99999' },
+          { id: 'f_newest_small', modifiedTime: '2026-12-31T10:00:00Z', size: '5000' }
+        ]
+      }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    }
+    if (u.includes('drive/v3/files/f_gone?alt=media')) {
+      return Promise.resolve(new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } }));
+    }
+    if (u.includes('upload/drive/v3/files')) {
+      st.uploads.push({ method: m, url: u });
+      const parts = String((opts && opts.body) || '').split('--finance_tracker_backup_boundary');
+      const payloadPart = parts[2] || '';
+      const idx = payloadPart.indexOf('\r\n\r\n');
+      st.stored = idx >= 0 ? payloadPart.slice(idx + 4).trim() : '{}';
+      return Promise.resolve(new Response(JSON.stringify({ id: 'f_newest_small' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    }
+    if (u.includes('drive/v3/files/f_newest_small?alt=media')) {
+      const body = st.stored || JSON.stringify(remoteBackup);
+      return Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }));
+    }
+    return realFetch(url, opts);
+  };
+  try {
+    gdriveTokenClient = null; gdriveAccessToken = 'tok_148'; gdriveAccessTokenExpiry = Date.now() + 600000; gdriveNeedsConsent = false;
+    localStorage.setItem(GDRIVE_CLIENT_ID_KEY, 'cid_148');
+    localStorage.removeItem(GDRIVE_FILE_ID_KEY);
+    refreshGDriveStatus();
+    // (a) restore button enabled with Client ID alone
+    const aOk = !document.getElementById('gdriveRestoreBtn').disabled;
+
+    // (b) download without fileId discovers newest backup by modifiedTime (not largest)
+    st.lists = 0; st.uploads = []; st.stored = '';
+    const dl1 = await gdriveDownloadBackup({ interactive: true });
+    const bOk = st.lists === 1 && localStorage.getItem(GDRIVE_FILE_ID_KEY) === 'f_newest_small' && dl1.entries?.[0]?.id === 'e_drive';
+
+    // (c) download with stale 404 fileId falls back to search and updates fileId
+    st.lists = 0; st.stored = '';
+    localStorage.setItem(GDRIVE_FILE_ID_KEY, 'f_gone');
+    const dl2 = await gdriveDownloadBackup({ interactive: true });
+    const cOk = st.lists === 1 && localStorage.getItem(GDRIVE_FILE_ID_KEY) === 'f_newest_small' && dl2.entries?.[0]?.id === 'e_drive';
+
+    // (d) upload without fileId on device with real data reuses existing file via PATCH (no POST duplicate)
+    st.lists = 0; st.uploads = []; st.stored = '';
+    localStorage.removeItem(GDRIVE_FILE_ID_KEY);
+    await gdriveUploadBackup({ interactive: true });
+    const dOk = st.lists === 1 && st.uploads.length === 1 && st.uploads[0].method === 'PATCH' && st.uploads[0].url.includes('/f_newest_small?') && localStorage.getItem(GDRIVE_FILE_ID_KEY) === 'f_newest_small';
+
+    // (e) empty device (with default ไม่ระบุบัญชี account) without fileId discovers backup and throws empty_state_guard without uploading
+    entries = []; accounts = [{ id: UNASSIGNED_ACCOUNT_ID, name: 'ไม่ระบุบัญชี', initialBalance: 0 }];
+    budgets = []; debts = []; loans = []; recurringExpenses = []; reservedItems = [];
+    localStorage.removeItem('vaultet_goals_v1');
+    localStorage.removeItem(GDRIVE_FILE_ID_KEY);
+    st.lists = 0; st.uploads = []; st.stored = '';
+    let guardErr = '';
+    try { await gdriveUploadBackup({ interactive: true }); } catch (e) { guardErr = gdriveErrorCode(e); }
+    const eOk = guardErr === 'empty_state_guard' && st.lists === 1 && st.uploads.length === 0 && localStorage.getItem(GDRIVE_FILE_ID_KEY) === 'f_newest_small';
+
+    // (f) clicking #gdriveConnectBtn on empty device without fileId finds backup and opens restore modal instead of uploading
+    localStorage.removeItem(GDRIVE_FILE_ID_KEY);
+    gdriveAccessToken = null; gdriveAccessTokenExpiry = 0;
+    st.lists = 0; st.uploads = []; st.stored = ''; st.prompts = [];
+    window.__d148Cleanup = () => {
+      window.fetch = realFetch; window.google = realGoogle;
+      entries = bakEntries; accounts = bakAccounts;
+      budgets = bakBudgets; debts = bakDebts; loans = bakLoans; recurringExpenses = bakRec; reservedItems = bakRes;
+      if (bakGoals === null) localStorage.removeItem('vaultet_goals_v1'); else localStorage.setItem('vaultet_goals_v1', bakGoals);
+      if (bakCid === null) localStorage.removeItem(GDRIVE_CLIENT_ID_KEY); else localStorage.setItem(GDRIVE_CLIENT_ID_KEY, bakCid);
+      if (bakFid === null) localStorage.removeItem(GDRIVE_FILE_ID_KEY); else localStorage.setItem(GDRIVE_FILE_ID_KEY, bakFid);
+      if (bakLast === null) localStorage.removeItem(GDRIVE_LAST_SYNC_KEY); else localStorage.setItem(GDRIVE_LAST_SYNC_KEY, bakLast);
+      gdriveTokenClient = null; gdriveAccessToken = null; gdriveAccessTokenExpiry = 0; gdriveNeedsConsent = false; gdriveLastAutoError = '';
+      refreshGDriveStatus();
+    };
+    window.__d148State = st;
+    document.getElementById('vSetDrive').click();
+    document.getElementById('gdriveConnectBtn').click();
+    return { aOk, bOk, cOk, dOk, eOk };
+  } catch (err) {
+    window.fetch = realFetch; window.google = realGoogle;
+    entries = bakEntries; accounts = bakAccounts;
+    budgets = bakBudgets; debts = bakDebts; loans = bakLoans; recurringExpenses = bakRec; reservedItems = bakRes;
+    if (bakGoals === null) localStorage.removeItem('vaultet_goals_v1'); else localStorage.setItem('vaultet_goals_v1', bakGoals);
+    if (bakCid === null) localStorage.removeItem(GDRIVE_CLIENT_ID_KEY); else localStorage.setItem(GDRIVE_CLIENT_ID_KEY, bakCid);
+    if (bakFid === null) localStorage.removeItem(GDRIVE_FILE_ID_KEY); else localStorage.setItem(GDRIVE_FILE_ID_KEY, bakFid);
+    if (bakLast === null) localStorage.removeItem(GDRIVE_LAST_SYNC_KEY); else localStorage.setItem(GDRIVE_LAST_SYNC_KEY, bakLast);
+    gdriveTokenClient = null; gdriveAccessToken = null; gdriveAccessTokenExpiry = 0; gdriveNeedsConsent = false; gdriveLastAutoError = '';
+    return { aOk: false, bOk: false, cOk: false, dOk: false, eOk: false, err: String(err && err.message || err) };
+  }
+});
+await pg.waitForSelector('#rsCancel', { timeout: 5000 }).catch(() => null);
+const d148_f = await pg.evaluate(() => {
+  const btn = document.getElementById('rsCancel');
+  const txt = btn ? (btn.parentElement?.textContent || '') : '';
+  const st = window.__d148State || { uploads: [], prompts: [] };
+  const fid = localStorage.getItem(GDRIVE_FILE_ID_KEY);
+  const fOk = !!btn && txt.includes('กู้คืนข้อมูลจาก Google Drive') && st.uploads.length === 0 && st.prompts.includes('consent') && fid === 'f_newest_small';
+  if (btn) btn.click();
+  if (window.__d148Cleanup) window.__d148Cleanup();
+  delete window.__d148Cleanup;
+  delete window.__d148State;
+  return fOk;
+});
+await closeAll();
+ok('ds148: #gdriveRestoreBtn enabled whenever Client ID is set', d148.aOk);
+ok('ds148: download without fileId discovers newest Drive backup by modifiedTime', d148.bOk);
+ok('ds148: download with 404 stale fileId falls back to search and updates id', d148.cOk);
+ok('ds148: upload without fileId reuses existing backup via PATCH (no duplicate POST)', d148.dOk);
+ok('ds148: empty device with default account triggers empty_state_guard without upload', d148.eOk);
+ok('ds148: connecting on empty device opens restore modal without creating empty file', d148_f);
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

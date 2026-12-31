@@ -493,17 +493,6 @@
   }
   new MutationObserver(()=>injectDca()).observe(document.body,{childList:true,subtree:true});
   /* ---------- กู้ข้อมูลจาก Drive ตอนแอปว่าง ---------- */
-  async function findBackup(){
-    const token=await ensureGDriveToken({interactive:true});
-    const q=encodeURIComponent("name='"+GDRIVE_BACKUP_FILENAME+"' and trashed=false");
-    const r=await fetch('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id,modifiedTime,size)&pageSize=20',{headers:{Authorization:'Bearer '+token}});
-    if(!r.ok)throw new Error('list_'+r.status);
-    const fs=(await r.json()).files||[]; if(!fs.length)return null;
-    fs.sort((a,b)=>(+b.size||0)-(+a.size||0)); const f=fs[0];
-    const d=await fetch('https://www.googleapis.com/drive/v3/files/'+f.id+'?alt=media',{headers:{Authorization:'Bearer '+token}});
-    if(!d.ok)throw new Error('dl_'+d.status);
-    return {id:f.id,data:await d.json(),n:fs.length};
-  }
   function showRestoreBar(){
     if(document.getElementById('vaultRestoreBar'))return;
     const b=document.createElement('div'); b.id='vaultRestoreBar';
@@ -520,10 +509,9 @@
     };
     b.querySelector('.go').onclick=async()=>{
       try{
-        const r=await findBackup();
-        if(!r){showToast('ไม่พบไฟล์สำรองใน Drive');return;}
-        localStorage.setItem(GDRIVE_FILE_ID_KEY,r.id); b.remove();
-        promptRestore(r.data,'Google Drive');
+        const data=await gdriveDownloadBackup({interactive:true});
+        b.remove();
+        promptRestore(data,'Google Drive');
       }catch(e){showToast(gdriveErrorText(e,'restore'),{tone:gdriveErrorCode(e)==='popup_closed'?'info':'err'});}
     };
     let active=false, pid=null, sx=0, sy=0, dx=0, dy=0, axis=null, moved=false;
@@ -571,6 +559,6 @@
   }
   setTimeout(()=>{try{
     if(sessionStorage.getItem('vaultet_restore_bar_x'))return;
-    if(entries.length===0&&accounts.filter(a=>a.name!=='ไม่ระบุบัญชี').length===0&&localStorage.getItem(GDRIVE_CLIENT_ID_KEY))showRestoreBar();
+    if((typeof isVaultetPayloadEmpty==='function'?isVaultetPayloadEmpty(buildBackupPayload()):(entries.length===0&&accounts.filter(a=>a.name!=='ไม่ระบุบัญชี').length===0))&&localStorage.getItem(GDRIVE_CLIENT_ID_KEY))showRestoreBar();
   }catch(_){}},1600);
 })();
