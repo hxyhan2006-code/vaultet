@@ -267,21 +267,51 @@ function aiActionParts(a){
   if(a.type==="set_budget") return {k:"edit",title:a.kind==="saving"?"ตั้งเป้าออม":"ตั้งงบ",detail:`${nm} · ${ml} · ฿${fmt(a.amount)}`};
   return {k:"edit",title:"ปรับการตั้งค่า",detail:describeAiAction(a)};
 }
+function isAiBatchSafeAction(a){
+  return !!(a && a.status === "pending" && a.type !== "delete_entry" && a.type !== "delete_budget");
+}
 function renderAiActionCard(m,idx){
   if(!Array.isArray(m.actions)||!m.actions.length) return "";
   const st={done:a=>a.__k==="del"?"ลบแล้ว":a.__k==="add"?"เพิ่มแล้ว":"ทำแล้ว",cancelled:()=>"ยกเลิกแล้ว",revised:()=>"รอคุณพิมพ์ข้อเสนอด้านล่าง",undone:()=>"ย้อนกลับแล้ว",failed:()=>"ทำไม่ได้"};
   const btn=(op,ai,t,cls)=>`<button type="button" class="v-act-btn ${cls||""}" data-aiact="${op}" data-mi="${idx}" data-ai="${ai}">${t}</button>`;
+  const safeCount=m.actions.filter(isAiBatchSafeAction).length;
+  const hasPendingDel=m.actions.some(a=>a&&a.status==="pending"&&(a.type==="delete_entry"||a.type==="delete_budget"));
+  const batchLabel=(safeCount===m.actions.length&&!hasPendingDel)
+    ? `ยืนยันทั้งหมด (${safeCount} รายการ)`
+    : `ยืนยันที่เหลือ (${safeCount} รายการ)`;
+  const batchHtml=safeCount>=2
+    ? `<div class="v-act-batch"><button type="button" class="v-act-batch-btn" data-aiact="ok-all" data-mi="${idx}">${batchLabel}</button>${hasPendingDel?`<div class="v-act-batch-note">รายการลบต้องกดยืนยันทีละใบ</div>`:""}</div>`
+    : "";
   return `<div class="v-act-list">${m.actions.map((a,ai)=>{
     const p=aiActionParts(a); a.__k=p.k;
     const ic=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${AI_ACT_SVG[p.k]||AI_ACT_SVG.edit}</svg>`;
     const status=st[a.status]?st[a.status](a):"";
-    return `<div class="v-act-card ${a.status!=="pending"?"is-"+a.status:""}"><div class="v-act-head"><span class="v-act-ic ${p.k}">${ic}</span><div class="v-act-txt"><div class="v-act-title">${escapeHtml(p.title)}</div><div class="v-act-detail">${escapeHtml(p.detail)}</div></div></div>${a.msg?`<div class="v-act-msg">${escapeHtml(a.msg)}</div>`:""}${a.status==="pending"?`<div class="v-act-row">${btn("ok",ai,p.k==="del"?"ลบ":"ยืนยัน",p.k==="del"?"danger":"primary")}${btn("no",ai,"ยกเลิก","")}${btn("rev",ai,"เสนอแก้","link")}</div>`:`<div class="v-act-row"><span class="v-act-status">${status}</span>${a.status==="done"?btn("undo",ai,"ย้อนกลับ","link"):""}</div>`}</div>`;}).join("")}</div>`;
+    return `<div class="v-act-card ${a.status!=="pending"?"is-"+a.status:""}"><div class="v-act-head"><span class="v-act-ic ${p.k}">${ic}</span><div class="v-act-txt"><div class="v-act-title">${escapeHtml(p.title)}</div><div class="v-act-detail">${escapeHtml(p.detail)}</div></div></div>${a.msg?`<div class="v-act-msg">${escapeHtml(a.msg)}</div>`:""}${a.status==="pending"?`<div class="v-act-row">${btn("ok",ai,p.k==="del"?"ลบ":"ยืนยัน",p.k==="del"?"danger":"primary")}${btn("no",ai,"ยกเลิก","")}${btn("rev",ai,"เสนอแก้","link")}</div>`:`<div class="v-act-row"><span class="v-act-status">${status}</span>${a.status==="done"?btn("undo",ai,"ย้อนกลับ","link"):""}</div>`}</div>`;}).join("")}${batchHtml}</div>`;
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest&&e.target.closest("[data-aiact]"); if(!b) return;
   e.preventDefault(); e.stopPropagation();
   try{
-    const op=b.dataset.aiact, mi=Number(b.dataset.mi), ai=Number(b.dataset.ai), cid=loadAllChats().activeId, h=loadAIChatHistory(), a=h[mi]&&h[mi].actions&&h[mi].actions[ai];
+    const op=b.dataset.aiact, mi=Number(b.dataset.mi), cid=loadAllChats().activeId, h=loadAIChatHistory(), acts=h[mi]&&h[mi].actions;
+    if(op==="ok-all"){
+      if(!Array.isArray(acts)){ showToast("ไม่พบข้อเสนอนี้แล้ว"); return; }
+      let okN=0, failN=0;
+      acts.forEach(x=>{
+        if(!isAiBatchSafeAction(x)) return;
+        const r=executeAiAction(x);
+        if(r.ok){ x.status="done"; x.undo=r.undo; okN++; }
+        else{ x.status="failed"; x.msg=r.msg; failN++; }
+      });
+      if(!okN&&!failN){ showToast("ไม่มีรายการที่รอยืนยันแล้ว"); return; }
+      if(okN&&!failN) showToast(`ปรับระบบครบ ${okN} รายการแล้ว`, { tone: "ok" });
+      else if(okN&&failN) showToast(`ทำสำเร็จ ${okN} รายการ · ไม่สำเร็จ ${failN} รายการ`, { tone: "warn" });
+      else showToast(`ทำไม่สำเร็จ ${failN} รายการ`, { tone: "err" });
+      saveAIChatHistoryForChat(cid,h);
+      renderAiChatBubbles({ preserveScroll: true });
+      try{ render(); }catch(err){ console.error("render after ai action",err); }
+      return;
+    }
+    const ai=Number(b.dataset.ai), a=acts&&acts[ai];
     if(!a){ showToast("ไม่พบข้อเสนอนี้แล้ว"); return; }
     if(op==="ok"&&a.status==="pending"){ const r=executeAiAction(a); if(r.ok){a.status="done";a.undo=r.undo;showToast("ปรับระบบแล้ว");}else{a.status="failed";a.msg=r.msg;showToast(r.msg||"ทำไม่สำเร็จ");} }
     else if(op==="no"&&a.status==="pending"){ a.status="cancelled"; }

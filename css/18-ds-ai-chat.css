@@ -51,13 +51,27 @@ html body .v-act-btn { min-height: 36px; padding: 0 15px; border-radius: 999px; 
 html body .v-act-btn.danger { background: rgba(255,107,96,.16) !important; border-color: rgba(255,107,96,.38) !important; color: var(--v-out) !important; -webkit-text-fill-color: var(--v-out) !important; }
 html body .v-act-btn.link { text-decoration: none; font-weight: 500; }
 
+/* ds151: ปุ่มยืนยันทั้งหมดใต้ชุดการ์ดข้อเสนอ AI (ไม่รวมรายการลบ) */
+html body .v-act-batch { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+html body .v-act-batch-btn {
+  width: 100%; min-height: 42px; padding: 0 16px;
+  border-radius: 14px !important; border: 1px solid rgba(29,185,84,.38) !important;
+  background: var(--v-accent) !important; color: var(--v-accent-ink, #090b0d) !important;
+  -webkit-text-fill-color: var(--v-accent-ink, #090b0d) !important;
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  touch-action: manipulation; transition: transform .12s ease, opacity .14s ease;
+}
+html body .v-act-batch-btn:active { transform: scale(.985); opacity: .9; }
+html body .v-act-batch-note { font-size: 11.5px; color: var(--v-muted); text-align: center; }
+
 /* เวลาอัปเดตเล็กๆ ในรายการประวัติแชทเมนูข้าง */
 html body .v-aimenu-chat-main { justify-content: space-between; gap: 10px; }
 html body .v-aimenu-chat-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html body .v-aimenu-chat-m { flex: none; font-size: 11.5px; color: var(--v-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
-  html body .v-chat-jump { transition: none !important; }
+  html body .v-chat-jump,
+  html body .v-act-batch-btn { transition: none !important; }
 }
 
 /* ds112: ฟองฝั่งเรากดค้างเพื่อเปิดเมนู + ปุ่มใต้คำตอบ AI แบบไอคอนล้วน + ชิปความเร็วเสียงอ่าน */

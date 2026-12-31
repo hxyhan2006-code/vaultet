@@ -205,6 +205,146 @@ const scUndo = await pg.evaluate(() => { const b = document.getElementById('aiAn
 ok('ds133: undo preserves scroll position (got ' + Math.round(scUndo.top) + '/' + Math.round(scUndo.max) + ')', Math.abs(scUndo.top - 120) <= 40 && scUndo.max - scUndo.top > 120);
 const scDefault = await pg.evaluate(() => { renderAiChatBubbles(); const b = document.getElementById('aiAnalystBody'); return b.scrollHeight - b.scrollTop - b.clientHeight; });
 ok('ds133: default renderAiChatBubbles() still scrolls to bottom (gap ' + Math.round(scDefault) + ')', scDefault <= 5);
+// ds151: batch confirm button ("ยืนยันทั้งหมด" / "ยืนยันที่เหลือ") excluding delete actions
+const d151Hide = await pg.evaluate(() => {
+  const exp = CATS_BY_TYPE.expense || [];
+  const c1 = exp[0] || 'กิน';
+  const h = loadAIChatHistory();
+  h.push({ role: 'model', text: '1 safe + 1 del', actions: [
+    { type: 'set_budget', kind: 'expense', month: '2027-02', name: c1, categories: [c1], amount: 1000, status: 'pending' },
+    { type: 'delete_entry', id: 'e2', status: 'pending' }
+  ]});
+  h.push({ role: 'model', text: '2 del', actions: [
+    { type: 'delete_entry', id: 'e1', status: 'pending' },
+    { type: 'delete_entry', id: 'e2', status: 'pending' }
+  ]});
+  saveAIChatHistoryForChat(loadAllChats().activeId, h);
+  renderAiChatBubbles();
+  const lists = [...document.querySelectorAll('.v-act-list')];
+  return {
+    oneSafeOneDel: !lists[lists.length - 2].querySelector('.v-act-batch-btn'),
+    twoDel: !lists[lists.length - 1].querySelector('.v-act-batch-btn')
+  };
+});
+ok('ds151: batch button hidden when <2 non-delete pending actions', d151Hide.oneSafeOneDel && d151Hide.twoDel);
+
+const d151Setup = await pg.evaluate(() => {
+  const exp = CATS_BY_TYPE.expense || [], sav = CATS_BY_TYPE.saving || [];
+  const cFood = exp[0] || 'กิน', cCafe = exp[1] || 'คาเฟ่', cSave = sav[0] || 'เงินออม';
+  const h = loadAIChatHistory();
+  h.push({ role: 'model', text: 'แผนงบ ก.พ. 2570', actions: [
+    { type: 'set_budget', kind: 'expense', month: '2027-02', name: cFood, categories: [cFood], amount: 3000, status: 'pending' },
+    { type: 'set_budget', kind: 'expense', month: '2027-02', name: cCafe, categories: [cCafe], amount: 800, status: 'pending' },
+    { type: 'set_budget', kind: 'saving', month: '2027-02', name: cSave, categories: [cSave], amount: 2000, status: 'pending' },
+    { type: 'set_buffer', month: '2027-02', amount: 1000, status: 'pending' }
+  ]});
+  saveAIChatHistoryForChat(loadAllChats().activeId, h);
+  renderAiChatBubbles();
+  const lists = document.querySelectorAll('.v-act-list');
+  const list = lists[lists.length - 1];
+  const btn = list.querySelector('.v-act-batch-btn');
+  const batch = list.querySelector('.v-act-batch');
+  const badCls = batch ? [...batch.querySelectorAll('*')].concat(batch).some(n => {
+    const c = typeof n.className === 'string' ? n.className : '';
+    return /primary|income|positive|expense|negative/.test(c);
+  }) : true;
+  return {
+    cFood, cCafe, cSave,
+    text: btn ? btn.textContent.trim() : '',
+    hasNote: !!list.querySelector('.v-act-batch-note'),
+    hasMark: /[✓✔✗✕]/.test(btn ? btn.textContent : ''),
+    badCls,
+    cafeCardIdx: document.querySelectorAll('.v-act-card').length - 3,
+    foodCardIdx: document.querySelectorAll('.v-act-card').length - 4
+  };
+});
+ok('ds151: batch button shows ยืนยันทั้งหมด (4 รายการ) cleanly with no note or forbidden classes', d151Setup.text === 'ยืนยันทั้งหมด (4 รายการ)' && !d151Setup.hasNote && !d151Setup.hasMark && !d151Setup.badCls);
+
+await click(d151Setup.cafeCardIdx, 'no'); await pg.waitForTimeout(150);
+const d151AfterCancel = await pg.evaluate(() => {
+  const lists = document.querySelectorAll('.v-act-list');
+  const btn = lists[lists.length - 1].querySelector('.v-act-batch-btn');
+  return btn ? btn.textContent.trim() : '';
+});
+ok('ds151: cancelling 1 card updates batch button to ยืนยันที่เหลือ (3 รายการ)', d151AfterCancel === 'ยืนยันที่เหลือ (3 รายการ)');
+
+await pg.evaluate(() => {
+  const lists = document.querySelectorAll('.v-act-list');
+  lists[lists.length - 1].querySelector('.v-act-batch-btn').click();
+});
+await pg.waitForTimeout(200);
+const d151AfterBatch = await pg.evaluate(({ cFood, cCafe, cSave }) => {
+  const lists = document.querySelectorAll('.v-act-list');
+  const list = lists[lists.length - 1];
+  const bf = typeof __readBuffer === 'function' ? __readBuffer().months['2027-02'] : null;
+  const toast = document.getElementById('toast');
+  return {
+    batchGone: !list.querySelector('.v-act-batch'),
+    hasFood: budgets.some(b => b.enabled !== false && b.month === '2027-02' && b.categories.includes(cFood) && b.amount === 3000),
+    noCafe: !budgets.some(b => b.enabled !== false && b.month === '2027-02' && b.categories.includes(cCafe)),
+    hasSave: budgets.some(b => b.enabled !== false && b.month === '2027-02' && b.kind === 'saving' && b.categories.includes(cSave) && b.amount === 2000),
+    bufOk: bf === 1000,
+    toastTxt: toast ? toast.textContent : '',
+    toastTone: toast ? toast.dataset.tone : ''
+  };
+}, d151Setup);
+ok('ds151: batch confirm applies 3 remaining actions, skips cancelled card, hides bar & shows ok toast', d151AfterBatch.batchGone && d151AfterBatch.hasFood && d151AfterBatch.noCafe && d151AfterBatch.hasSave && d151AfterBatch.bufOk && d151AfterBatch.toastTxt.includes('ครบ 3 รายการ') && d151AfterBatch.toastTone === 'ok');
+
+await click(d151Setup.foodCardIdx, 'undo'); await pg.waitForTimeout(150);
+const d151Undo = await pg.evaluate(({ cFood, cSave }) => ({
+  noFood: !budgets.some(b => b.enabled !== false && b.month === '2027-02' && b.categories.includes(cFood)),
+  keepSave: budgets.some(b => b.enabled !== false && b.month === '2027-02' && b.kind === 'saving' && b.categories.includes(cSave)),
+  keepBuf: __readBuffer().months['2027-02'] === 1000
+}), d151Setup);
+ok('ds151: per-card undo removes only the undone budget while keeping other batch items', d151Undo.noFood && d151Undo.keepSave && d151Undo.keepBuf);
+
+// Mixed message (2 safe: 1 valid + 1 clashing budget) + 1 pending delete
+const d151Mixed = await pg.evaluate(() => {
+  const exp = CATS_BY_TYPE.expense || [];
+  const cFood = exp[0] || 'กิน', cCafe = exp[1] || 'คาเฟ่', cTravel = exp[2] || 'ค่าเดินทาง';
+  // Ensure single-category budget on cFood exists in 2027-02 so [cFood, cCafe] clashes
+  budgets.push({ id: 'b_d151_clash', kind: 'expense', name: cFood, category: cFood, categories: [cFood], amount: 2000, period: 'monthly', month: '2027-02', enabled: true, createdAt: '2027-01-01T00:00:00Z', updatedAt: '2027-01-01T00:00:00Z' });
+  saveBudgets();
+  if (!entries.some(e => e.id === 'e_d151_keep')) entries.push({ id: 'e_d151_keep', type: 'expense', category: cFood, amount: 99, date: '2027-02-01', note: 'ห้ามลบ', accountId: 'a1' });
+  const h = loadAIChatHistory();
+  h.push({ role: 'model', text: 'แบบผสม', actions: [
+    { type: 'set_budget', kind: 'expense', month: '2027-02', name: cTravel, categories: [cTravel], amount: 1200, status: 'pending' },
+    { type: 'set_budget', kind: 'expense', month: '2027-02', name: 'กลุ่มชน', categories: [cFood, cCafe], amount: 3500, status: 'pending' },
+    { type: 'delete_entry', id: 'e_d151_keep', status: 'pending' }
+  ]});
+  saveAIChatHistoryForChat(loadAllChats().activeId, h);
+  renderAiChatBubbles();
+  const lists = document.querySelectorAll('.v-act-list');
+  const list = lists[lists.length - 1];
+  return {
+    cTravel,
+    btnText: list.querySelector('.v-act-batch-btn')?.textContent.trim() || '',
+    noteText: list.querySelector('.v-act-batch-note')?.textContent.trim() || ''
+  };
+});
+ok('ds151: mixed list shows ยืนยันที่เหลือ (2 รายการ) and delete warning note', d151Mixed.btnText === 'ยืนยันที่เหลือ (2 รายการ)' && d151Mixed.noteText.includes('รายการลบต้องกดยืนยันทีละใบ'));
+
+await pg.evaluate(() => {
+  const lists = document.querySelectorAll('.v-act-list');
+  lists[lists.length - 1].querySelector('.v-act-batch-btn').click();
+});
+await pg.waitForTimeout(200);
+const d151MixedAfter = await pg.evaluate(({ cTravel }) => {
+  const lists = document.querySelectorAll('.v-act-list');
+  const list = lists[lists.length - 1];
+  const cards = list.querySelectorAll('.v-act-card');
+  const toast = document.getElementById('toast');
+  return {
+    validDone: budgets.some(b => b.enabled !== false && b.month === '2027-02' && b.categories.includes(cTravel) && b.amount === 1200),
+    clashFailed: cards[1].classList.contains('is-failed') && (cards[1].querySelector('.v-act-msg')?.textContent || '').length > 0,
+    delStillPending: !cards[2].classList.contains('is-done') && entries.some(e => e.id === 'e_d151_keep'),
+    batchGone: !list.querySelector('.v-act-batch'),
+    toastTone: toast ? toast.dataset.tone : '',
+    toastTxt: toast ? toast.textContent : ''
+  };
+}, d151Mixed);
+ok('ds151: mixed batch keeps delete untouched, marks clash failed, applies valid card & warns', d151MixedAfter.validDone && d151MixedAfter.clashFailed && d151MixedAfter.delStillPending && d151MixedAfter.batchGone && d151MixedAfter.toastTone === 'warn' && d151MixedAfter.toastTxt.includes('สำเร็จ 1') && d151MixedAfter.toastTxt.includes('ไม่สำเร็จ 1'));
+
 ok('toast ไม่มีติ๊ก',native.msgs.every(m=>!/[✓✔]/.test(m)));
 ok('ไม่มี error',errs.length===0);
 await b.close();srv.close();
