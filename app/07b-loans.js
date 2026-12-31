@@ -296,7 +296,7 @@ document.getElementById("addLoanBtn").addEventListener("click", async () => {
     { key: "person", label: "ให้ใครยืม", required: true },
     { key: "amt", label: "จำนวนเงินที่ให้ยืม (บาท)", type: "number", required: true, positive: true },
     ...(accounts.length > 1 ? [{ key: "acc", label: "เงินออกจากบัญชี", type: "select", options: accountOptions(), value: accounts[0].id }] : []),
-    { key: "due", label: "วันครบกำหนดคืน (ไม่บังคับ)", type: "date" }
+    { key: "due", label: "วันครบกำหนดคืน (ไม่บังคับ)", type: "date", noQuick: true }
   ] });
   if(!v) return;
   const person = v.person, amt = v.amt, accountId = v.acc || accounts[0].id, due = v.due || "";

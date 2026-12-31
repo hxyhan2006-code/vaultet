@@ -13,10 +13,10 @@
 ## Tech Stack และโครงสร้างไฟล์สำคัญ
 - **Stack**: Vanilla HTML/CSS/ES6+ JS บน global scope เดียวกัน ไม่มี bundler · Google Fonts (`IBM Plex Sans Thai`, `IBM Plex Mono`) · Google Identity Services (`drive.file`) สำหรับสำรอง Drive · Gemini API + OpenRouter fallback · Twelve Data + `open.er-api.com` สำหรับราคาหุ้น/อัตราแลกเปลี่ยน · `package.json` ใช้เฉพาะรันเทสต์ Playwright
 - **ไฟล์ราก**:
-  - `index.html` (1034 บรรทัด) — โครงหน้าทั้งหมด, สคริปต์กันแวบตอนเปิดแอปเมื่อเปิดล็อก (`vlock_v1`), แท็ก `<link>` 22 ตัว + `<script>` 41 ตัว = 63 แท็กแบบ `?v=dsN` (ปัจจุบัน `ds146`)
-  - `dialog.js` — กล่องโต้ตอบในแอป (`vaultetConfirm/Ask/Alert/Form/Prompt/Choice`), แผ่นล่าง (`vaultetPick`/`vaultetPickDate`/`vaultetCalendar` รองรับ `min`/`max`/`vaultetSnack`), `vaultetDateLabel`, `vaultetIcon`, และ `vaultetEnhanceField`
+  - `index.html` (1034 บรรทัด) — โครงหน้าทั้งหมด, สคริปต์กันแวบตอนเปิดแอปเมื่อเปิดล็อก (`vlock_v1`), แท็ก `<link>` 22 ตัว + `<script>` 41 ตัว = 63 แท็กแบบ `?v=dsN` (ปัจจุบัน `ds147`)
+  - `dialog.js` — กล่องโต้ตอบในแอป (`vaultetConfirm/Ask/Alert/Form/Prompt/Choice`), แผ่นล่าง (`vaultetPick`/`vaultetPickDate`/`vaultetCalendar` รองรับ `min`/`max`/`noQuick`/`vaultetSnack`), `vaultetDateLabel`, `vaultetIcon`, และ `vaultetEnhanceField` (ปฏิทินฝังในกล่องกางเต็ม `.v-fpanel.is-cal` ไม่ซ้อนเลื่อน `ds147`)
   - `openrouter.js` (`window.vaultetOR`) — ตัวสำรอง OpenRouter, แปลงฟอร์แมต, เพดานค่าใช้จ่าย, เลือกโมเดล
-  - `ui.js` — `UI_VERSION` (`"ds146"`), `#vAssets` เริ่มพับทุกครั้งที่เปิดแอป, หน้าตั้งค่า (`#ux-more`; ไม่มีสวิตช์เควสแล้ว, ป้าย `ค้างสำรอง` และสถานะ `is-busy` ตามจริงบน `#vSetBackupNow` + ฟัง `vaultet-gdrive-status`, แถบพื้นที่จัดเก็บ `#vSetStorage`+`#vSetStorageBar` ในกลุ่ม 5), เมนู AI (`#aiMenu` + ประวัติแชท `#aiMenuHist`), ศูนย์แจ้งเตือน, ล็อกการเลื่อนหน้า, แถบเช็กรุ่นใหม่ (`index.html?chk=...`)
+  - `ui.js` — `UI_VERSION` (`"ds147"`), `#vAssets` เริ่มพับทุกครั้งที่เปิดแอป, หน้าตั้งค่า (`#ux-more`; ไม่มีสวิตช์เควสแล้ว, ป้าย `ค้างสำรอง` และสถานะ `is-busy` ตามจริงบน `#vSetBackupNow` + ฟัง `vaultet-gdrive-status`, แถบพื้นที่จัดเก็บ `#vSetStorage`+`#vSetStorageBar` ในกลุ่ม 5), เมนู AI (`#aiMenu` + ประวัติแชท `#aiMenuHist`), ศูนย์แจ้งเตือน, ล็อกการเลื่อนหน้า, แถบเช็กรุ่นใหม่ (`index.html?chk=...`)
   - `sw.js` — Service Worker (`CACHE = 'vaultet-shell-v8'`, `HTML_WAIT = 1200`): ไฟล์ `?v=dsN` ใช้ cache-first, `index.html` แข่งเน็ตไม่เกิน 1.2 วิแล้วถอยใช้ cache, ข้าม `?chk=`, ติดตั้งแล้วแคชไฟล์ `?v=dsN` ทุกตัวที่อยู่ใน `index.html`
   - `manifest.webmanifest`, `icon-d-{180,192,512}.png`, `_config.yml` (รายการ exclude ของ GitHub Pages)
 - **ลำดับโหลดสคริปต์ใน `index.html` (สำคัญ ห้ามสลับ)**:

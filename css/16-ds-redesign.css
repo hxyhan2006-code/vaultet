@@ -440,6 +440,7 @@ html body .range-row .v-fbtn-auto { flex: 1 1 0; min-width: 0; }
 html body .v-dlg .v-fbtn-auto { width: 100%; }
 /* รายการ/ปฏิทินที่กางในกล่องข้อความ */
 .v-fpanel { margin-top: 6px; padding: 6px; background: var(--v-surface-2); border: 1px solid var(--v-line); border-radius: 14px; max-height: 300px; overflow-y: auto; }
+.v-fpanel.is-cal { max-height: none; overflow: visible; }
 .v-fpanel .v-pick-row { min-height: 44px; }
 .v-fpanel .v-pick-row.is-on { background: var(--v-surface) !important; }
 .v-fpanel .v-date-quick { padding: 2px 2px 10px; flex-wrap: wrap; }

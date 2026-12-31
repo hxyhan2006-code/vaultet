@@ -325,7 +325,7 @@ function renderAIMemoryList(){
             { value: "pinned", label: "ปักหมุดถาวร (ห้าม AI ลบเอง)" },
             { value: "temp", label: "ชั่วคราว (ตั้งวันหมดอายุ)" }
           ] },
-          { key: "expiresAt", label: "วันหมดอายุ (ใช้เฉพาะแบบชั่วคราว)", type: "date", value: target.expiresAt || "", hint: "เว้นว่างได้ถ้าเป็นความจำถาวร" }
+          { key: "expiresAt", label: "วันหมดอายุ (ใช้เฉพาะแบบชั่วคราว)", type: "date", value: target.expiresAt || "", noQuick: true, hint: "เว้นว่างได้ถ้าเป็นความจำถาวร" }
         ]
       });
       if(!mv) return;

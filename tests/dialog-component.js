@@ -38,6 +38,65 @@ p=pg.evaluate(()=>vaultetAlert('ต้องเป็นตัวเลข 6 ห
 const both=pg.evaluate(()=>Promise.all([vaultetConfirm('A'),vaultetConfirm('B')]));
 await pg.waitForTimeout(350); await pg.waitForSelector('.v-dlg'); ok('only one dialog at a time', (await pg.locator('.v-dlg').count())===1);
 await pg.click('.v-dlg-ok'); await pg.waitForTimeout(150); await pg.click('.v-dlg-ok'); const bb=await both; ok('queued dialogs both resolve', bb[0]===true&&bb[1]===true);
+await pg.waitForTimeout(300);
+// inline calendar: full height without nested scroll + noQuick on future date fields
+p=pg.evaluate(()=>vaultetForm({title:'ทดสอบปฏิทิน',fields:[
+  {key:'dFuture',label:'วันครบกำหนด',type:'date',value:'2027-01-30',required:true,noQuick:true},
+  {key:'dOpt',label:'วันสิ้นสุด',type:'date',value:'',noQuick:true},
+  {key:'dPast',label:'วันที่จ่าย',type:'date',value:'2027-01-30',required:true}
+]}));
+await pg.waitForSelector('.v-dlg');
+await pg.click('.v-dlg .v-fbtn[data-name="dFuture"]');
+await pg.waitForSelector('.v-dlg .v-fpanel.is-cal');
+const fCal=await pg.evaluate(()=>{
+  const p=document.querySelector('.v-dlg .v-fpanel.is-cal');
+  const cs=p?getComputedStyle(p):null;
+  return {
+    exists:!!p,
+    maxHeight:cs?.maxHeight,
+    overflowY:cs?.overflowY,
+    noScroll:!!p&&p.scrollHeight<=p.clientHeight+1,
+    hasQuick:!!p?.querySelector('.v-date-quick'),
+    has31:!!p?.querySelector('.v-date-day[data-date="2027-01-31"]')
+  };
+});
+ok('dFuture inline calendar expands fully without quick chips or inner scroll', fCal.exists&&fCal.maxHeight==='none'&&fCal.overflowY==='visible'&&fCal.noScroll&&!fCal.hasQuick&&fCal.has31);
+await pg.click('.v-dlg .v-fpanel .v-date-day[data-date="2027-01-31"]');
+await pg.waitForTimeout(100);
+ok('picking day 31 closes calendar panel', (await pg.locator('.v-dlg .v-fpanel').count())===0);
+await pg.click('.v-dlg .v-fbtn[data-name="dOpt"]');
+await pg.waitForSelector('.v-dlg .v-fpanel.is-cal');
+const optChips=await pg.evaluate(()=>[...document.querySelectorAll('.v-dlg .v-fpanel .v-date-quick .v-fchip')].map(b=>b.textContent));
+ok('dOpt with noQuick shows only ไม่ระบุวัน chip', optChips.length===1&&optChips[0].includes('ไม่ระบุวัน'));
+await pg.click('.v-dlg .v-fbtn[data-name="dOpt"]');
+await pg.waitForTimeout(100);
+await pg.click('.v-dlg .v-fbtn[data-name="dPast"]');
+await pg.waitForSelector('.v-dlg .v-fpanel.is-cal');
+const pCal=await pg.evaluate(()=>{
+  const p=document.querySelector('.v-dlg .v-fpanel.is-cal');
+  const cs=p?getComputedStyle(p):null;
+  const chips=[...p.querySelectorAll('.v-date-quick .v-fchip')].map(b=>b.textContent);
+  return { overflowY:cs?.overflowY, noScroll:p.scrollHeight<=p.clientHeight+1, chips };
+});
+ok('dPast inline calendar keeps quick chips and expands fully', pCal.overflowY==='visible'&&pCal.noScroll&&pCal.chips.length>=3&&pCal.chips.includes('วันนี้')&&pCal.chips.includes('เมื่อวาน'));
+await pg.click('.v-dlg-ok');
+const calRes=await p;
+ok('inline calendar form submits dFuture=2027-01-31', calRes&&calRes.dFuture==='2027-01-31');
+await pg.waitForTimeout(300);
+// real recurring add form uses full inline calendar without quick chips
+await pg.evaluate(()=>{ document.getElementById('recurringOverlay').classList.add('open'); });
+await pg.click('#addRecurringBtn');
+await pg.waitForSelector('.v-dlg');
+await pg.click('.v-dlg .v-fbtn[data-name="next"]');
+await pg.waitForSelector('.v-dlg .v-fpanel.is-cal');
+const recCal=await pg.evaluate(()=>{
+  const p=document.querySelector('.v-dlg .v-fpanel.is-cal');
+  return { hasQuick:!!p?.querySelector('.v-date-quick'), noScroll:!!p&&p.scrollHeight<=p.clientHeight+1 };
+});
+ok('recurring add form calendar has no quick chips and no inner scroll', !recCal.hasQuick&&recCal.noScroll);
+await pg.click('.v-dlg-cancel');
+await pg.waitForTimeout(300);
+await pg.evaluate(()=>{ document.getElementById('recurringOverlay').classList.remove('open'); });
 ok('no native browser dialogs were used', native===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

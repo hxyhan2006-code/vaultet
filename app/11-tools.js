@@ -84,7 +84,7 @@ function renderGoalsBox(){
           {key:"name",label:"ชื่อเป้าหมาย",required:true,placeholder:"เช่น ซื้อโน้ตบุ๊ก"},
           {key:"target",label:"ต้องการเก็บให้ได้ (บาท)",type:"number",required:true,positive:true},
           {key:"saved",label:"ตอนนี้เก็บได้แล้ว (บาท)",type:"number",value:0,min:0},
-          {key:"dl",label:"วันที่อยากได้ครบ (ไม่บังคับ)",type:"date"}
+          {key:"dl",label:"วันที่อยากได้ครบ (ไม่บังคับ)",type:"date",noQuick:true}
         ]});
         if(!gv)return;
         g.push({id:Date.now().toString(36),name:gv.name,target:gv.target,saved:gv.saved||0,deadline:gv.dl||""});jput(GK,g);renderGoalsBox();return;}
@@ -110,7 +110,7 @@ function renderGoalsBox(){
         const gv=await vaultetForm({title:"แก้ไขเป้าหมายเก็บเงิน",okText:"บันทึก",fields:[
           {key:"name",label:"ชื่อเป้าหมาย",value:x.name,required:true,placeholder:"เช่น ซื้อโน้ตบุ๊ก"},
           {key:"target",label:"ต้องการเก็บให้ได้ (บาท)",type:"number",value:x.target,required:true,positive:true},
-          {key:"dl",label:"วันที่อยากได้ครบ (ไม่บังคับ)",type:"date",value:x.deadline||""}
+          {key:"dl",label:"วันที่อยากได้ครบ (ไม่บังคับ)",type:"date",value:x.deadline||"",noQuick:true}
         ]});
         if(!gv)return;
         x.name=gv.name; x.target=gv.target; x.deadline=gv.dl||""; jput(GK,g); render(); renderGoalsBox(); showToast("บันทึกการแก้ไขแล้ว");

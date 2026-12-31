@@ -232,7 +232,7 @@ function renderReservedManageList(){
       const v = await vaultetForm({ title: "แก้ไขเงินกันไว้", fields: [
         { key: "name", label: "ชื่อรายการ", value: r.name, required: true },
         { key: "amt", label: "จำนวนเงินที่กันไว้ (บาท)", type: "number", value: r.amount, required: true, positive: true },
-        { key: "due", label: "วันครบกำหนด (ไม่บังคับ)", type: "date", value: r.dueDate || "" }
+        { key: "due", label: "วันครบกำหนด (ไม่บังคับ)", type: "date", value: r.dueDate || "", noQuick: true }
       ] });
       if(!v) return;
       r.name = v.name; r.amount = v.amt; r.dueDate = v.due || "";
@@ -265,7 +265,7 @@ document.getElementById("addReservedBtn").addEventListener("click", async () => 
   const v = await vaultetForm({ title: "เพิ่มเงินกันไว้", okText: "เพิ่ม", fields: [
     { key: "name", label: "กันเงินไว้สำหรับอะไร", required: true, placeholder: "เช่น ค่าเช่าห้อง, ค่าเน็ต" },
     { key: "amt", label: "จำนวนเงินที่กันไว้ (บาท)", type: "number", required: true, positive: true },
-    { key: "due", label: "วันครบกำหนด (ไม่บังคับ)", type: "date" }
+    { key: "due", label: "วันครบกำหนด (ไม่บังคับ)", type: "date", noQuick: true }
   ] });
   if(!v) return;
   reservedItems.push({ id: makeId(), name: v.name, amount: v.amt, dueDate: v.due || "", note: "" });
@@ -450,8 +450,8 @@ async function askRecurringForm(r){
     { key: "cat", label: "หมวดหมู่", type: "select", options: cats.map(c => ({ value: c, label: c })), value: r && cats.includes(r.category) ? r.category : cats[0] },
     ...(accounts.length > 1 ? [{ key: "acc", label: "หักจากบัญชี", type: "select", options: accountOptions(), value: (r && r.accountId) || accounts[0].id }] : []),
     { key: "freq", label: "ความถี่", type: "select", options: FREQ_OPTIONS, value: r ? r.frequency : "monthly" },
-    { key: "next", label: "วันครบกำหนดจ่ายครั้งถัดไป", type: "date", value: r ? r.nextDueDate : todayISO(), required: true },
-    ...(r ? [{ key: "end", label: "วันสิ้นสุด (ไม่บังคับ)", type: "date", value: r.endDate || "" }] : []),
+    { key: "next", label: "วันครบกำหนดจ่ายครั้งถัดไป", type: "date", value: r ? r.nextDueDate : todayISO(), required: true, noQuick: true },
+    ...(r ? [{ key: "end", label: "วันสิ้นสุด (ไม่บังคับ)", type: "date", value: r.endDate || "", noQuick: true }] : []),
     ...(reservedItems.length ? [{ key: "link", label: "เชื่อมกับเงินกันไว้", type: "select", options: [{ value: "", label: "ไม่เชื่อม" }, ...reservedItems.map(x => ({ value: x.id, label: `${x.name} (฿${fmt(x.amount)})` }))], value: r ? (r.reservedItemId || "") : "" }] : []),
     { key: "autoBudget", label: "เข้างบเดือนนี้อัตโนมัติ", type: "select", options: [{ value: "0", label: "ไม่เข้างบอัตโนมัติ" }, { value: "1", label: "เข้างบตามหมวดอัตโนมัติ" }], value: r && r.includeInBudget ? "1" : "0" },
     { key: "note", label: "โน้ต (ไม่บังคับ)", value: r ? (r.note || "") : "" }
