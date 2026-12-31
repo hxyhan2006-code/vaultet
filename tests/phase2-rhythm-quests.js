@@ -81,12 +81,11 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   await pg.waitForTimeout(400);
   const gp = await pg.evaluate(() => {
     const g = document.getElementById('ux-game');
-    const r = computeVaultetRhythm();
     const txt = g.innerText;
     return {
       active: g.classList.contains('active'),
       lv: document.querySelector('#gameHero .v-g-lv')?.textContent || '',
-      quota: r.dailyQuota != null ? txt.includes('โควตา') : txt.includes('วันนี้ใช้'),
+      quota: txt.includes('โควตา'),
       weekDots: g.querySelectorAll('.v-q-day').length,
       secs: txt.includes('เควสสัปดาห์นี้') && txt.includes('เควสเดือนนี้') && txt.includes('หมุดหมาย') && txt.includes('ค้างจ่าย ฿169'),
       back: getComputedStyle(document.getElementById('uxBackBtn')).display !== 'none'

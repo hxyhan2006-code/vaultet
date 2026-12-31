@@ -288,6 +288,63 @@ await pg.click('#budgetCategoryInput input[value="ประกัน"]', { force
 const hYr = await pg.evaluate(()=>document.getElementById('budgetRecurringHint').hidden);
 ok('ds146: yearly bill in another month keeps recurring hint hidden', hYr);
 
+// ds149: inclusive remaining budget days preserve month-end daily allowance, saving pace, and game quota
+const d149 = await pg.evaluate(() => {
+  const origToday = window.todayISO;
+  const bakBudgets = budgets.slice();
+  const bakEntries = entries.slice();
+  const bakRec = recurringExpenses.slice();
+  try {
+    recurringExpenses = [];
+    window.todayISO = () => '2026-12-01';
+    const rDec1 = getBudgetRemainingDays('2026-12');
+    window.todayISO = () => '2026-12-30';
+    const rDec30 = getBudgetRemainingDays('2026-12');
+    window.todayISO = () => '2026-12-31';
+    const rDec31 = getBudgetRemainingDays('2026-12');
+    const rNov = getBudgetRemainingDays('2026-11');
+    const rJan = getBudgetRemainingDays('2027-01');
+
+    budgets = [
+      { id: 'd149-ex-12', kind: 'expense', categories: ['กิน'], name: 'กิน', amount: 1000, period: 'monthly', month: '2026-12', enabled: true, createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' },
+      { id: 'd149-sv-12', kind: 'saving', categories: ['เงินออม'], name: 'ออม', amount: 1000, period: 'monthly', month: '2026-12', enabled: true, createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' },
+      { id: 'd149-ex-11', kind: 'expense', categories: ['กิน'], name: 'กิน', amount: 1000, period: 'monthly', month: '2026-11', enabled: true, createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z' },
+      { id: 'd149-sv-11', kind: 'saving', categories: ['เงินออม'], name: 'ออม', amount: 1000, period: 'monthly', month: '2026-11', enabled: true, createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z' }
+    ];
+    entries = [
+      { id: 'd149-e1', type: 'expense', category: 'กิน', amount: 400, date: '2026-12-10', note: '', accountId: 'a1' }
+    ];
+    const sDecEx = computeBudgetSummary('2026-12', 'expense');
+    const sDecSv = computeBudgetSummary('2026-12', 'saving');
+    const sNovEx = computeBudgetSummary('2026-11', 'expense');
+    const sNovSv = computeBudgetSummary('2026-11', 'saving');
+    const svHtml12 = budgetRowHtml(sDecSv.rows[0], false);
+    const svHtml11 = budgetRowHtml(sNovSv.rows[0], false);
+    renderBudgetDashboard();
+    const dashSub = document.getElementById('budgetDashboardSub')?.textContent || '';
+    const rhythmQuota = typeof computeVaultetRhythm === 'function' ? computeVaultetRhythm().dailyQuota : null;
+    return {
+      daysOk: rDec1 === 31 && rDec30 === 2 && rDec31 === 1 && rNov === 0 && rJan === 31,
+      decExOk: sDecEx.remainingDays === 1 && sDecEx.totalRemaining === 600 && sDecEx.rows[0].dailyAllowance === 600,
+      novExOk: sNovEx.remainingDays === 0 && sNovEx.rows[0].dailyAllowance === 0,
+      sv12Ok: svHtml12.includes('ออมเฉลี่ย') && !svHtml12.includes('หมดเดือนแล้ว'),
+      sv11Ok: svHtml11.includes('หมดเดือนแล้ว'),
+      dashOk: dashSub.includes('เหลือ 1 วัน') && !dashSub.includes('เหลือ 0 วัน'),
+      quotaOk: rhythmQuota === 600
+    };
+  } finally {
+    window.todayISO = origToday;
+    budgets = bakBudgets;
+    entries = bakEntries;
+    recurringExpenses = bakRec;
+    renderBudgetDashboard();
+  }
+});
+ok('ds149: getBudgetRemainingDays counts today inclusively (31/2/1, past 0, future 31)', d149.daysOk);
+ok('ds149: month-end keeps dailyAllowance=600, past month stays 0', d149.decExOk && d149.novExOk);
+ok('ds149: month-end saving row shows ออมเฉลี่ย while past month shows หมดเดือนแล้ว', d149.sv12Ok && d149.sv11Ok);
+ok('ds149: home budget card shows เหลือ 1 วัน and game dailyQuota equals 600 on Dec 31', d149.dashOk && d149.quotaOk);
+
 ok('no native browser dialogs ('+native.msgs.join(' | ')+')', native.n===0);
 console.log(errs.join('\n')||'no js errors');
 await b.close();srv.close()})();

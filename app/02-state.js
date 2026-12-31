@@ -445,8 +445,8 @@ function loadBudgets(){
 }
 function saveBudgets(){ try{ localStorage.setItem(BUDGETS_KEY, JSON.stringify(budgets)); }catch(e){} }
 function getDaysInMonth(month){ const [y,m]=month.split("-").map(Number); return new Date(y,m,0).getDate(); }
-function getBudgetElapsedDays(month){ const today=todayISO(), cur=monthKey(today); if(month<cur) return getDaysInMonth(month); if(month>cur) return 0; return new Date().getDate(); }
-function getBudgetRemainingDays(month){ const cur=monthKey(todayISO()); if(month<cur) return 0; if(month>cur) return getDaysInMonth(month); return Math.max(0,getDaysInMonth(month)-new Date().getDate()); }
+function getBudgetElapsedDays(month){ const today=todayISO(), cur=monthKey(today); if(month<cur) return getDaysInMonth(month); if(month>cur) return 0; return Number(today.slice(8,10)) || new Date().getDate(); }
+function getBudgetRemainingDays(month){ const today=todayISO(), cur=monthKey(today); if(month<cur) return 0; if(month>cur) return getDaysInMonth(month); return Math.max(1, getDaysInMonth(month) - (Number(today.slice(8,10)) || new Date().getDate()) + 1); }
 function getBudgetStatus(spent,budget,projected){
   if(budget<=0) return spent>0?"OVER":"SAFE";
   if(spent>budget) return "OVER";
