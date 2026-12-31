@@ -165,7 +165,7 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
   });
   ok('upcoming total matches overdue + within-30d bills only (excludes >30d bill)', upFix.case1.total === '฿369' && upFix.case1.sub.includes('2 รายการ'));
   ok('upcoming total shows ฿0 when all active bills are >30d away', upFix.case2.total === '฿0' && upFix.case2.sub === 'ไม่มีรายการใน 30 วันข้างหน้า');
-  ok('upcoming card sums all >5 bills in 30d and shows overflow count', upFix.case3.total === '฿750' && upFix.case3.sub.includes('6 รายการ') && upFix.case3.rowCount === 6 && upFix.case3.lastRow === 'และอีก 1 รายการ');
+  ok('upcoming card shows all >5 bills in 30d without truncation', upFix.case3.total === '฿750' && upFix.case3.sub.includes('6 รายการ') && upFix.case3.rowCount === 6 && upFix.case3.lastRow.includes('บิล6') && upFix.case3.lastRow.includes('฿150') && !upFix.case3.lastRow.includes('และอีก'));
 
   // 5) Frequent-entry chips fill form + hidden in transfer/edit + adding expense auto-clears no-spend day
   await pg.click('#uxAddBtn');

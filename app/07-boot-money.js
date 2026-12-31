@@ -461,7 +461,7 @@ function isValidISODate(s){
   return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.trim()) && !isNaN(new Date(s.trim()).getTime());
 }
 
-// ----- Dashboard widget (แสดงย่อ 3-5 รายการใกล้ที่สุด) -----
+// ----- Dashboard widget (แสดงครบทุกรายการใน 30 วันเมื่อกางการ์ด) -----
 function renderUpcomingWidget(){
   const card = document.getElementById("upcomingCard");
   if(!recurringExpenses.length){ card.style.display = "none"; return; }
@@ -470,7 +470,7 @@ function renderUpcomingWidget(){
   const all30 = getUpcomingOccurrences("30d");
   const total30 = all30.reduce((s, o) => s + toCents(o.r.amount), 0) / 100;
   document.getElementById("upcomingTotalNum").textContent = "฿" + fmt(total30);
-  const items = all30.slice(0, 5);
+  const items = all30;
   const subEl = document.getElementById("upcomingSummarySub");
   if(subEl){
     const n = all30.length;
@@ -497,9 +497,6 @@ function renderUpcomingWidget(){
       const color = status==="overdue" ? "var(--expense)" : "var(--faint)";
       return `<div class="networth-sub"><span style="color:var(--ink)">${escapeHtml(r.name)} <span style="color:${color}">· ${dayText}</span></span><span class="mono">฿${fmt(r.amount)}</span></div>`;
     }).join("");
-    if(all30.length > items.length){
-      html += `<div class="networth-sub"><span style="color:var(--faint)">และอีก ${all30.length - items.length} รายการ</span><span></span></div>`;
-    }
   }
   listEl.innerHTML = html;
 }
