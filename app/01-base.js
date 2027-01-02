@@ -243,12 +243,12 @@ function backupStamp(){ const d=new Date(), p=n=>String(n).padStart(2,"0"); retu
     const originalRemoveItem = localStorage.removeItem.bind(localStorage);
     localStorage.setItem = function(key,value){
       const result = originalSetItem(key,value);
-      if(shouldBackupLocalStorageKey(String(key)) && typeof scheduleGDriveAutoSync === 'function') scheduleGDriveAutoSync();
+      if(!window.__vaultetSuppressBackupSync && shouldBackupLocalStorageKey(String(key)) && typeof scheduleGDriveAutoSync === 'function') scheduleGDriveAutoSync();
       return result;
     };
     localStorage.removeItem = function(key){
       const result = originalRemoveItem(key);
-      if(shouldBackupLocalStorageKey(String(key)) && typeof scheduleGDriveAutoSync === 'function') scheduleGDriveAutoSync();
+      if(!window.__vaultetSuppressBackupSync && shouldBackupLocalStorageKey(String(key)) && typeof scheduleGDriveAutoSync === 'function') scheduleGDriveAutoSync();
       return result;
     };
   }catch(e){}

@@ -98,24 +98,38 @@ function renderAccountsManageList(){
       const acc = accounts.find(a => a.id === btn.dataset.id);
       if(!acc) return;
       const inUse = entries.some(e => e.accountId===acc.id || e.fromAccountId===acc.id || e.toAccountId===acc.id)
-        || loans.some(l => l.accountId===acc.id || l.repayments.some(r => r.accountId===acc.id));
+        || loans.some(l => l.accountId===acc.id || l.repayments.some(r => r.accountId===acc.id) || (Array.isArray(l.adjustments) && l.adjustments.some(a => a.accountId===acc.id)))
+        || recurringExpenses.some(r => r.accountId===acc.id);
       const fallback = accounts.find(a => a.id !== acc.id);
       const msg = inUse
-        ? `บัญชี "${acc.name}" มีรายการผูกอยู่ ลบแล้วรายการเหล่านั้นจะถูกย้ายไปที่ "${fallback.name}" — ยืนยันไหม?`
+        ? `บัญชี "${acc.name}" มีรายการผูกอยู่ ลบแล้วรายการและยอดตั้งต้นจะถูกย้ายไปที่ "${fallback.name}" — ยืนยันไหม?`
         : `ลบบัญชี "${acc.name}" ใช่ไหม?`;
       if(!(await vaultetAsk("ลบ", msg, true))) return;
+      if(toCents(acc.initialBalance) !== 0){
+        fallback.initialBalance = (toCents(fallback.initialBalance) + toCents(acc.initialBalance)) / 100;
+      }
       if(inUse){
-        entries.forEach(e => {
+        entries = entries.filter(e => {
           if(e.accountId === acc.id) e.accountId = fallback.id;
           if(e.fromAccountId === acc.id) e.fromAccountId = fallback.id;
           if(e.toAccountId === acc.id) e.toAccountId = fallback.id;
+          return !(e.type === "transfer" && e.fromAccountId === e.toAccountId);
         });
         saveEntries();
         loans.forEach(l => {
           if(l.accountId === acc.id) l.accountId = fallback.id;
           l.repayments.forEach(r => { if(r.accountId === acc.id) r.accountId = fallback.id; });
+          if(Array.isArray(l.adjustments)) l.adjustments.forEach(a => { if(a.accountId === acc.id) a.accountId = fallback.id; });
         });
         saveLoans();
+        if(recurringExpenses.some(r => r.accountId === acc.id)){
+          recurringExpenses.forEach(r => { if(r.accountId === acc.id) r.accountId = fallback.id; });
+          saveRecurring();
+        }
+      }
+      if(typeof lastUsedAccountId !== "undefined" && lastUsedAccountId === acc.id){
+        lastUsedAccountId = fallback.id;
+        if(typeof saveLastAccount === "function") saveLastAccount();
       }
       accounts = accounts.filter(a => a.id !== acc.id);
       saveAccounts();
@@ -392,7 +406,7 @@ document.getElementById("debtActionSubmitBtn").addEventListener("click", () => {
   const note = document.getElementById("debtActionNote").value;
   if(!debtId){ showToast("ยังไม่มีรายการหนี้ให้เลือก — เพิ่มหนี้ใหม่ก่อน"); return; }
   const amt = parseFloat(amount);
-  if(!amt || amt<=0){ showToast("กรอกจำนวนเงินให้ถูกต้อง"); return; }
+  if(!Number.isFinite(amt) || (actionType === "set" ? amt < 0 : amt <= 0)){ showToast("กรอกจำนวนเงินให้ถูกต้อง"); return; }
 
   const ok = (actionType === "set")
     ? setDebtBalance(debtId, amt, note)
@@ -458,7 +472,11 @@ async function askRecurringForm(r){
   ] });
 }
 function isValidISODate(s){
-  return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.trim()) && !isNaN(new Date(s.trim()).getTime());
+  if(typeof s !== "string") return false;
+  const t = s.trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(t)) return false;
+  const d = new Date(t);
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === t;
 }
 
 // ----- Dashboard widget (แสดงครบทุกรายการใน 30 วันเมื่อกางการ์ด) -----

@@ -48,6 +48,7 @@ const FILES = [
   ['top-spacing.js', 'เนื้อหาไม่ชิดแถบบน'],
   ['player.js', 'Player dashboard และสิทธิ์ Want'],
   ['card-fold-smooth.js', 'ds123: กล่องกำลังจะต้องจ่าย/สิ่งที่ควรรู้พับ-กางลื่น ความสูงไม่กระโดดตอนเริ่ม/จบ'],
+  ['ds153-round1.js', 'ds153 รอบ 1: ความปลอดภัย Drive/Restore, เพดาน OpenRouter, บัค ** ของ AI, บัญชี/พอร์ต/กยศ., escapeHtml และ PIN Lock'],
 ];
 const KNOWN = /^(PASS |FAIL |no js errors|no leaks|snapshot chars|\[agent-proxy\]|- .*:443 |\(oldest|For details|$)/;
 let failed = 0, totalPass = 0;

@@ -94,6 +94,7 @@ async function fetchGeminiWithRetry(buildUrl, options, maxRetriesPerKey = 2, met
     if(r){ noteAiOR(); return r; }
   }
   if(orOn && !orTried && Date.now() < geminiCooldownUntil){
+    orTried = true;
     aiRunEvent("ใช้ OpenRouter (Gemini ฟรีเพิ่งเต็ม พักไว้ชั่วคราว)");
     const r = await OR.call(options.body, { kind, stream, signal: options.signal });
     if(r){ noteAiOR(); return r; }
@@ -102,6 +103,7 @@ async function fetchGeminiWithRetry(buildUrl, options, maxRetriesPerKey = 2, met
   const keys = getApiKeys();
   // ปิดทุกคีย์ไว้ → ข้าม Gemini ไป OpenRouter เลย
   if(orOn && !orTried && !keys.some(isApiKeyOn)){
+    orTried = true;
     aiRunEvent("ปิดคีย์ Gemini ทุกอัน ใช้ OpenRouter");
     const r = await OR.call(options.body, { kind, stream, signal: options.signal });
     if(r){ noteAiOR(); return r; }

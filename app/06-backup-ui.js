@@ -12,11 +12,22 @@ function findStudentLoanDebt(list = debts){
 function syncStudentLoanEntry(oldEntry, newEntry, list = debts){
   const oldImpact = oldEntry?.debtPrincipalImpact || 0;
   const oldDebt = oldImpact && list.find(d => d.id === oldEntry.debtId);
+  const studentIncome = newEntry.type === "income" && newEntry.category === "กยศ.";
+  if(oldDebt && studentIncome && findStudentLoanDebt(list) === oldDebt){
+    const deltaCents = toCents(newEntry.amount) - toCents(oldImpact);
+    if(deltaCents !== 0){
+      oldDebt.outstandingBalance = Math.max(0, (toCents(oldDebt.outstandingBalance) + deltaCents) / 100);
+      oldDebt.history.unshift({id:makeId(),type:"adjustment",amount:deltaCents/100,date:newEntry.date||todayISO(),note:"ปรับยอดรายการ กยศ.",entryId:newEntry.id});
+      if(list === debts) saveDebts();
+    }
+    newEntry.debtId = oldDebt.id;
+    newEntry.debtPrincipalImpact = newEntry.amount;
+    return;
+  }
   if(oldDebt){
     oldDebt.outstandingBalance = Math.max(0, (toCents(oldDebt.outstandingBalance) - toCents(oldImpact)) / 100);
     oldDebt.history.unshift({id:makeId(),type:"adjustment",amount:-oldImpact,date:todayISO(),note:"ย้อนผลก่อนอัปเดตรายการ กยศ.",entryId:oldEntry.id});
   }
-  const studentIncome = newEntry.type === "income" && newEntry.category === "กยศ.";
   if(studentIncome){
     let debt = findStudentLoanDebt(list);
     if(!debt){
@@ -97,8 +108,10 @@ function commitEntry(payload){
     localStorage.setItem(ENTRIES_KEY, JSON.stringify(next));
   }catch(e){
     if(linkedWritten){
-      if(previousLinked === null) localStorage.removeItem(linkedKey);
-      else localStorage.setItem(linkedKey, previousLinked);
+      try{
+        if(previousLinked === null) localStorage.removeItem(linkedKey);
+        else localStorage.setItem(linkedKey, previousLinked);
+      }catch(_){}
     }
     document.getElementById("errorBanner").style.display = "block";
     return {ok:false,error:"storage_failed"};
@@ -237,6 +250,12 @@ function applyImportedBackup(data){
     saveCategories();
   }
   if(Array.isArray(source.accounts)){
+    const srcUn = source.accounts.find(a => a && a.id === UNASSIGNED_ACCOUNT_ID);
+    const locUn = accounts.find(a => a && a.id === UNASSIGNED_ACCOUNT_ID);
+    if(srcUn && locUn && locUn.name === "ไม่ระบุบัญชี" && Number(locUn.initialBalance || 0) === 0){
+      if(srcUn.name) locUn.name = srcUn.name;
+      if(Number(srcUn.initialBalance || 0) !== 0) locUn.initialBalance = Number(srcUn.initialBalance) || 0;
+    }
     accounts = accounts.concat(missingBackupRows(accounts, source.accounts));
     saveAccounts();
   }
@@ -247,6 +266,7 @@ function applyImportedBackup(data){
   if(Array.isArray(source.loans)){
     for(const row of missingBackupRows(loans, source.loans)){
       if(!Array.isArray(row.repayments)) row.repayments = [];
+      if(!Array.isArray(row.adjustments)) row.adjustments = [];
       loans.push(row);
     }
     saveLoans();
@@ -271,6 +291,7 @@ function applyImportedBackup(data){
   }
   if(source.emergencyFundConfig && typeof source.emergencyFundConfig === "object"){ emergencyFundConfig=normalizeEmergencyConfig(source.emergencyFundConfig); saveEmergencyFundConfig(); }
   saveEntries();
+  if(typeof syncLoanRepaymentEntries === "function") try{ syncLoanRepaymentEntries(); }catch(_){}
   render();
   return true;
 }
@@ -281,7 +302,8 @@ function promptRestore(data,label){
   const source=data&&data.data&&typeof data.data==="object"?data.data:data;
   if(!source||!Array.isArray(source.entries)){ showToast("ไฟล์ไม่ถูกต้อง กู้คืนไม่สำเร็จ"); return; }
   const ver=verifyBackupIntegrity(data), stored=(data.appState&&data.appState.localStorage)||(source.appState&&source.appState.localStorage);
-  const canReplace=!!stored&&typeof stored==="object"&&ver.status!=="mismatch";
+  const keepKeys=stored&&typeof stored==="object"?Object.keys(stored).filter(k=>shouldBackupLocalStorageKey(k)&&typeof stored[k]==="string"):[];
+  const canReplace=keepKeys.length>0&&ver.status!=="mismatch";
   const c=a=>Array.isArray(a)?a.length:0;
   const rows=[["รายการเงิน",c(source.entries),entries.length],["บัญชี",c(source.accounts),accounts.length],["งบประมาณ",c(source.budgets),budgets.length],["หนี้",c(source.debts),debts.length],["เงินให้ยืม",c(source.loans),loans.length],["รายจ่ายประจำ",c(source.recurringExpenses),recurringExpenses.length],["เงินที่กันไว้",c(source.reservedItems),reservedItems.length]];
   const vtxt=ver.status==="ok"?`<span style="color:#52b788">ผ่านการตรวจความถูกต้อง (รหัส ${escapeHtml(ver.hash.slice(0,8))})</span>`:ver.status==="mismatch"?`<span style="color:#ef5350">ไฟล์ไม่ตรงกับรหัสตรวจ — อาจเสียหายหรือถูกแก้ไข จึงปิดโหมดแทนที่</span>`:`<span style="color:#e9c46a">ไฟล์รุ่นเก่า ไม่มีรหัสตรวจ (ตรวจความถูกต้องไม่ได้)</span>`;
@@ -307,18 +329,34 @@ function promptRestore(data,label){
     if(!(await vaultetAsk("แทนที่ข้อมูล", "ข้อมูลในเครื่องจะถูกแทนที่ด้วยข้อมูลในไฟล์ทั้งหมด (รวมรายการที่ไม่มีในไฟล์จะหายไป)\nระบบจะดาวน์โหลดข้อมูลปัจจุบันเก็บไว้ให้ก่อน ดำเนินการต่อไหม?", true))) return;
     try{
       downloadJsonFile(buildBackupPayload(),`finance-before-restore-${backupStamp()}.json`);
-      const keep=new Set(Object.keys(stored).filter(k=>shouldBackupLocalStorageKey(k)&&typeof stored[k]==="string")), drop=[];
-      for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(shouldBackupLocalStorageKey(k)&&!keep.has(k)) drop.push(k); }
+      const keep=new Set(keepKeys);
+      window.__vaultetSuppressBackupSync = true;
+      if(typeof gdriveAutoSyncTimer !== "undefined") clearTimeout(gdriveAutoSyncTimer);
       setTimeout(()=>{
+        const prevSnap={};
+        const drop=[];
         try{
+          for(let i=0;i<localStorage.length;i++){
+            const k=localStorage.key(i);
+            if(!shouldBackupLocalStorageKey(k)) continue;
+            prevSnap[k]=localStorage.getItem(k);
+            if(!keep.has(k)) drop.push(k);
+          }
           drop.forEach(k=>localStorage.removeItem(k));
           keep.forEach(k=>localStorage.setItem(k,stored[k]));
           sessionStorage.setItem("vaultet_restored",`กู้คืนแบบแทนที่ทั้งหมดสำเร็จ (${c(source.entries)} รายการ) — ไฟล์ข้อมูลก่อนกู้คืนถูกดาวน์โหลดเก็บไว้แล้ว`);
           location.reload();
-        }catch(e){ showToast("กู้คืนไม่สำเร็จ: "+(e&&e.message||e)); }
+        }catch(e){
+          try{
+            keep.forEach(k=>{ if(!(k in prevSnap)) localStorage.removeItem(k); });
+            Object.entries(prevSnap).forEach(([k,v])=>{ if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); });
+          }catch(_){}
+          window.__vaultetSuppressBackupSync = false;
+          showToast("กู้คืนไม่สำเร็จ (คืนข้อมูลเดิมให้แล้ว): "+(e&&e.message||e), { tone: "err" });
+        }
       },1200);
       close(); showToast("กำลังเก็บไฟล์ข้อมูลเดิม แล้วกู้คืน…");
-    }catch(e){ showToast("กู้คืนไม่สำเร็จ: "+(e&&e.message||e)); }
+    }catch(e){ window.__vaultetSuppressBackupSync = false; showToast("กู้คืนไม่สำเร็จ: "+(e&&e.message||e)); }
   };
 }
 
@@ -403,6 +441,9 @@ document.getElementById("saveGDriveClientIdBtn").addEventListener("click", () =>
   if(!val){ showToast("กรอก Client ID ก่อน"); return; }
   localStorage.setItem(GDRIVE_CLIENT_ID_KEY, val);
   gdriveTokenClient = null; // บังคับสร้าง token client ใหม่ด้วย client id ล่าสุด
+  gdriveAccessToken = null;
+  gdriveAccessTokenExpiry = 0;
+  gdriveNeedsConsent = false;
   initGDriveTokenClient();
   refreshGDriveStatus();
   try{ document.dispatchEvent(new CustomEvent("vaultet-gdrive-status")); }catch(_){}
@@ -414,15 +455,33 @@ document.getElementById("gdriveConnectBtn").addEventListener("click", async () =
   if(!localStorage.getItem(GDRIVE_CLIENT_ID_KEY)){ showToast("ใส่ Client ID แล้วกดบันทึกก่อน"); return; }
   try{
     const token = await requestGDriveToken("consent"); // ต้องมี user gesture (มาจาก click นี้แหละ) ถึงจะเปิด popup ได้
-    if(isVaultetPayloadEmpty(buildBackupPayload())){
+    const hadFileId = !!localStorage.getItem(GDRIVE_FILE_ID_KEY);
+    const localEmpty = isVaultetPayloadEmpty(buildBackupPayload());
+    if(!hadFileId){
       const existing = await gdriveFindLatestBackupFile(token);
       if(existing && existing.id){
         localStorage.setItem(GDRIVE_FILE_ID_KEY, existing.id);
         refreshGDriveStatus();
         try{ document.dispatchEvent(new CustomEvent("vaultet-gdrive-status")); }catch(_){}
-        const data = await gdriveDownloadBackup({ interactive: true });
-        promptRestore(data, "Google Drive");
-        return;
+        if(localEmpty){
+          const data = await gdriveDownloadBackup({ interactive: true });
+          promptRestore(data, "Google Drive");
+          return;
+        }
+        const pick = await vaultetChoice({
+          title: "พบไฟล์สำรองเดิมบน Google Drive",
+          message: "บน Drive มีไฟล์สำรองอยู่แล้ว เลือกว่าจะกู้คืน/รวมข้อมูลจาก Drive หรืออัปโหลดข้อมูลเครื่องนี้ไปทับ",
+          options: [
+            { value: "restore", label: "ดูและกู้คืน / รวมข้อมูลจาก Drive (แนะนำ)" },
+            { value: "overwrite", label: "อัปโหลดข้อมูลเครื่องนี้ไปทับบน Drive", danger: true }
+          ]
+        });
+        if(pick === "restore"){
+          const data = await gdriveDownloadBackup({ interactive: true });
+          promptRestore(data, "Google Drive");
+          return;
+        }
+        if(pick !== "overwrite") return;
       }
     }
     await runGDriveSync(false); // สำรองครั้งแรกทันทีหลังเชื่อมต่อสำเร็จ เพื่อสร้างไฟล์บน Drive และยืนยันว่าเชื่อมต่อได้จริง

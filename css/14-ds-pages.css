@@ -227,7 +227,8 @@ html body #debtsOverlay .v-field:focus { outline: 2px solid var(--v-accent); out
 /* =====================================================================
    กล่องข้อความในแอป (dialog.js) — แทน prompt / confirm / alert ของเบราว์เซอร์
    ===================================================================== */
-.v-dlg-back { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: rgba(0,0,0,.62); backdrop-filter: blur(4px); font-family: var(--v-font); }
+.v-dlg-back { position: fixed; inset: 0; z-index: 90000; visibility: visible; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: rgba(0,0,0,.62); backdrop-filter: blur(4px); font-family: var(--v-font); }
+body.v-lock-recovery .v-dlg-back { z-index: 100000; }
 .v-dlg { width: min(400px, 100%); max-height: 88dvh; overflow-y: auto; padding: 20px; background: var(--v-surface); color: var(--v-fg); border: 1px solid var(--v-line); border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
 .v-dlg-title { margin: 0 0 8px; font-size: 17px; font-weight: 600; line-height: 1.4; }
 .v-dlg-msg { margin: 0 0 14px; font-size: 14px; line-height: 1.55; color: var(--v-muted); white-space: pre-line; overflow-wrap: anywhere; }

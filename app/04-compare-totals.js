@@ -376,8 +376,9 @@ function vaultetAssets(preBalances){
   let emCents=0, totalSavedCents=0;
   Object.entries(savedMap).forEach(([c,v])=>{ const cv=toCents(v); totalSavedCents+=cv; if(c.includes("สำรอง")) emCents+=cv; });
   const em=emCents/100, other=Math.max(0,(totalSavedCents-emCents)/100);
-  let pf={value:0,cost:0}; try{ pf=(window.vaultetPortfolioSummary&&window.vaultetPortfolioSummary())||pf; }catch(e){}
-  const goals=Math.min(getGoalsHeld(),Math.max(0,other-pf.cost)), rest=Math.max(0,other-pf.cost-goals);
+  let pf={value:0,cost:0,entryCost:0}; try{ pf=(window.vaultetPortfolioSummary&&window.vaultetPortfolioSummary())||pf; }catch(e){}
+  const pfDeduct = pf.entryCost != null ? pf.entryCost : pf.cost;
+  const goals=Math.min(getGoalsHeld(),Math.max(0,other-pfDeduct)), rest=Math.max(0,other-pfDeduct-goals);
   return {total,em,stock:pf.value,goals,rest,assets:total+em+goals+rest+pf.value};
 }
   // มูลค่าสุทธิที่แท้จริง = เงินรวมทุกบัญชี (นับรวมเงินออม/เงินลงทุนที่อยู่ในบัญชีอยู่แล้ว) + เงินที่คนอื่นติดค้างเรา − หนี้สินรวม (Milestone 5)

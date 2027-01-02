@@ -253,13 +253,13 @@ function commitLoan(payload){
   const person = (payload.person || "").trim();
   if(!person) return { ok:false, error:"missing_person" };
   let amount = parseFloat(payload.amount);
-  if(!Number.isFinite(amount) || amount<=0) return { ok:false, error:"invalid_amount" };
+  const editingId = payload.editingId || null;
+  if(!Number.isFinite(amount) || (editingId ? amount < 0 : amount <= 0)) return { ok:false, error:"invalid_amount" };
   amount = Math.round(amount * 100) / 100;
   const accountId = payload.accountId;
   if(!accountId || !accounts.some(a => a.id === accountId)) return { ok:false, error:"missing_account" };
   const dueDate = payload.dueDate ? String(payload.dueDate).trim() : "";
   const note = (payload.note || "").trim();
-  const editingId = payload.editingId || null;
 
   if(editingId){
     const idx = loans.findIndex(l => l.id === editingId);
@@ -308,4 +308,4 @@ document.getElementById("addLoanBtn").addEventListener("click", async () => {
   render();
 });
 
-syncLoanRepaymentEntries();
+if(syncLoanRepaymentEntries()) render();

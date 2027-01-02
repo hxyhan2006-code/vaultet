@@ -123,9 +123,10 @@
   // รูปโปรไฟล์: เก็บแยกจากข้อมูลโปรไฟล์ (ไม่ส่งให้ AI) ย่อเป็นสี่เหลี่ยมจัตุรัส 256px ก่อนเก็บ
   const PHOTO_KEY='vaultet_profile_photo_v1';
   function photoChanged(){ document.dispatchEvent(new Event('vaultet-avatar-changed')); }
+  const isSafePhoto=u=>typeof u==='string'&&/^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u);
   window.vaultetProfilePhoto={
-    get(){ try{ return localStorage.getItem(PHOTO_KEY)||''; }catch(e){ return ''; } },
-    set(url){ try{ localStorage.setItem(PHOTO_KEY,url); }catch(e){ return false; } photoChanged(); return true; },
+    get(){ try{ const u=localStorage.getItem(PHOTO_KEY)||''; return isSafePhoto(u)?u:''; }catch(e){ return ''; } },
+    set(url){ if(!isSafePhoto(url)) return false; try{ localStorage.setItem(PHOTO_KEY,url); }catch(e){ return false; } photoChanged(); return true; },
     clear(){ try{ localStorage.removeItem(PHOTO_KEY); }catch(e){} photoChanged(); },
     fromFile(file){ return new Promise((res,rej)=>{
       const fr=new FileReader(); fr.onerror=()=>rej(new Error('read'));

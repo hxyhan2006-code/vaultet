@@ -172,7 +172,7 @@ function buildFinancialAnalystSystemPrompt(snapshot, profile){
     (()=>{
       // รายการล่าสุดของผู้ใช้ — ลิสต์เดียว (รวมรายการอ้างอิงกับรายการที่แก้/ลบได้ ไม่ส่งซ้ำสองชุด) รายการที่แก้/ลบได้มี i = id
       const acc=id=>(accounts.find(a=>a.id===id)||{}).name||"";
-      const editable=e=>(e.type==="income"||e.type==="expense")&&!e.source&&!e.recurringId&&e.category!=="กยศ.";
+      const editable=e=>(e.type==="income"||e.type==="expense")&&!e.source&&!e.recurringId&&e.category!=="กยศ."&&e.category!==WITHDRAW_CAT&&!e.sellTicker&&!e.goalId;
       const edit40=entries.filter(editable).slice(0,40), editIds=new Set(edit40.map(e=>e.id));
       const rows=entries.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,60), have=new Set(rows.map(e=>e.id));
       edit40.forEach(e=>{ if(!have.has(e.id)){ rows.push(e); have.add(e.id); } });

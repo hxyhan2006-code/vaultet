@@ -133,16 +133,23 @@
   if(cb) cb.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const b=document.getElementById('pfRefresh');
   if(b) b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
-  /* การขายหุ้นหักจากหมวดลงทุนด้วยต้นทุน ไม่ไปหักเงินสำรองฉุกเฉิน */
-  getSavedByCategory=function(){
+  /* การขายหุ้นหักจากหมวดลงทุนด้วยต้นทุน และถอนเป้าหมายหักจากหมวดเป้าหมาย ไม่ไปหักเงินสำรองฉุกเฉิน */
+  getSavedByCategory=function(through){
     const m={}, tg={}; let w=0;
+    const goalCat=(typeof GOAL_CAT!=='undefined'&&GOAL_CAT)?GOAL_CAT:'เป้าหมาย';
     entries.forEach(e=>{
+      if(through && e.date>through) return;
       if(e.type==='saving'){ const c=e.category||'อื่นๆ'; m[c]=(m[c]||0)+toCents(e.amount); }
       else if(e.type==='income'&&e.category===WITHDRAW_CAT){
-        if(e.fromCat&&e.costBasis!=null) tg[e.fromCat]=(tg[e.fromCat]||0)+toCents(e.costBasis); else w+=toCents(e.amount);
+        if(e.fromCat&&e.costBasis!=null) tg[e.fromCat]=(tg[e.fromCat]||0)+toCents(e.costBasis);
+        else if(e.goalId) tg[goalCat]=(tg[goalCat]||0)+toCents(e.amount);
+        else w+=toCents(e.amount);
       }
     });
-    Object.keys(tg).forEach(k=>{ if(m[k]!=null) m[k]=Math.max(0,m[k]-tg[k]); });
+    Object.keys(tg).forEach(k=>{
+      const targetKey = m[k]!=null ? k : ((k==='ลงทุน'||k==='ลงทุนหุ้น') ? (m['ลงทุนหุ้น']!=null?'ลงทุนหุ้น':(m['ลงทุน']!=null?'ลงทุน':null)) : null);
+      if(targetKey!=null) m[targetKey]=Math.max(0,m[targetKey]-tg[k]);
+    });
     Object.keys(m).sort((a,b)=>(b.includes('สำรอง')?1:0)-(a.includes('สำรอง')?1:0)).forEach(k=>{ const d=Math.min(m[k],w); m[k]-=d; w-=d; });
     Object.keys(m).forEach(k=>m[k]/=100);
     return m;

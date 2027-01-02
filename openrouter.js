@@ -78,28 +78,42 @@
   function adaptStream(body){
     const reader = body.getReader(), dec = new TextDecoder(), enc = new TextEncoder();
     let buf = "", finished = false;
+    const parseLines = (lines) => {
+      let out = "";
+      for(const line of lines){
+        if(!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim(); if(!payload || payload === "[DONE]") continue;
+        let j; try{ j = JSON.parse(payload); }catch(e){ continue; }
+        if(j.error) return { err: new Error("openrouter_stream_error") };
+        const ch = j.choices?.[0]; if(!ch) continue;
+        const txt = contentText(ch.delta?.content);
+        if(txt || ch.finish_reason){
+          const cand = { content: { role: "model", parts: [{ text: txt }] } };
+          if(ch.finish_reason){ finished = true; cand.finishReason = ch.finish_reason === "length" ? "MAX_TOKENS" : "STOP"; }
+          out += "data: " + JSON.stringify({ candidates: [cand] }) + "\n\n";
+        }
+      }
+      return { out };
+    };
     return new ReadableStream({
       async pull(ctrl){
         while(true){
           const { done, value } = await reader.read();
-          if(done){ if(!finished){ ctrl.enqueue(enc.encode("data: " + JSON.stringify(geminiShaped("", "stop")) + "\n\n")); } ctrl.close(); return; }
+          if(done){
+            buf += dec.decode();
+            const tail = buf.trim() ? parseLines(buf.split(/\r?\n/)) : { out: "" };
+            if(tail.err){ ctrl.error(tail.err); return; }
+            let endOut = tail.out || "";
+            if(!finished) endOut += "data: " + JSON.stringify(geminiShaped("", "stop")) + "\n\n";
+            if(endOut) ctrl.enqueue(enc.encode(endOut));
+            setTimeout(() => api.refreshUsage(true), 1200);
+            ctrl.close(); return;
+          }
           buf += dec.decode(value, { stream: true });
           const lines = buf.split(/\r?\n/); buf = lines.pop();
-          let out = "";
-          for(const line of lines){
-            if(!line.startsWith("data:")) continue;
-            const payload = line.slice(5).trim(); if(!payload || payload === "[DONE]") continue;
-            let j; try{ j = JSON.parse(payload); }catch(e){ continue; }
-            if(j.error){ ctrl.error(new Error("openrouter_stream_error")); return; }
-            const ch = j.choices?.[0]; if(!ch) continue;
-            const txt = contentText(ch.delta?.content);
-            if(txt || ch.finish_reason){
-              const cand = { content: { role: "model", parts: [{ text: txt }] } };
-              if(ch.finish_reason){ finished = true; cand.finishReason = ch.finish_reason === "length" ? "MAX_TOKENS" : "STOP"; }
-              out += "data: " + JSON.stringify({ candidates: [cand] }) + "\n\n";
-            }
-          }
-          if(out){ ctrl.enqueue(enc.encode(out)); return; }
+          const parsed = parseLines(lines);
+          if(parsed.err){ ctrl.error(parsed.err); return; }
+          if(parsed.out){ ctrl.enqueue(enc.encode(parsed.out)); return; }
         }
       },
       cancel(){ try{ reader.cancel(); }catch(e){} }
@@ -111,7 +125,12 @@
     o = o || {};
     if(!api.enabled()) return null;
     const cap = api.caps();
-    if(cap.day > 0 || cap.month > 0){ await api.refreshUsage(false); if(api.overCap()) return null; }
+    if(cap.day > 0 || cap.month > 0){
+      const cur = api.usageCache();
+      const near = !!(cur && ((cap.day > 0 && cur.day >= cap.day * 0.8) || (cap.month > 0 && cur.month >= cap.month * 0.8)));
+      const fresh = await api.refreshUsage(near || !cur);
+      if(!fresh || fresh.error || api.overCap()) return null;
+    }
     let b; try{ b = JSON.parse(bodyText); }catch(e){ return null; }
     const model = api.modelFor(o.kind);
     let r;
@@ -119,7 +138,7 @@
       r = await fetch(BASE + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + api.key() }, body: JSON.stringify(toOpenAI(b, model, !!o.stream)), signal: o.signal });
     }catch(e){ if(e && e.name === "AbortError") throw e; return null; }
     if(!r.ok) return null;
-    setTimeout(() => api.refreshUsage(true), 4000);
+    if(!o.stream) setTimeout(() => api.refreshUsage(true), 2500);
     if(o.stream){
       if(!r.body || !r.body.getReader) return null;
       return new Response(adaptStream(r.body), { status: 200, headers: { "content-type": "text/event-stream" } });

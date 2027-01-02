@@ -1,7 +1,14 @@
 // Vaultet — app/12-portfolio.js : พอร์ตหุ้น และส่วนเสริมท้ายสุด
 // (แยกจาก app.js เดิม — โหลดเรียงตามเลขไฟล์ ทุกไฟล์ใช้ตัวแปร/ฟังก์ชันร่วมกันแบบ global)
 (function(){
-  const INVEST_CAT='ลงทุน';
+  const INVEST_CATS=['ลงทุน','ลงทุนหุ้น'];
+  const isInvestCat=c=>INVEST_CATS.includes(c);
+  function activeInvestCat(){
+    const sc=(typeof CATS_BY_TYPE!=='undefined'&&Array.isArray(CATS_BY_TYPE.saving))?CATS_BY_TYPE.saving:[];
+    if(sc.includes('ลงทุน')) return 'ลงทุน';
+    if(sc.includes('ลงทุนหุ้น')) return 'ลงทุนหุ้น';
+    return 'ลงทุน';
+  }
   const PF_OPEN_KEY='vaultet_portfolio_open_v1';
   const PF_PRICE_KEY='vaultet_pf_prices_v1';
   const PF_APIKEY_KEY='finance_tracker_twelvedata_key_v1';
@@ -63,14 +70,20 @@
   function lotsByTicker(){
     const m={}; const add=(t,l)=>{ (m[t]=m[t]||[]).push(l); };
     getOpen().forEach(o=>{ if(o&&o.ticker&&Number(o.shares)>0) add(String(o.ticker).toUpperCase(),{kind:'open',id:o.id,date:o.date||'',shares:Number(o.shares),cost:Number(o.cost)||0}); });
-    entries.forEach(e=>{ if(e.type==='saving'&&e.ticker&&Number(e.shares)>0) add(String(e.ticker).toUpperCase(),{kind:'buy',id:e.id,date:e.date,shares:Number(e.shares),cost:Number(e.amount)||0}); });
+    entries.forEach(e=>{ if(e.type==='saving'&&e.ticker&&Number(e.shares)>0) add(String(e.ticker).toUpperCase(),{kind:'buy',id:e.id,date:e.date,shares:Number(e.shares),cost:Number(e.amount)||0,cat:e.category}); });
     getSells().forEach(x=>{ const t=String(x.ticker||'').toUpperCase(); if(m[t]) m[t].push({kind:'sell',id:x.id,date:x.date||'',shares:-Number(x.shares),cost:-Number(x.cost)||0,proceeds:Number(x.proceeds)||0}); });
     Object.keys(m).forEach(t=>{ if(m[t].reduce((q,l)=>q+l.shares,0)<=1e-7) delete m[t]; });
     return m;
   }
   window.vaultetPortfolioSummary=function(){
-    const c=readCache(), fx=c.fx?c.fx.rate:null, r=pfComputeHoldings(lotsByTicker(),c.quotes,fx);
-    return {value:r.rows.reduce((q,x)=>q+(x.valueTHB!==null?x.valueTHB:x.cost),0),cost:r.total.costAll};
+    const lots=lotsByTicker(), c=readCache(), fx=c.fx?c.fx.rate:null, r=pfComputeHoldings(lots,c.quotes,fx);
+    let entryCost=0;
+    r.rows.forEach(row=>{
+      const gross=row.lots.filter(l=>l.kind==='buy'||l.kind==='open').reduce((s,l)=>s+Math.max(0,l.cost),0);
+      const buyGross=row.lots.filter(l=>l.kind==='buy').reduce((s,l)=>s+Math.max(0,l.cost),0);
+      if(gross>0&&row.cost>0) entryCost+=row.cost*(buyGross/gross);
+    });
+    return {value:r.rows.reduce((q,x)=>q+(x.valueTHB!==null?x.valueTHB:x.cost),0),cost:r.total.costAll,entryCost:Math.round(entryCost*100)/100};
   };
   function realized(){ return getSells().reduce((q,x)=>q+(Number(x.proceeds)||0)-(Number(x.cost)||0),0); }
   // ข้อมูลพอร์ตแบบย่อสำหรับส่งให้ AI (ไม่มีคีย์/ข้อมูลลับ) — ว่างถ้ายังไม่มีหุ้น
@@ -90,7 +103,7 @@
     };
   };
   function untagged(){
-    const list=entries.filter(e=>e.type==='saving'&&e.category===INVEST_CAT&&!(e.ticker&&Number(e.shares)>0));
+    const list=entries.filter(e=>e.type==='saving'&&isInvestCat(e.category)&&!(e.ticker&&Number(e.shares)>0));
     return {count:list.length,total:list.reduce((s,e)=>s+(Number(e.amount)||0),0)};
   }
   function readCache(){ try{ const c=JSON.parse(lsGet(PF_PRICE_KEY)||'{}'); return {fx:c.fx||null,quotes:c.quotes||{},fetchedAt:c.fetchedAt||0,error:c.error||''}; }catch(_){ return {fx:null,quotes:{},fetchedAt:0,error:''}; } }
@@ -99,8 +112,13 @@
 
   /* ---------- ดึงราคา ---------- */
   let busy=false;
-  async function getJson(url){ const r=await fetch(url,{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }
-  const errMsg=e=>{ const m=String(e&&e.message||e); return /Failed to fetch|NetworkError|Load failed/i.test(m)?'เชื่อมต่อไม่ได้ (เน็ตหลุด หรือเบราว์เซอร์บล็อก)':m; };
+  async function getJson(url){
+    const ctl=typeof AbortController==='function'?new AbortController():null;
+    const tm=ctl?setTimeout(()=>ctl.abort(),15000):0;
+    try{ const r=await fetch(url,{cache:'no-store',...(ctl?{signal:ctl.signal}:{})}); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json(); }
+    finally{ if(tm) clearTimeout(tm); }
+  }
+  const errMsg=e=>{ const m=String(e&&e.message||e); return /Failed to fetch|NetworkError|Load failed|AbortError/i.test(m)?'เชื่อมต่อไม่ได้ (เน็ตหลุด หรือหมดเวลารอ)':m; };
   async function refreshPrices(){
     const key=lsGet(PF_APIKEY_KEY), tickers=Object.keys(lotsByTicker());
     if(!tickers.length) return {ok:false,reason:'no_holdings'};
@@ -108,22 +126,26 @@
     if(busy) return {ok:false,reason:'busy'};
     busy=true; spin(true);
     const cache=readCache(), errs=[];
+    let gotAny=false;
     try{
       const j=await getJson('https://api.twelvedata.com/quote?symbol='+encodeURIComponent(tickers.join(','))+'&apikey='+encodeURIComponent(key));
       const r=pfParseQuotes(j,tickers);
-      Object.keys(r.out).forEach(t=>{ cache.quotes[t]=Object.assign({},r.out[t],{at:Date.now(),manual:false}); });
+      const qKeys=Object.keys(r.out);
+      if(qKeys.length) gotAny=true;
+      qKeys.forEach(t=>{ cache.quotes[t]=Object.assign({},r.out[t],{at:Date.now(),manual:false}); });
       r.errs.forEach(x=>errs.push(x));
     }catch(e){ errs.push('ราคาหุ้น: '+errMsg(e)); }
     try{
       const f=await getJson('https://api.twelvedata.com/exchange_rate?symbol=USD/THB&apikey='+encodeURIComponent(key));
-      const rate=pfNum(f&&f.rate); if(rate>0) cache.fx={rate,at:Date.now()}; else throw new Error((f&&f.message)||'no rate');
+      const rate=pfNum(f&&f.rate); if(rate>0){ cache.fx={rate,at:Date.now()}; gotAny=true; } else throw new Error((f&&f.message)||'no rate');
     }catch(e1){
       try{
         const g=await getJson('https://open.er-api.com/v6/latest/USD'); const rate=pfNum(g&&g.rates&&g.rates.THB);
-        if(rate>0) cache.fx={rate,at:Date.now()}; else throw new Error('no rate');
+        if(rate>0){ cache.fx={rate,at:Date.now()}; gotAny=true; } else throw new Error('no rate');
       }catch(e2){ errs.push('เรต USD/THB: '+errMsg(e2)); }
     }
-    cache.fetchedAt=Date.now(); cache.error=errs.join(' · ');
+    if(gotAny) cache.fetchedAt=Date.now();
+    cache.error=errs.join(' · ');
     writeCache(cache); busy=false; spin(false); render();
     return {ok:!errs.length,errors:errs};
   }
@@ -142,18 +164,24 @@
     if(!overlay.classList.contains('open')) return;
     const cache=readCache(), lots=lotsByTicker(), fx=cache.fx?cache.fx.rate:null;
     const {rows,total}=pfComputeHoldings(lots,cache.quotes,fx);
-    const key=lsGet(PF_APIKEY_KEY), un=untagged();
+    const key=lsGet(PF_APIKEY_KEY), un=untagged(), sells=getSells(), openTickers=new Set(rows.map(r=>r.ticker));
+    const closedSells=sells.filter(s=>!openTickers.has(String(s.ticker||'').toUpperCase()));
     let h='';
     if(!rows.length){
-      h+=`<div class="pf-empty">ยังไม่มีหุ้นในพอร์ต<br>1) กด <b>+ บันทึกการซื้อ</b> เลือกหมวด “ลงทุน” แล้วใส่ชื่อหุ้นกับจำนวนหุ้น<br>2) หุ้นที่ซื้อไว้ก่อนหน้า กด <b>ยอดยกมา</b> กรอกครั้งเดียวพอ</div>`;
+      h+=`<div class="pf-empty">ยังไม่มีหุ้นที่ถืออยู่ในพอร์ต<br>1) กด <b>+ บันทึกการซื้อ</b> เลือกหมวด “${esc(activeInvestCat())}” แล้วใส่ชื่อหุ้นกับจำนวนหุ้น<br>2) หุ้นที่ซื้อไว้ก่อนหน้า กด <b>ยอดยกมา</b> กรอกครั้งเดียวพอ</div>`;
+      if(sells.length){
+        const rz=realized();
+        h+=`<div class="pf-sum"><div class="pf-sum-line"><span class="mut">กำไร/ขาดทุนที่ขายแล้ว</span><b class="${cls(rz)}">${pfSign(rz)}฿${pfFmtMoney(Math.abs(rz))}</b></div></div>`;
+      }
     }else{
       const upd=cache.fetchedAt?('อัปเดต '+fmtTime(cache.fetchedAt)):'ยังไม่เคยดึงราคา';
       h+=`<div class="pf-sum"><div class="pf-sum-label">มูลค่าพอร์ตทั้งหมด (${esc(upd)})</div><div class="pf-sum-big">${fx?'฿'+pfFmtMoney(total.value):'—'}</div>`;
       h+=`<div class="pf-sum-sub">${total.valueUSD!==null?'≈ $'+pfFmtMoney(total.valueUSD,2)+' USD':'ยังไม่มีเรต USD/THB'}${fx?' · 1 USD = '+pfFmtMoney(fx,2)+' THB':''}</div>`;
       h+=`<div class="pf-sum-line"><span class="mut">ต้นทุนรวม</span><b>฿${pfFmtMoney(total.costAll)}</b></div>`;
       h+=`<div class="pf-sum-line"><span class="mut">% เปลี่ยนแปลงจากวันก่อน</span><b class="${cls(total.dayPct)}">${total.dayPct!==null?pfSign(total.dayPct)+pfFmtMoney(Math.abs(total.dayPct),2)+'%':'—'}</b></div>`;
-      h+=`<div class="pf-sum-line"><span class="mut">กำไร/ขาดทุนที่ยังไม่ขาย</span><b class="${cls(total.pl)}">${total.plPct!==null?pfSign(total.pl)+pfFmtMoney(Math.abs(total.plPct),2)+'% ('+pfSign(total.pl)+'฿'+pfFmtMoney(Math.abs(total.pl))+')':'—'}</b></div></div>`;
-      if(getSells().length){ const rz=realized(); h+=`<div class="pf-sum-line"><span class="mut">กำไร/ขาดทุนที่ขายแล้ว</span><b class="${cls(rz)}">${pfSign(rz)}฿${pfFmtMoney(Math.abs(rz))}</b></div>`; }
+      h+=`<div class="pf-sum-line"><span class="mut">กำไร/ขาดทุนที่ยังไม่ขาย</span><b class="${cls(total.pl)}">${total.plPct!==null?pfSign(total.pl)+pfFmtMoney(Math.abs(total.plPct),2)+'% ('+pfSign(total.pl)+'฿'+pfFmtMoney(Math.abs(total.pl))+')':'—'}</b></div>`;
+      if(sells.length){ const rz=realized(); h+=`<div class="pf-sum-line"><span class="mut">กำไร/ขาดทุนที่ขายแล้ว</span><b class="${cls(rz)}">${pfSign(rz)}฿${pfFmtMoney(Math.abs(rz))}</b></div>`; }
+      h+=`</div>`;
       if(total.unpriced.length) h+=`<div class="pf-warn">ยังไม่มีราคาของ ${esc(total.unpriced.join(', '))} ${key?'· กด ↻ ดึงราคาใหม่ หรือแตะหุ้นแล้วใส่ราคาเอง':'· ใส่ API key ด้านล่างเพื่อให้ดึงราคาอัตโนมัติ'}</div>`;
       const sorted=[...rows].sort((a,b)=>{
         if(sortBy==='plpct') return (b.plPct??-1e9)-(a.plPct??-1e9);
@@ -168,6 +196,9 @@
         h+=`<div class="pf-lots"><div class="pf-k" style="margin-bottom:2px">ประวัติการซื้อ</div>${[...r.lots].sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(l=>`<div class="pf-lot"><span>${esc(l.date||'—')} · ${l.kind==='open'?'ยอดยกมา':(l.kind==='sell'?'ขาย':'ซื้อ')}</span><span>${pfFmtShares(l.shares)} หุ้น · ฿${pfFmtMoney(l.cost)}</span><button type="button" data-lot="${l.kind}" data-id="${esc(l.id)}">${l.kind==='open'?'ลบ':(l.kind==='sell'?'ลบ':'แก้ไข')}</button></div>`).join('')}</div>`;
         h+=`<div class="pf-actions"><button type="button" data-manual="${esc(r.ticker)}">ใส่ราคาเอง</button><button type="button" data-sell="${esc(r.ticker)}">ขาย</button><button type="button" data-buy="${esc(r.ticker)}">+ ซื้อเพิ่ม</button></div></div>`;
       });
+    }
+    if(closedSells.length){
+      h+=`<div class="pf-lots" style="margin-top:10px"><div class="pf-k" style="margin-bottom:4px">ประวัติขายหมดแล้ว</div>${[...closedSells].sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(s=>`<div class="pf-lot"><span>${esc(s.date||'—')} · ขาย ${esc(s.ticker)}</span><span>${pfFmtShares(s.shares)} หุ้น · ฿${pfFmtMoney(s.proceeds)}</span><button type="button" data-lot="sell" data-id="${esc(s.id)}">ลบ</button></div>`).join('')}</div>`;
     }
     if(un.count>0) h+=`<div class="pf-note">มีรายการหมวด “ลงทุน” ที่ยังไม่ระบุหุ้น ${un.count} รายการ (รวม ฿${pfFmtMoney(un.total)}) ยังไม่นับในพอร์ต ใช้ปุ่ม <b>ยอดยกมา</b> ใส่ทีเดียวแทนการแก้ทีละรายการ ถ้าใส่แล้วยอดเงินออมในหน้าแรกไม่เปลี่ยน เพราะพอร์ตนี้เป็นมุมมองแยก</div>`;
     h+=`<div class="pf-note">ราคามาจาก Twelve Data (ฟรี) อาจดีเลย์ 1–15 นาที ไม่ใช่เรียลไทม์ · ตัวเลขอาจคลาดจากแอปโบรกเกอร์เล็กน้อยเพราะค่าธรรมเนียมและเรต</div>`;
@@ -237,7 +268,7 @@
     sell.classList.add('open'); }
   async function delSell(id){ if(!(await vaultetAsk("ลบ", 'ลบรายการขายนี้? รายรับที่เกี่ยวข้องจะถูกลบด้วย', true))) return; const a=getSells(), x=a.find(q=>q.id===id); setSells(a.filter(q=>q.id!==id));
     if(x&&x.entryId){ const i=entries.findIndex(e=>e.id===x.entryId); if(i>-1){ entries.splice(i,1); saveEntries(); } }
-    render(); try{ renderAccountsSummary(); }catch(_){} }
+    render(); try{ if(typeof window.render==='function') window.render(); else renderAccountsSummary(); }catch(_){} }
   overlay.addEventListener('click',e=>{
     const b=e.target.closest('[data-sell]'); if(b) return openSell(b.dataset.sell);
     if(e.target.closest('#pfSellCancel')) return sell.classList.remove('open');
@@ -246,15 +277,17 @@
     const n=pfNum(document.getElementById('pfSellSh').value), amt=pfNum(document.getElementById('pfSellAmt').value), acc=document.getElementById('pfSellAcc').value;
     if(!(n>0)||n>sh+1e-9||!(amt>0)||!acc){ showToast('กรอกจำนวนหุ้น (ไม่เกินที่ถือ) เงินที่ได้ และบัญชีให้ครบ'); return; }
     const red=Math.round(cost*Math.min(1,n/sh)*100)/100;
+    const buyLot=L.find(l=>l.kind==='buy'&&l.cat);
+    const fromCat=(buyLot&&buyLot.cat)||activeInvestCat();
     const res=commitEntry({type:'income',category:WITHDRAW_CAT,amount:amt,date:todayISO(),note:'ขายหุ้น '+sellT,accountId:acc});
     if(!res||!res.ok){ showToast('บันทึกไม่สำเร็จ: '+((res&&res.error)||'')); return; }
-    res.entry.fromCat=INVEST_CAT; res.entry.costBasis=red; res.entry.sellTicker=sellT; saveEntries();
+    res.entry.fromCat=fromCat; res.entry.costBasis=red; res.entry.sellTicker=sellT; saveEntries();
     const a=getSells(); a.push({id:makeId(),ticker:sellT,date:todayISO(),shares:n,proceeds:amt,cost:red,entryId:res.entry.id}); setSells(a);
-    sell.classList.remove('open'); render(); try{ renderAccountsSummary(); }catch(_){} showToast('บันทึกการขายแล้ว');
+    sell.classList.remove('open'); render(); try{ if(typeof window.render==='function') window.render(); else renderAccountsSummary(); }catch(_){} showToast('บันทึกการขายแล้ว');
   });
   function startBuy(ticker){
     openForm(null);
-    try{ setFormType('saving'); selectedCategory=INVEST_CAT; orphanCategory=null; renderCatGrid(); }catch(_){}
+    try{ setFormType('saving'); selectedCategory=activeInvestCat(); if(typeof selectedGoalId!=='undefined') selectedGoalId=''; orphanCategory=null; renderCatGrid(); }catch(_){}
     const tk=document.getElementById('investTicker'); if(tk) tk.value=ticker||'';
     syncInvestFields();
   }
@@ -263,7 +296,7 @@
   const block=document.createElement('div'); block.id='investFields'; block.style.display='none';
   block.innerHTML=`<label class="field-label">หุ้น/ETF ที่ซื้อ</label><input id="investTicker" type="text" placeholder="เช่น QQQM" autocapitalize="characters" autocomplete="off"><label class="field-label">จำนวนหุ้นที่ได้ (ดูจากแอปโบรกเกอร์)</label><input id="investShares" type="number" inputmode="decimal" step="any" min="0" placeholder="เช่น 0.0295991"><div class="invest-hint">ไม่ใส่ก็ได้ แต่รายการนี้จะไม่นับในพอร์ต · ช่อง “จำนวนเงิน” ด้านบนคือเงินบาทที่จ่ายจริง</div>`;
   const grid=document.getElementById('catGrid'); if(grid) grid.insertAdjacentElement('afterend',block);
-  function syncInvestFields(){ block.style.display=(formType==='saving'&&selectedCategory===INVEST_CAT)?'block':'none'; }
+  function syncInvestFields(){ block.style.display=(formType==='saving'&&isInvestCat(selectedCategory))?'block':'none'; }
   const _rcg=renderCatGrid; renderCatGrid=function(){ _rcg.apply(this,arguments); syncInvestFields(); };
   const _of=openForm; openForm=function(entry){
     _of.apply(this,arguments);
@@ -275,7 +308,7 @@
   const sb=document.getElementById('submitBtn');
   if(sb) sb.addEventListener('click',function(e){
     window.__vaultetInvestExtra=null;
-    if(!(formType==='saving'&&selectedCategory===INVEST_CAT)) return;
+    if(!(formType==='saving'&&isInvestCat(selectedCategory))) return;
     const tk=(document.getElementById('investTicker').value||'').trim().toUpperCase().replace(/[^A-Z0-9.\-]/g,'');
     const raw=(document.getElementById('investShares').value||'').trim(), sh=pfNum(raw);
     if(!tk&&!raw){ window.__vaultetInvestExtra={ticker:'',shares:null}; return; }
@@ -285,8 +318,8 @@
   const _ce=commitEntry; commitEntry=function(payload){
     const extra=window.__vaultetInvestExtra; window.__vaultetInvestExtra=null;
     if(payload.type === 'saving'){
-      if(payload.category !== INVEST_CAT || extra){
-        payload = {...payload, investment:payload.category === INVEST_CAT ? extra : null};
+      if(!isInvestCat(payload.category) || extra){
+        payload = {...payload, investment:isInvestCat(payload.category) ? extra : null};
       }
     }
     return _ce.call(this, payload);

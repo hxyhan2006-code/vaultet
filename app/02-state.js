@@ -78,9 +78,7 @@ function dayHeading(iso){
   return diff===0 ? "วันนี้" : diff===1 ? "เมื่อวาน" : (y !== t.getFullYear() ? `${dayLabel(iso)} ${y+543}` : dayLabel(iso));
 }
 function escapeHtml(s){
-  const d = document.createElement("div");
-  d.textContent = s == null ? "" : String(s);
-  return d.innerHTML;
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 }
 const TOAST_ICONS = {
   ok: '<span class="v-toast-dot"></span>',
@@ -477,9 +475,13 @@ function addDebtHistory(debtId, type, amount, note, date){
   if(!d) return false;
   const amt = Math.round(parseFloat(amount) * 100) / 100;
   if(!amt || amt <= 0) return false;
-  const signedCents = (type === "repayment") ? -toCents(amt) : toCents(amt);
-  d.outstandingBalance = Math.max(0, toCents(d.outstandingBalance) + signedCents) / 100;
-  d.history.unshift({ id: makeId(), type, amount: amt, date: date || todayISO(), note: (note || "").trim() });
+  const curCents = toCents(d.outstandingBalance);
+  const reqCents = toCents(amt);
+  const appliedCents = (type === "repayment") ? Math.min(curCents, reqCents) : reqCents;
+  if(type === "repayment" && appliedCents <= 0) return false;
+  const signedCents = (type === "repayment") ? -appliedCents : appliedCents;
+  d.outstandingBalance = Math.max(0, curCents + signedCents) / 100;
+  d.history.unshift({ id: makeId(), type, amount: appliedCents / 100, date: date || todayISO(), note: (note || "").trim() });
   saveDebts();
   return true;
 }

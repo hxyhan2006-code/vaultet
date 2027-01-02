@@ -52,7 +52,7 @@ body.ux-chat-active #aiChatSendBtn,
 #advDetailOverlay {
   position: fixed;
   inset: 0;
-  z-index: 100000;
+  z-index: 10050;
   background: rgba(0,0,0,.6);
   display: flex;
   align-items: flex-end;

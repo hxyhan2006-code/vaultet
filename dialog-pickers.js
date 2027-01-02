@@ -8,7 +8,7 @@
   const WK = ["อา","จ","อ","พ","พฤ","ศ","ส"];
   const pad = n => String(n).padStart(2, "0");
   const iso = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-  const parse = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3], 12) : null; };
+  const parse = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); if(!m) return null; const d = new Date(+m[1], +m[2] - 1, +m[3], 12); return (d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3]) ? d : null; };
   const today = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return d; };
   const shift = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   // ป้ายสั้นสำหรับปุ่ม: วันนี้ / เมื่อวาน / 26 ต.ค. 69

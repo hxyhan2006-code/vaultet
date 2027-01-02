@@ -120,9 +120,11 @@ function applyMemoryDirectives(adds, dels, updates){
 // จัดการผลลัพธ์จาก AI ก่อนเอาไปแสดง/บันทึกจริง — ดึง directive ออก อัปเดต memory แล้วคืนข้อความที่สะอาดแล้ว
 let __pendingActions=[];
 function takePendingActions(){ const a=__pendingActions; __pendingActions=[]; return a; }
+function __aiRealDate(s){ const t=String(s||""); return /^\d{4}-\d{2}-\d{2}$/.test(t)&&!isNaN(Date.parse(t))&&new Date(t).toISOString().slice(0,10)===t; }
+function __aiEditable(e){ return !!e&&(e.type==="income"||e.type==="expense")&&!e.source&&!e.recurringId&&e.category!=="กยศ."&&e.category!==WITHDRAW_CAT&&!e.sellTicker&&!e.goalId; }
 function sanitizeAiAction(a){
   if(!a||typeof a!=="object") return null;
-  const month=/^\d{4}-\d{2}$/.test(String(a.month||""))?String(a.month):monthKey(todayISO());
+  const month=/^\d{4}-(0[1-9]|1[0-2])$/.test(String(a.month||""))?String(a.month):monthKey(todayISO());
   const valid=new Set(a.kind==="saving"?(CATS_BY_TYPE.saving||[]):(CATS_BY_TYPE.expense||[])), kind=(a.kind==="saving"?"saving":"expense");
   const rawCats=Array.isArray(a.categories)?a.categories:(typeof a.category==="string"&&a.category.trim()?[a.category]:[]);
   const expandedCats=[];
@@ -130,7 +132,7 @@ function sanitizeAiAction(a){
     const c=String(raw||"").trim(); if(!c) return;
     if(valid.has(c)){ expandedCats.push(c); return; }
     if((a.type==="set_budget"||a.type==="delete_budget")&&Array.isArray(budgets)){
-      const grp=budgets.find(b=>b&&b.enabled!==false&&(b.kind||"expense")===kind&&(b.name===c||b.category===c));
+      const grp=budgets.find(b=>b&&b.enabled!==false&&b.month===month&&(b.kind||"expense")===kind&&(b.name===c||b.category===c))||budgets.find(b=>b&&b.enabled!==false&&(b.kind||"expense")===kind&&(b.name===c||b.category===c));
       if(grp&&Array.isArray(grp.categories)) grp.categories.forEach(x=>{ if(valid.has(x)) expandedCats.push(x); });
     }
   });
@@ -142,7 +144,7 @@ function sanitizeAiAction(a){
   if(a.type==="set_buffer"){ const amount=Number(a.amount); if(!isFinite(amount)||amount<0||amount>10000000) return null; return {type:a.type,month,amount:Math.round(amount*100)/100,status:"pending"}; }
   if(a.type==="set_brain_targets"){ const s=n(a.savingsRatePct),e=n(a.essentialMaxPct),d=n(a.discretionaryMaxPct); if(s==null||e==null||d==null||s+e+d>100) return null; return {type:a.type,month,savingsRatePct:s,essentialMaxPct:e,discretionaryMaxPct:d,status:"pending"}; }
   if(a.type==="reset_brain_targets") return {type:a.type,month,status:"pending"};
-  if(a.type==="add_entry"){ const et=(a.entryType==="income"||a.entryType==="expense"||a.entryType==="saving")?a.entryType:null, amount=Number(a.amount), date=/^\d{4}-\d{2}-\d{2}$/.test(String(a.date||""))?String(a.date):todayISO();
+  if(a.type==="add_entry"){ const et=(a.entryType==="income"||a.entryType==="expense"||a.entryType==="saving")?a.entryType:null, amount=Number(a.amount), date=__aiRealDate(a.date)?String(a.date):todayISO();
     let cat=String(a.category||""), goalId="", goalName="";
     if(et==="saving"&&(a.goalId||a.goal)){
       const rawG=String(a.goalId||a.goal||"").trim(), gl=typeof readGoals==="function"?readGoals():[];
@@ -157,20 +159,20 @@ function sanitizeAiAction(a){
   if(a.type==="transfer"){
     if(!Array.isArray(accounts)||accounts.length<2) return null;
     const findAcc=v=>{ const s=String(v||"").trim(); if(!s) return null; return accounts.find(x=>x.id===s||x.name===s||String(x.name||"").trim().toLowerCase()===s.toLowerCase())||null; };
-    const fromAcc=findAcc(a.fromAccountId||a.fromAccount), toAcc=findAcc(a.toAccountId||a.toAccount), amount=Number(a.amount), date=/^\d{4}-\d{2}-\d{2}$/.test(String(a.date||""))?String(a.date):todayISO();
+    const fromAcc=findAcc(a.fromAccountId||a.fromAccount), toAcc=findAcc(a.toAccountId||a.toAccount), amount=Number(a.amount), date=__aiRealDate(a.date)?String(a.date):todayISO();
     if(!fromAcc||!toAcc||fromAcc.id===toAcc.id||!isFinite(amount)||amount<=0) return null;
     return {type:"transfer",fromAccount:fromAcc.name,toAccount:toAcc.name,fromAccountId:fromAcc.id,toAccountId:toAcc.id,amount:Math.round(amount*100)/100,date,note:String(a.note||"").slice(0,80),status:"pending"};
   }
   if(a.type==="edit_entry"||a.type==="delete_entry"){
-    const e=entries.find(x=>x.id===String(a.id||"")); if(!e||(e.type!=="income"&&e.type!=="expense")||e.source||e.recurringId||e.category==="กยศ.") return null;
+    const e=entries.find(x=>x.id===String(a.id||"")); if(!__aiEditable(e)) return null;
     if(a.type==="delete_entry") return {type:a.type,id:e.id,status:"pending"};
     const ch={}; if(a.amount!=null){const v=Number(a.amount); if(!isFinite(v)||v<=0) return null; ch.amount=Math.round(v*100)/100;}
-    if(a.category!=null){ if(!(CATS_BY_TYPE[e.type]||[]).includes(String(a.category))||a.category==="กยศ.") return null; ch.category=String(a.category); }
-    if(a.date!=null){ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(a.date))) return null; ch.date=String(a.date); }
+    if(a.category!=null){ if(!(CATS_BY_TYPE[e.type]||[]).includes(String(a.category))||a.category==="กยศ."||a.category===WITHDRAW_CAT) return null; ch.category=String(a.category); }
+    if(a.date!=null){ if(!__aiRealDate(a.date)) return null; ch.date=String(a.date); }
     if(a.note!=null) ch.note=String(a.note).slice(0,80);
     if(!Object.keys(ch).length) return null; return {type:a.type,id:e.id,changes:ch,status:"pending"};
   }
-  if(a.type==="add_recurring"){ const amount=Number(a.amount), cat=String(a.category||""), fr=["weekly","monthly","bimonthly","quarterly","yearly"].includes(a.frequency)?a.frequency:"monthly", due=/^\d{4}-\d{2}-\d{2}$/.test(String(a.nextDueDate||""))?String(a.nextDueDate):null, name=String(a.name||"").trim().slice(0,40);
+  if(a.type==="add_recurring"){ const amount=Number(a.amount), cat=String(a.category||""), fr=["weekly","monthly","bimonthly","quarterly","yearly"].includes(a.frequency)?a.frequency:"monthly", due=__aiRealDate(a.nextDueDate)?String(a.nextDueDate):null, name=String(a.name||"").trim().slice(0,40);
     if(!name||!isFinite(amount)||amount<=0||!(CATS_BY_TYPE.expense||[]).includes(cat)||!due) return null;
     return {type:"add_recurring",name,amount:Math.round(amount*100)/100,category:cat,frequency:fr,nextDueDate:due,account:String(a.account||"").slice(0,40),status:"pending"}; }
   if(a.type==="set_emergency_target"){ const m=Number(a.targetMonths); if(!isFinite(m)||m<1||m>24) return null; return {type:a.type,targetMonths:Math.round(m*10)/10,status:"pending"}; }
@@ -207,11 +209,11 @@ function executeAiAction(a){
     saveBudgets(); return {ok:true,undo:{kind:"budget",key,prev}};
   }
   if(a.type==="sweep_buffer"){ const r=sweepBufferToSaving(a.month,a.amount,a.category); if(!r.ok) return {ok:false,msg:r.msg}; return {ok:true,undo:{kind:"sweep",month:a.month,entryId:r.entry.id,amount:r.amount}}; }
-  if(a.type==="set_buffer"){ const o=__readBuffer(), prev=o.months[a.month]==null?null:o.months[a.month]; o.months[a.month]=a.amount; localStorage.setItem(BUFFER_KEY,JSON.stringify(o)); return {ok:true,undo:{kind:"buffer",month:a.month,prev}}; }
+  if(a.type==="set_buffer"){ const o=__readBuffer(), prev=o.months[a.month]==null?null:o.months[a.month]; o.months[a.month]=a.amount; try{ localStorage.setItem(BUFFER_KEY,JSON.stringify(o)); }catch(e){ return {ok:false,msg:"พื้นที่จัดเก็บเต็ม"}; } return {ok:true,undo:{kind:"buffer",month:a.month,prev}}; }
   if(a.type==="set_brain_targets"||a.type==="reset_brain_targets"){
     const o=__readTargets(), prev=o.months[a.month]||null;
     if(a.type==="set_brain_targets") o.months[a.month]={savingsRatePct:a.savingsRatePct,essentialMaxPct:a.essentialMaxPct,discretionaryMaxPct:a.discretionaryMaxPct}; else delete o.months[a.month];
-    localStorage.setItem(BRAIN_TARGETS_KEY,JSON.stringify(o)); return {ok:true,undo:{kind:"targets",month:a.month,prev}};
+    try{ localStorage.setItem(BRAIN_TARGETS_KEY,JSON.stringify(o)); }catch(e){ return {ok:false,msg:"พื้นที่จัดเก็บเต็ม"}; } return {ok:true,undo:{kind:"targets",month:a.month,prev}};
   }
   if(a.type==="add_entry"){
     if(a.goalId&&typeof readGoals==="function"&&!readGoals().some(g=>g&&g.id===a.goalId)) return {ok:false,msg:"ไม่พบเป้าหมายนี้แล้ว"};
@@ -229,6 +231,7 @@ function executeAiAction(a){
   }
   if(a.type==="edit_entry"||a.type==="delete_entry"){
     const idx=entries.findIndex(x=>x.id===a.id); if(idx<0) return {ok:false,msg:"ไม่พบรายการนี้แล้ว"};
+    if(!__aiEditable(entries[idx])) return {ok:false,msg:"รายการนี้ผูกกับระบบอื่น แก้หรือลบจากแชทไม่ได้"};
     const prev=JSON.parse(JSON.stringify(entries[idx]));
     if(a.type==="delete_entry") entries.splice(idx,1); else Object.assign(entries[idx],a.changes);
     saveEntries(); return {ok:true,undo:{kind:a.type,prev,idx}};
@@ -242,11 +245,11 @@ function executeAiAction(a){
   return {ok:false,msg:"ไม่รู้จักคำสั่ง"};
 }
 function undoAiAction(u){
-  if(u.kind==="budget"){ budgets=budgets.filter(x=>!(x.enabled!==false&&budgetKey(x)===u.key)); if(u.prev) budgets.push(normalizeBudget(u.prev)); saveBudgets(); }
+  if(u.kind==="budget"){ budgets=budgets.filter(x=>!(x.enabled!==false&&budgetKey(x)===u.key)); if(u.prev){ const nb=normalizeBudget(u.prev), cl=nb&&budgets.find(x=>x.enabled!==false&&x.month===nb.month&&(x.kind||"expense")===(nb.kind||"expense")&&x.categories.some(c=>nb.categories.includes(c))); if(nb&&!cl) budgets.push(nb); } saveBudgets(); }
   else if(u.kind==="sweep"){ entries=entries.filter(e=>e.id!==u.entryId); saveEntries(); const o=__readBuffer(); o.swept=o.swept||{}; o.swept[u.month]=Math.max(0,Math.round((Number(o.swept[u.month]||0)-u.amount)*100)/100); localStorage.setItem(BUFFER_KEY,JSON.stringify(o)); }
   else if(u.kind==="buffer"){ const o=__readBuffer(); if(u.prev==null) delete o.months[u.month]; else o.months[u.month]=u.prev; localStorage.setItem(BUFFER_KEY,JSON.stringify(o)); }
   else if(u.kind==="targets"){ const o=__readTargets(); if(u.prev) o.months[u.month]=u.prev; else delete o.months[u.month]; localStorage.setItem(BRAIN_TARGETS_KEY,JSON.stringify(o)); }
-  else if(u.kind==="entry"){ entries=entries.filter(e=>e.id!==u.id); saveEntries(); }
+  else if(u.kind==="entry"){ const tgt=entries.find(e=>e.id===u.id); if(tgt&&tgt.debtPrincipalImpact&&typeof syncStudentLoanEntry==="function") syncStudentLoanEntry(tgt,{...tgt,type:"__deleted__",category:""}); entries=entries.filter(e=>e.id!==u.id); saveEntries(); }
   else if(u.kind==="delete_entry"){ if(!entries.some(e=>e.id===u.prev.id)) entries.splice(Math.min(u.idx,entries.length),0,u.prev); saveEntries(); }
   else if(u.kind==="edit_entry"){ const i=entries.findIndex(e=>e.id===u.prev.id); if(i>=0) entries[i]=u.prev; saveEntries(); }
   else if(u.kind==="recurring"){ recurringExpenses=recurringExpenses.filter(r=>r.id!==u.id); saveRecurring(); }
@@ -298,9 +301,11 @@ document.addEventListener("click",e=>{
       let okN=0, failN=0;
       acts.forEach(x=>{
         if(!isAiBatchSafeAction(x)) return;
-        const r=executeAiAction(x);
-        if(r.ok){ x.status="done"; x.undo=r.undo; okN++; }
-        else{ x.status="failed"; x.msg=r.msg; failN++; }
+        try{
+          const r=executeAiAction(x);
+          if(r.ok){ x.status="done"; x.undo=r.undo; okN++; }
+          else{ x.status="failed"; x.msg=r.msg; failN++; }
+        }catch(err){ x.status="failed"; x.msg="ทำไม่สำเร็จ"; failN++; }
       });
       if(!okN&&!failN){ showToast("ไม่มีรายการที่รอยืนยันแล้ว"); return; }
       if(okN&&!failN) showToast(`ปรับระบบครบ ${okN} รายการแล้ว`, { tone: "ok" });
@@ -556,7 +561,8 @@ function isUsableAiChatReply(text, data){
       if(!t) return false;
       if(t.length<8) return false;
       if(/^[\s]*(?:[-*•]\s*)?(?:Debt|Asset|Income|Expense)\s*:\s*[^\n]{0,40}$/i.test(t) && t.length<60) return false;
-      if(/(?:\*\*|\[|\()\s*$/.test(t)) return false;
+      if(/(?:\[|\()\s*$/.test(t)) return false;
+      if(/\*\*\s*$/.test(t) && ((t.match(/\*\*/g)||[]).length % 2 === 1)) return false;
       if(data?.candidates?.[0]?.finishReason==="MAX_TOKENS") return false;
       return true;
     }

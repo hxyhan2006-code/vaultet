@@ -120,6 +120,11 @@
   ];
 
   function closeTop(){
+    const lk = $("#vLockOverlay");
+    if(lk && getComputedStyle(lk).display !== "none"){
+      if(document.body.classList.contains("v-lock-recovery")) return steps[0]();
+      return false;
+    }
     for(const s of steps){ try{ if(s()) return true; }catch(e){ console.error(e); } }
     return false;
   }
