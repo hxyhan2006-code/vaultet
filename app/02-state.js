@@ -39,7 +39,7 @@ function makeId(){
   return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
 }
 // รวมเงินด้วยหน่วยสตางค์ (integer) ก่อน แล้วค่อยหารคืนเป็นบาท กันปัญหา floating point เพี้ยนสะสม เช่น 0.1+0.2
-function toCents(n){ return Math.round(Number(n || 0) * 100); }
+function toCents(n){ const x = Number(n); return Number.isFinite(x) ? Math.round(x * 100 + Math.sign(x) * 1e-7) : 0; }
 
 function todayISO(){
   const d = new Date();
@@ -388,7 +388,7 @@ function getBufferInfo(month=monthKey(todayISO())){
   if(typeof getAutoRecurringBudgets==="function") getAutoRecurringBudgets(month).forEach(b=>(b.categories||[]).forEach(c=>covered.add(c)));
   const used=covered.size?entries.filter(e=>e.type==="expense"&&monthKey(e.date)===month&&!covered.has(e.category)).reduce((t,e)=>t+toCents(e.amount),0)/100:0;
   const swept=Number((__readBuffer().swept||{})[month]||0);
-  return {month,amount:Number(amt),used,swept,remaining:Number(amt)-used-swept,daysLeft:getBudgetRemainingDays(month)};
+  return {month,amount:Number(amt),used,swept,remaining:(toCents(amt)-toCents(used)-toCents(swept))/100,daysLeft:getBudgetRemainingDays(month)};
 }
 // ===== รายรับฐาน: เฉลี่ยย้อนหลังสูงสุด 3 เดือนที่ผ่านมาแล้ว (ไม่นับถอนเงินออม/เงินที่ถูกคืนจากการยืม) =====
 function sweepBufferToSaving(month,amount,category){
@@ -456,11 +456,12 @@ function computeBudgetSummary(month=monthKey(todayISO()),kind="expense",through)
   if(kind==="expense" && typeof getAutoRecurringBudgets==="function") list.push(...getAutoRecurringBudgets(month));
   const rows=list.map(b=>{
     const spent=(kind==="saving"?getMonthSavingByCategories:getMonthExpenseByCategories)(month,b.categories,through), days=getDaysInMonth(month), elapsed=getBudgetElapsedDays(month), remainingDays=getBudgetRemainingDays(month);
-    const remaining=b.amount-spent, pct=b.amount>0?(spent/b.amount)*100:(spent>0?100:0), projected=elapsed>0?(spent/elapsed)*days:spent;
+    const remaining=(toCents(b.amount)-toCents(spent))/100, pct=b.amount>0?(spent/b.amount)*100:(spent>0?100:0), projected=elapsed>0?(spent/elapsed)*days:spent;
     return {id:b.id,category:b.category,categories:b.categories,budget:b.amount,spent,remaining,pct,projected,dailyAllowance:remainingDays>0?Math.max(0,remaining)/remainingDays:0,status:kind==="saving"?(spent>=b.amount?"DONE":"SAVING"):getBudgetStatus(spent,b.amount,projected),kind,elapsedDays:elapsed,remainingDays,daysInMonth:days,autoRecurring:!!b.autoRecurring,autoNames:b.autoNames||null};
   });
-  const totalBudget=rows.reduce((s,r)=>s+r.budget,0), totalSpent=rows.reduce((s,r)=>s+r.spent,0);
-  return {month,daysInMonth:getDaysInMonth(month),elapsedDays:getBudgetElapsedDays(month),remainingDays:getBudgetRemainingDays(month),rows,totalBudget,totalSpent,totalRemaining:totalBudget-totalSpent,totalPct:totalBudget>0?totalSpent/totalBudget*100:0,projectedTotal:getBudgetElapsedDays(month)>0?totalSpent/getBudgetElapsedDays(month)*getDaysInMonth(month):totalSpent,overCount:rows.filter(r=>r.status==="OVER").length,watchCount:rows.filter(r=>r.status==="WATCH").length,budgetCount:rows.length};
+  const totalBudgetC=rows.reduce((s,r)=>s+toCents(r.budget),0), totalSpentC=rows.reduce((s,r)=>s+toCents(r.spent),0);
+  const totalBudget=totalBudgetC/100, totalSpent=totalSpentC/100;
+  return {month,daysInMonth:getDaysInMonth(month),elapsedDays:getBudgetElapsedDays(month),remainingDays:getBudgetRemainingDays(month),rows,totalBudget,totalSpent,totalRemaining:(totalBudgetC-totalSpentC)/100,totalPct:totalBudget>0?totalSpent/totalBudget*100:0,projectedTotal:getBudgetElapsedDays(month)>0?totalSpent/getBudgetElapsedDays(month)*getDaysInMonth(month):totalSpent,overCount:rows.filter(r=>r.status==="OVER").length,watchCount:rows.filter(r=>r.status==="WATCH").length,budgetCount:rows.length};
 }
 function getBudgetFindingData(){ const s=computeBudgetSummary(); return {month:s.month,totalBudget:s.totalBudget,totalSpent:s.totalSpent,totalRemaining:s.totalRemaining,totalPct:s.totalPct,overCount:s.overCount,watchCount:s.watchCount,rows:s.rows.map(r=>({category:r.category,budget:r.budget,spent:r.spent,remaining:r.remaining,pct:r.pct,projected:r.projected,dailyAllowance:r.dailyAllowance,status:r.status}))}; }
 function getTotalDebts(){

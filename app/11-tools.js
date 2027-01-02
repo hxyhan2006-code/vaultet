@@ -14,9 +14,9 @@ async function mergeCategories(){
   const src=v.src,dst=v.dst;
   if(!(await vaultetAsk("รวมหมวด", `รวม "${src}" เข้ากับ "${dst}"\n• ย้าย ${cnt(src)} รายการ + งบ + รายการประจำ\n• ลบหมวด "${src}" ออกจากตัวเลือก\nยืนยันไหม? (ควร export สำรองไว้ก่อน)`, true)))return;
   entries.forEach(e=>{if(e.type===type&&e.category===src&&!e.source)e.category=dst;});
-  if(typeof budgets!=="undefined"){
-    budgets=budgets.filter(x=>!(x.categories.includes(src)&&budgets.some(y=>y!==x&&y.month===x.month&&y.categories.includes(dst))));
-    budgets.forEach(x=>{if(x.categories.includes(src)){x.categories=Array.from(new Set(x.categories.map(c=>c===src?dst:c)));x.category=x.name||x.categories.join(" + ");}});
+  if(typeof budgets!=="undefined" && (type==="expense"||type==="saving")){
+    budgets=budgets.filter(x=>!((x.kind||"expense")===type&&x.categories.includes(src)&&budgets.some(y=>y!==x&&(y.kind||"expense")===type&&y.month===x.month&&y.categories.includes(dst))));
+    budgets.forEach(x=>{if((x.kind||"expense")===type&&x.categories.includes(src)){x.categories=Array.from(new Set(x.categories.map(c=>c===src?dst:c)));x.category=x.name||x.categories.join(" + ");}});
     saveBudgets();
   }
   if(type==="expense"){
@@ -54,6 +54,8 @@ document.addEventListener("click",async e=>{
   const t=jget(TK);
   if(use){const x=t[+use.dataset.use];if(!x)return;
     selectedCategory=x.category;setFormType(x.type,true,null);
+    selectedCategory=x.category;
+    selectedGoalId=(x.type==="saving"&&x.category===GOAL_CAT)?((readGoals()[0]||{}).id||""):"";
     const a=document.getElementById("amount");a.value=x.amount;a.dispatchEvent(new Event("input"));
     document.getElementById("note").value=x.note||"";
     renderCatGrid();

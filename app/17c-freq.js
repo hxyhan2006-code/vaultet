@@ -27,6 +27,7 @@
       const item = (row._items || [])[Number(b.dataset.freqI)];
       if(!item) return;
       selectedCategory = item.category;
+      selectedGoalId = (formType === "saving" && item.category === GOAL_CAT) ? ((readGoals()[0] || {}).id || "") : "";
       orphanCategory = null;
       const amtEl = document.getElementById("amount");
       if(amtEl){ amtEl.value = String(item.amount); amtEl.dispatchEvent(new Event("input", { bubbles: true })); }

@@ -19,6 +19,7 @@
   const canRecord = !!(row && input && sendBtn && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   let mic = null, statusEl = null, statusTxt = null;
   let rec = null;        // { recorder, stream, chunks, startedAt, tick, cancelled }
+  let starting = false;  // กันกดไมค์ซ้ำระหว่างรอ getUserMedia
   let working = null;    // AbortController ระหว่างถอดเสียง
 
   function pickMime(){
@@ -47,16 +48,21 @@
   function paintRec(){ if(rec) statusTxt.textContent = "กำลังอัดเสียง " + fmt(Date.now() - rec.startedAt); }
 
   async function startRec(){
+    if(starting || rec || working) return;
+    starting = true;
     hideErr();
-    if(!getApiKeys().some(isApiKeyOn)){ showErr("ไมค์ใช้คีย์ Gemini ถอดเสียง — ตอนนี้ยังไม่มีคีย์ Gemini ที่เปิดใช้อยู่"); return; }
+    if(!getApiKeys().some(isApiKeyOn)){ starting = false; showErr("ไมค์ใช้คีย์ Gemini ถอดเสียง — ตอนนี้ยังไม่มีคีย์ Gemini ที่เปิดใช้อยู่"); return; }
     let stream;
     try{ stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
     catch(e){
+      starting = false;
       const n = e && e.name;
       showErr(n === "NotAllowedError" || n === "SecurityError" ? "ยังไม่ได้อนุญาตให้ใช้ไมโครโฟน — เปิดสิทธิ์ไมโครโฟนของเว็บนี้ในเบราว์เซอร์ก่อน"
         : n === "NotFoundError" ? "ไม่พบไมโครโฟนในเครื่องนี้" : "เปิดไมโครโฟนไม่ได้ (" + (n || "ไม่ทราบสาเหตุ") + ")");
       return;
     }
+    starting = false;
+    if(document.hidden || rec || working){ stream.getTracks().forEach(t => t.stop()); return; }
     let recorder;
     try{ const m = pickMime(); recorder = new MediaRecorder(stream, m ? { mimeType: m, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 }); }
     catch(e){ stream.getTracks().forEach(t => t.stop()); showErr("เบราว์เซอร์นี้อัดเสียงไม่ได้"); return; }
@@ -197,7 +203,7 @@
     const list = chunks(speechText(msg.text)); if(!list.length) return;
     const tv = thaiVoice();
     if(tv.any && !tv.voice){ say("เครื่องนี้ยังไม่มีเสียงอ่านภาษาไทย (ติดตั้งได้ในตั้งค่าเสียงอ่านของมือถือ)"); return; }
-    try{ synth.cancel(); }catch(e){}
+    stopSpeak();
     const me = speaking = { idx, chatId: loadAllChats().activeId, watch: 0, leave: 0, started: false };
     list.forEach((t, i) => {
       const u = new SpeechSynthesisUtterance(t);

@@ -553,3 +553,4 @@ html body #upcomingCard .v-up-clip { min-height: 0; overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   html body #upcomingCard .v-up-fold.is-anim { transition: grid-template-rows .25s ease; }
 }
+html body #pfSellSheet .pf-sell-act #pfSellOk, html body #vpSave.profile-save { background: var(--v-accent) !important; color: var(--v-accent-ink) !important; }

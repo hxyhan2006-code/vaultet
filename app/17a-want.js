@@ -27,7 +27,8 @@
   window.mergeWantCategory=(src,dst)=>{
     for(const r of read(rules)){
       if(Array.isArray(r.cats)&&r.cats.includes(src)){
-        save(rules,{...r,cats:[...new Set(r.cats.map(c=>c===src?dst:c))],ids:r.ids?.filter(id=>budgets.some(b=>b.id===id))||null});
+        const nextIds=Array.isArray(r.ids)?r.ids.filter(id=>budgets.some(b=>b.id===id)):null;
+        save(rules,{...r,cats:[...new Set(r.cats.map(c=>c===src?dst:c))],ids:nextIds&&nextIds.length?nextIds:null});
       }
     }
   };

@@ -29,7 +29,7 @@ function statusLabel(s){
   return { active:"ใช้งานอยู่", paused:"หยุดชั่วคราว", cancelled:"ยกเลิกแล้ว", overdue:"เลยกำหนด", dueToday:"ครบกำหนดวันนี้", upcoming:"กำลังจะถึง" }[s] || s;
 }
 function getActiveRecurring(){
-  return recurringExpenses.filter(r => r.status === "active");
+  return recurringExpenses.filter(r => r && r.status === "active" && !(r.endDate && isValidISODate(r.endDate) && isValidISODate(r.nextDueDate) && r.nextDueDate > r.endDate));
 }
 // จำนวนวันนับจากวันนี้ถึง iso (0 = วันนี้, ค่าลบ = เลยมาแล้วกี่วัน)
 function daysUntil(iso){
@@ -179,8 +179,9 @@ function getForecastOccurrences(horizonEnd){
   const occurrences = [];
   getActiveRecurring().forEach(r => {
     let dueDate = r.nextDueDate; // occurrence แรกใช้ nextDueDate จริงเสมอ — เป็นวัน authoritative ตาม Phase 4
+    const cap = (r.endDate && isValidISODate(r.endDate) && r.endDate < horizonEnd) ? r.endDate : horizonEnd;
     let guard = 0; // กัน infinite loop ถ้าข้อมูลผิดปกติ
-    while(dueDate && dueDate <= horizonEnd && guard < 1000){
+    while(dueDate && dueDate <= cap && guard < 1000){
       occurrences.push({
         recurringId: r.id, name: r.name, amount: r.amount, accountId: r.accountId,
         category: r.category, date: dueDate, isOverdue: dueDate < today,

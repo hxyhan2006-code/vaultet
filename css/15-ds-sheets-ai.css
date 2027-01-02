@@ -78,11 +78,11 @@ html body .ux-avatar { display: none !important; }
 .v-aimenu-sub { font-size: 13px; color: var(--v-muted); }
 
 /* settings page: quick backup row + softer profile card/avatars */
-.v-set-primary { }
-html body .v-set-row.v-set-primary { background: transparent !important; }
-html body .v-set-row.v-set-primary .v-set-title { color: var(--v-in) !important; font-weight: 600; }
-html body .v-set-row.v-set-primary .v-set-sub { color: var(--v-muted) !important; }
-.v-set-primary.is-busy { opacity: .6; pointer-events: none; }
+.v-set-backup { }
+html body .v-set-row.v-set-backup { background: transparent !important; }
+html body .v-set-row.v-set-backup .v-set-title { color: var(--v-in) !important; font-weight: 600; }
+html body .v-set-row.v-set-backup .v-set-sub { color: var(--v-muted) !important; }
+.v-set-backup.is-busy { opacity: .6; pointer-events: none; }
 html body .profile-big-avatar, html body .ux-user-context-avatar, html body .ux-profile-avatar { border-radius: 50% !important; }
 html body #ux-more .ux-user-context { border-radius: 20px !important; }
 
@@ -249,7 +249,7 @@ html body #driveDirtyBanner.backup-banner.dd.is-dragging { transition: none !imp
 .v-bn-copy small { font-size: 11.5px; color: var(--v-muted); line-height: 1.25; }
 html body #driveDirtyBanner #ddNow { flex: none; height: 32px; padding: 0 13px !important; border-radius: 999px !important; background: rgba(29, 185, 84, .18) !important; border: 1px solid rgba(29, 185, 84, .36) !important; color: var(--v-in) !important; font-size: 12.5px !important; font-weight: 600 !important; white-space: nowrap; }
 
-html body #vaultRestoreBar { top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; right: auto; width: min(344px, calc(100vw - 28px)); padding: 8px 10px 8px 10px; gap: 10px; border-radius: 999px; background: rgba(19, 21, 25, .98); border: 1px solid rgba(29, 185, 84, .34); box-shadow: 0 14px 36px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); transform: translate3d(-50%, 0, 0); touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .2s cubic-bezier(.22, 1, .36, 1), opacity .18s ease; }
+html body #vaultRestoreBar { top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; right: auto; z-index: 9200; width: min(344px, calc(100vw - 28px)); padding: 8px 10px 8px 10px; gap: 10px; border-radius: 999px; background: rgba(19, 21, 25, .98); border: 1px solid rgba(29, 185, 84, .34); box-shadow: 0 14px 36px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); transform: translate3d(-50%, 0, 0); touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .2s cubic-bezier(.22, 1, .36, 1), opacity .18s ease; }
 html body #vaultRestoreBar.is-dragging { transition: none !important; }
 html body #vaultRestoreBar button.go { flex: none; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--v-accent) !important; border: 0; color: var(--v-accent-ink) !important; font-size: 13px; font-weight: 600; white-space: nowrap; }
 
@@ -257,7 +257,7 @@ body.v-scroll-locked { position: fixed; left: 0; right: 0; width: 100%; overflow
 html body .sheet-modal, html body .v-dlg, html body .v-aimenu-hist, html body .notification-list, html body .wa-sheet, html body .profile-sheet, html body .pf-body, html body .ai-advisor-settings-panel, html body #aiAnalystBody { overscroll-behavior: contain; }
 
 /* bottom bar: same 5-column grid on the AI tab too (style.css forces display:flex there, which made the other tabs shift) */
-html body.ux-chat-active:not(.ux-keyboard-open) .ux-bottom-nav { display: grid !important; }
+html body.ux-chat-active:not(.ux-keyboard-open):not(:has(.overlay.open, .profile-overlay.open)) .ux-bottom-nav { display: grid !important; }
 
 /* loans: repayment history rows + paid-off section */
 .v-loan-hist { width: 100%; margin-top: 8px; }

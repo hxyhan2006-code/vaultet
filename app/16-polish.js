@@ -301,10 +301,11 @@
   const FINANCE_KEYS = new Set([
     "finance_tracker_entries_v1", "finance_tracker_accounts_v1", "finance_tracker_budgets_v1",
     "finance_tracker_recurring_v1", "finance_tracker_reserved_v1", "finance_tracker_loans_v1",
-    "finance_tracker_debts_v1", "finance_tracker_categories_v1", "finance_tracker_emergency_v1",
-    "finance_tracker_buffer_v1", "finance_tracker_last_cat_v1", "finance_tracker_last_acc_v1",
-    "vaultet_goals_v1", "vaultet_portfolio_v1", "vaultet_rhythm_v1", "vaultet_awards_v1",
-    "vaultet_want_rules_v1", "vaultet_want_clips_v1", "vaultet_templates_v1"
+    "finance_tracker_debts_v1", "finance_tracker_categories_v1", "finance_tracker_emergency_fund_v1",
+    "vaultet_buffer_v1", "finance_tracker_last_cat_v1", "finance_tracker_last_account_v1",
+    "vaultet_goals_v1", "vaultet_portfolio_open_v1", "vaultet_portfolio_sells_v1",
+    "vaultet_rhythm_v1", "vaultet_awards_v1", "vaultet_want_rules_v1", "vaultet_want_clips_v1",
+    "vaultet_templates_v1"
   ]);
   function fmtSize(bytes){
     const b = Math.max(0, Number(bytes) || 0);

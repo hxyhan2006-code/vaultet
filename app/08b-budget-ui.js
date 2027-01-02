@@ -299,7 +299,6 @@ function renderBudgetManager(){
     budgets = budgets.filter(x => x.id !== b.id);
     saveBudgets();
     if(budgetEditingId === b.id) setBudgetFormOpen(false);
-    else budgetEditingId = null;
     renderBudgetManager();
     render();
     showToast("ลบงบประมาณแล้ว");
@@ -324,11 +323,18 @@ function renderBudgetDashboard(){
     const resv = over && bf ? (covered ? `<br>มีเงินสำรอง ฿${fmt(bf.remaining)} รองรับอยู่` : `<br>เงินสำรองเหลือ ฿${fmt(Math.max(0, bf.remaining))} ไม่พอรองรับ`) : "";
     sub.innerHTML = `ใช้ ฿${fmt(s.totalSpent)} จาก ฿${fmt(s.totalBudget)} · เหลือ ${s.remainingDays} วัน${resv}`;
     fill.style.width = Math.min(100, Math.max(0, s.totalPct)) + "%"; fill.style.background = over ? (covered ? "var(--v-xfer)" : "var(--v-out)") : s.totalPct >= 80 ? "var(--v-xfer)" : "var(--v-accent)";
-  }else{
+  }else if(sv.budgetCount){
     const bigLbl2 = rem.nextElementSibling; if(bigLbl2) bigLbl2.textContent = "ออมแล้ว";
     rem.textContent = "฿" + fmt(sv.totalSpent); rem.style.color = "var(--v-save)";
     sub.textContent = `ออมแล้ว ฿${fmt(sv.totalSpent)} จากเป้า ฿${fmt(sv.totalBudget)} · เหลือ ${sv.remainingDays} วัน`;
     fill.style.width = Math.min(100, Math.max(0, sv.totalPct)) + "%"; fill.style.background = "var(--v-save)";
+  }else{
+    const low = bf.remaining < 0;
+    const bigLbl3 = rem.nextElementSibling; if(bigLbl3) bigLbl3.textContent = low ? "เกินสำรอง" : "เงินสำรองคงเหลือ";
+    rem.textContent = (low ? "เกิน ฿" : "฿") + fmt(Math.abs(bf.remaining)); rem.style.color = low ? "var(--v-out)" : "";
+    sub.textContent = `ใช้ไปนอกงบ ฿${fmt(bf.used)} จาก ฿${fmt(bf.amount)} · เหลือ ${bf.daysLeft} วัน`;
+    fill.style.width = (bf.amount > 0 ? Math.min(100, Math.max(0, bf.used / bf.amount * 100)) : 0) + "%";
+    fill.style.background = low ? "var(--v-out)" : "var(--v-accent)";
   }
   const order = { OVER: 0, WATCH: 1, SAFE: 2 };
   const sorted = s.rows.slice().sort((a, b) => order[a.status] - order[b.status]);
@@ -403,10 +409,11 @@ document.getElementById("saveBudgetBtn")?.addEventListener("click", () => {
   const cats = getBudgetSelectedCats();
   const name = (document.getElementById("budgetNameInput").value || "").trim();
   const category = name || cats.join(" + ");
-  const amount = Number(document.getElementById("budgetAmountInput").value);
+  const rawAmt = (document.getElementById("budgetAmountInput").value || "").trim();
+  const amount = rawAmt === "" ? NaN : Number(rawAmt);
   if(!/^\d{4}-\d{2}$/.test(month)){ showToast("เลือกเดือนให้ถูกต้อง"); return; }
   if(!cats.length){ showToast(kind === "saving" ? "เลือกหมวดออมอย่างน้อย 1 หมวด" : "เลือกหมวดรายจ่ายอย่างน้อย 1 หมวด"); return; }
-  const clash = budgets.find(x => x.enabled !== false && x.month === month && x.id !== budgetEditingId && (x.kind || "expense") === kind && x.categories.some(c => cats.includes(c)) && budgetKey(x) !== bKey(month, cats, kind));
+  const clash = budgets.find(x => x.enabled !== false && x.month === month && x.id !== budgetEditingId && (x.kind || "expense") === kind && x.categories.some(c => cats.includes(c)) && (budgetEditingId || budgetKey(x) !== bKey(month, cats, kind)));
   if(clash){ showToast(`หมวดซ้ำกับงบ "${clash.category}" แล้ว`); return; }
   if(!isFinite(amount) || amount < 0){ showToast("กรอกจำนวนเงินให้ถูกต้อง"); return; }
   const now = new Date().toISOString(), amt = Math.round(amount * 100) / 100;
@@ -415,7 +422,7 @@ document.getElementById("saveBudgetBtn")?.addEventListener("click", () => {
     if(b){ b.month = month; b.kind = kind; b.category = category; b.categories = cats; b.name = name; b.amount = amt; b.updatedAt = now; b.enabled = true; }
   }else{
     const existing = budgets.find(x => x.enabled !== false && budgetKey(x) === bKey(month, cats, kind));
-    if(existing){ existing.amount = amt; existing.updatedAt = now; }
+    if(existing){ existing.amount = amt; existing.name = name; existing.category = category; existing.updatedAt = now; }
     else budgets.push({ id: makeId(), kind, category, categories: cats, name, amount: amt, period: "monthly", month, enabled: true, createdAt: now, updatedAt: now });
   }
   saveBudgets();

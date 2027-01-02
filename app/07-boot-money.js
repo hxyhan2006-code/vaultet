@@ -465,7 +465,7 @@ async function askRecurringForm(r){
     ...(accounts.length > 1 ? [{ key: "acc", label: "หักจากบัญชี", type: "select", options: accountOptions(), value: (r && r.accountId) || accounts[0].id }] : []),
     { key: "freq", label: "ความถี่", type: "select", options: FREQ_OPTIONS, value: r ? r.frequency : "monthly" },
     { key: "next", label: "วันครบกำหนดจ่ายครั้งถัดไป", type: "date", value: r ? r.nextDueDate : todayISO(), required: true, noQuick: true },
-    ...(r ? [{ key: "end", label: "วันสิ้นสุด (ไม่บังคับ)", type: "date", value: r.endDate || "", noQuick: true }] : []),
+    ...(r ? [{ key: "end", label: "วันสิ้นสุด (ไม่บังคับ)", type: "date", value: r.endDate || "", noQuick: true, validate: (val, out) => val && out.next && val < out.next ? "วันสิ้นสุดต้องไม่ก่อนวันครบกำหนด" : "" }] : []),
     ...(reservedItems.length ? [{ key: "link", label: "เชื่อมกับเงินกันไว้", type: "select", options: [{ value: "", label: "ไม่เชื่อม" }, ...reservedItems.map(x => ({ value: x.id, label: `${x.name} (฿${fmt(x.amount)})` }))], value: r ? (r.reservedItemId || "") : "" }] : []),
     { key: "autoBudget", label: "เข้างบเดือนนี้อัตโนมัติ", type: "select", options: [{ value: "0", label: "ไม่เข้างบอัตโนมัติ" }, { value: "1", label: "เข้างบตามหมวดอัตโนมัติ" }], value: r && r.includeInBudget ? "1" : "0" },
     { key: "note", label: "โน้ต (ไม่บังคับ)", value: r ? (r.note || "") : "" }

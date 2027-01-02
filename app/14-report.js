@@ -350,7 +350,7 @@
     ].filter(Boolean).join("");
     document.getElementById("vRepFacts").innerHTML =
       `<div class="v-rfacts-grid">` +
-      tile("คงเหลือสุทธิ", money(a.netCashFlow), a.netCashFlow < 0 ? ' style="color:var(--v-out)"' : "", "รับ − จ่าย − ออม") +
+      tile("คงเหลือสุทธิ", money(a.netCashFlow), a.netCashFlow < 0 ? ' style="color:var(--v-out)"' : "", a.income !== a.nonLoanIncome ? "รับรวม − จ่าย − ออม" : "รับ − จ่าย − ออม") +
       tile("อัตราการออม", savRate !== null ? savRate + "%" : "—", savRate !== null && savRate > 0 ? ' style="color:var(--v-save)"' : "", savRate !== null ? "ออม ÷ รายรับจริง" : "ยังไม่มีรายรับจริง") +
       tile("จ่ายเฉลี่ยต่อวัน", money(Math.round(a.avgExpensePerDay)), "", avgDays > 0 ? `เฉลี่ย ${avgDays} วัน` : "") +
       tile("วันที่จ่ายมากสุด", peak ? money(peak[1] / 100) : "—", "", peak ? escapeHtml(vaultetDateLabel(peak[0])) : "ยังไม่มีรายจ่าย") +

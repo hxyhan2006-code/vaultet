@@ -170,8 +170,9 @@ function renderRecurringManageList(){
   const sorted = [...recurringExpenses].sort((a,b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || a.nextDueDate.localeCompare(b.nextDueDate));
   el.innerHTML = sorted.map(r => {
     const accName = accounts.find(a => a.id===r.accountId)?.name || "บัญชีที่ถูกลบ";
-    const displayStatus = r.status === "active" ? getDueStatus(r) : r.status;
-    const off = r.status !== "active";
+    const ended = r.status === "active" && r.endDate && isValidISODate(r.endDate) && isValidISODate(r.nextDueDate) && r.nextDueDate > r.endDate;
+    const displayStatus = ended ? "ended" : (r.status === "active" ? getDueStatus(r) : r.status);
+    const off = r.status !== "active" || ended;
     const pillCls = displayStatus==="overdue" ? "is-over" : displayStatus==="dueToday" ? "is-today" : off ? "is-muted" : "is-soon";
     const icCls = displayStatus==="overdue" ? " is-over" : displayStatus==="dueToday" ? " is-today" : off ? " is-off" : "";
     const metaTail = [frequencyLabel(r.frequency), accounts.length > 1 ? escapeHtml(accName) : ""].filter(Boolean).map(t => `<span class="v-rec-nw">${t}</span>`).join(" · ");
@@ -181,7 +182,7 @@ function renderRecurringManageList(){
         <div class="v-rec-info">
           <div class="v-rec-name-row">
             <span class="v-rec-name">${escapeHtml(r.name)}</span>
-            <span class="v-rec-pill ${pillCls}">${statusLabel(displayStatus)}</span>
+            <span class="v-rec-pill ${pillCls}">${ended ? "สิ้นสุดแล้ว" : statusLabel(displayStatus)}</span>
           </div>
           <div class="v-rec-meta">ครบกำหนด <span class="v-rec-date">${escapeHtml(recurringDateLabel(r.nextDueDate))}</span>${metaTail ? ` · ${metaTail}` : ""}</div>
         </div>
@@ -190,9 +191,9 @@ function renderRecurringManageList(){
       ${recurringBudgetRowHtml(r)}
       <div class="v-rec-acts">
         <div class="v-rec-acts-l">
-          ${r.status==="active"
+          ${r.status==="active" && !ended
             ? `<button type="button" class="v-rec-pay mark-paid-btn" data-id="${r.id}">จ่ายแล้ว</button>`
-            : `<span class="v-rec-state-note">${statusLabel(r.status)}</span>`}
+            : `<span class="v-rec-state-note">${ended ? "สิ้นสุดแล้ว" : statusLabel(r.status)}</span>`}
         </div>
         <div class="v-rec-acts-r">
           <button type="button" class="icon-btn edit-recurring-btn" data-id="${r.id}" aria-label="แก้ไข" title="แก้ไข">${ICON_EDIT}</button>
@@ -214,8 +215,9 @@ function renderRecurringManageList(){
       if(!r) return;
       const v = await askRecurringForm(r);
       if(!v) return;
+      const dueChanged = v.next !== r.nextDueDate;
       r.name = v.name; r.amount = v.amt; r.category = v.cat || r.category; r.accountId = v.acc || r.accountId;
-      r.frequency = v.freq; r.nextDueDate = v.next; r.endDate = v.end || "";
+      r.frequency = v.freq; r.nextDueDate = v.next; if(dueChanged || !isValidISODate(r.startDate)) r.startDate = v.next; r.endDate = v.end || "";
       r.note = v.note || ""; if(reservedItems.length) r.reservedItemId = v.link || "";
       r.includeInBudget = v.autoBudget === "1";
       saveRecurring();

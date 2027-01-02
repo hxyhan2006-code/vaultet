@@ -50,6 +50,7 @@ const FILES = [
   ['card-fold-smooth.js', 'ds123: กล่องกำลังจะต้องจ่าย/สิ่งที่ควรรู้พับ-กางลื่น ความสูงไม่กระโดดตอนเริ่ม/จบ'],
   ['ds153-round1.js', 'ds153 รอบ 1: ความปลอดภัย Drive/Restore, เพดาน OpenRouter, บัค ** ของ AI, บัญชี/พอร์ต/กยศ., escapeHtml และ PIN Lock'],
   ['ds154-round2.js', 'ds154 รอบ 2: กรอง thought:true, fast-path, Smart Memory, แชทสตรีม, เวลาเงียบ, Advisor, lookup, พอร์ต AI และ sw.js'],
+  ['ds155-round3.js', 'ds155 รอบ 3: งบประมาณ, จ่ายประจำ endDate/startDate, toCents, เป้าหมาย/รวมหมวด/Want, รายงาน, เควสออม, เสียง, ตั้งค่า/โปรไฟล์ และ CSS'],
 ];
 const KNOWN = /^(PASS |FAIL |no js errors|no leaks|snapshot chars|\[agent-proxy\]|- .*:443 |\(oldest|For details|$)/;
 let failed = 0, totalPass = 0;

@@ -388,7 +388,7 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
       const c = await caches.open('vaultet-shell-v9');
       const keys = (await c.keys()).map(x => new URL(x.url).pathname);
       const html = await (await c.match('./index.html')).text();
-      return { hasV9: ks.includes('vaultet-shell-v9'), has180: keys.includes('/icon-d-180.png'), isDs154: html.includes('?v=ds154') };
+      return { hasV9: ks.includes('vaultet-shell-v9'), has180: keys.includes('/icon-d-180.png'), hasVer: /\?v=ds\d+/.test(html) };
     });
     // จำลอง HTML ใหม่โหลดผ่านแต่ไฟล์ ?v=ds999 พัง -> index.html เก่าใน cache ต้องไม่ถูกเขียนทับ
     swServeNewHtml = true;
@@ -400,9 +400,9 @@ const ok = (n, c) => console.log((c ? 'PASS ' : 'FAIL ') + n);
     const after = await pg.evaluate(async () => {
       const c = await caches.open('vaultet-shell-v9');
       const html = await (await c.match('./index.html')).text();
-      return { stillDs154: html.includes('?v=ds154'), hasBroken: html.includes('NEW-BROKEN-HTML') };
+      return { stillHasVer: /\?v=ds\d+/.test(html), hasBroken: html.includes('NEW-BROKEN-HTML') };
     });
-    ok('sw.js vaultet-shell-v9 แคช icon-d-180 และไม่ทับ index.html เมื่อไฟล์ใหม่โหลดไม่ครบ', before.hasV9 && before.has180 && before.isDs154 && after.stillDs154 && !after.hasBroken);
+    ok('sw.js vaultet-shell-v9 แคช icon-d-180 และไม่ทับ index.html เมื่อไฟล์ใหม่โหลดไม่ครบ', before.hasV9 && before.has180 && before.hasVer && after.stillHasVer && !after.hasBroken);
     await ctx.close();
   }
 

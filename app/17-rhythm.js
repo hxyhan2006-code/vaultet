@@ -233,8 +233,8 @@
         status: clipsThisMonth >= 10 ? "ผ่านแล้ว" : `${clipsThisMonth}/10 คลิป`
       });
     }
-    if(sv.budgetCount > 0){
-      const done = sv.totalSpent >= sv.totalBudget;
+    if(sv.budgetCount > 0 && sv.totalBudget > 0){
+      const done = sv.rows.every(r => r.budget > 0 && r.spent >= r.budget);
       monthly.push({
         id: `m:${mk}:save`, title: "ออมครบเป้าเดือนนี้",
         sub: "ตามเป้าออมที่ตั้งไว้ในงบเดือนนี้",

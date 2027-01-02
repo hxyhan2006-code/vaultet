@@ -221,7 +221,7 @@
     btn.textContent = api.model() || "เลือกโมเดล";
     sb.textContent = api.smallModel() || "ใช้ตัวเดียวกับแชท";
     info.textContent = api.model() ? "" : "ต้องเลือกโมเดลก่อน ระบบถึงจะสลับมาใช้ OpenRouter ได้";
-    if(api.model()){ const l = await api.models(false); const m = l && l.find(x => x.id === api.model()); info.textContent = m ? api.priceText(m) : "ราคา: ดูในหน้าโมเดลของ OpenRouter (รายการยังโหลดไม่ได้)"; if(/:batch$/i.test(api.model())) info.textContent += " · ⚠ รุ่น batch ประมวลผลเป็นชุด อาจช้าหรือใช้แชทไม่ได้ แนะนำเลือกรุ่นที่ไม่มี :batch"; }
+    if(api.model()){ const l = await api.models(false); const m = l && l.find(x => x.id === api.model()); info.textContent = m ? api.priceText(m) : "ราคา: ดูในหน้าโมเดลของ OpenRouter (รายการยังโหลดไม่ได้)"; if(/:batch$/i.test(api.model())) info.textContent += " · รุ่น batch ประมวลผลเป็นชุด อาจช้าหรือใช้แชทไม่ได้ แนะนำเลือกรุ่นที่ไม่มี :batch"; }
     const cap = api.caps(); const dayI = document.getElementById("orCapDay"), monI = document.getElementById("orCapMonth");
     if(document.activeElement !== dayI) dayI.value = cap.day || ""; if(document.activeElement !== monI) monI.value = cap.month || "";
     const u = api.usageCache(), box = document.getElementById("orUsage");

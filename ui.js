@@ -1,7 +1,7 @@
 // Vaultet — ui.js: พฤติกรรมเล็กๆ ของ UI ใหม่ (ซ่อนตัวเลข, ปุ่มเพิ่มเติม, พับ/กางสินทรัพย์, เลขเวอร์ชัน)
 // ไม่แตะข้อมูลหรือโลจิกการเงิน — อ่าน/เขียนเฉพาะ localStorage ที่ขึ้นต้นด้วย vaultet_ui_
 (function(){
-  const UI_VERSION = "ds154";
+  const UI_VERSION = "ds155";
   const K_HIDE = "vaultet_ui_hide_numbers_v1", K_ASSETS = "vaultet_ui_assets_open_v1";
   const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const set = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
@@ -160,7 +160,7 @@
       }catch(e){}
       finally{ b.classList.remove("is-busy"); refreshSettings(); }
     }, "up");
-    backupNow.classList.add("v-set-primary");
+    backupNow.classList.add("v-set-backup");
     const exp = rowBtn("vSetExport", "สำรองเป็นไฟล์", "", () => { exportBtn.click(); setTimeout(refreshSettings, 600); }, "fileDown");
     const imp = rowBtn("vSetImport", "กู้คืนจากไฟล์", "เลือกไฟล์สำรองที่เคยบันทึกไว้", () => importBtn.click(), "fileUp");
     const drive = rowBtn("vSetDrive", "Google Drive", "", () => openSettingsSheet("drive"), "cloud");
@@ -250,7 +250,7 @@
   document.addEventListener("vaultet-or-usage", renderAiCost);
   document.addEventListener("vaultet-storage-changed", renderStorageMeter);
   document.addEventListener("vaultet-gdrive-status", refreshSettings);
-  new MutationObserver(() => { if(document.body.classList.contains("ux-more-active")){ renderAiCost(); renderStorageMeter(); if(window.vaultetOR && window.vaultetOR.hasKey()) window.vaultetOR.refreshUsage(false); } }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(() => { if(document.body.classList.contains("ux-more-active")){ refreshSettings(); if(window.vaultetOR && window.vaultetOR.hasKey()) window.vaultetOR.refreshUsage(false); } }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   function refreshSettings(){
     const set = (id, text, side) => { const el = document.getElementById(id); if(!el) return; const s = el.querySelector(".v-set-sub"); if(s && text != null) s.textContent = text; const sd = el.querySelector(".v-set-side"); if(sd && side != null) sd.innerHTML = side; };
     const n = unreadCount();
@@ -281,7 +281,7 @@
     }else if(av){
       av.classList.remove("has-photo");
       if(nm){ av.textContent = Array.from(nm)[0].toUpperCase(); av.classList.add("has-letter"); }
-      else if(av.querySelector("img")){ av.classList.remove("has-letter"); av.innerHTML = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'; }
+      else{ av.classList.remove("has-letter"); if(!av.querySelector("svg")) av.innerHTML = '<svg class="v-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'; }
     }
   }
   document.addEventListener("vaultet-avatar-changed", refreshSettings);
