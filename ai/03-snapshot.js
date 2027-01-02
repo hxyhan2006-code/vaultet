@@ -180,6 +180,7 @@ function buildFinancialSnapshot(){
       savedTotal: getTotalSaved(),
       emergencySaved: getEmergencySaved(),
       liabilities: getTotalDebts(),
+      netWorthTotal: typeof vaultetNetWorth === "function" ? vaultetNetWorth() : undefined,
     },
     cash: { total:totalMoney, available:totalMoney-reserved, byAccount:cashByAccount },
     incomeContext: {
@@ -293,7 +294,7 @@ function buildAdvisorHistoricalBaseline(snapshot){
     const d=new Date(now.getFullYear(),now.getMonth()-i,1);
     const b=monthBoundsISO(d.getFullYear(),d.getMonth());
     const a=computePeriodAnalysisForRange(b.start,b.end,null);
-    completed.push({range:b,income:Number(a.income||0),expense:Number(a.expense||0),saving:Number(a.saving||0),netCashFlow:Number(a.netCashFlow||0),breakdown:(a.breakdown||[]).map(r=>({category:r.cat,amount:Number(r.amount||0),count:Number(r.count||0)})),transactionCount:Number(a.count||0)});
+    completed.push({range:b,income:Number(a.nonLoanIncome??a.income??0),expense:Number(a.expense||0),saving:Number(a.saving||0),netCashFlow:Number(a.netCashFlow||0),breakdown:(a.breakdown||[]).map(r=>({category:r.cat,amount:Number(r.amount||0),count:Number(r.count||0)})),transactionCount:Number(a.count||0)});
   }
   const usable=completed.filter(x=>x.transactionCount>=3 || x.income>0 || x.expense>0);
   const avg=(key)=>usable.length?usable.reduce((s,x)=>s+x[key],0)/usable.length:null;
@@ -320,7 +321,8 @@ function buildAdvisorContext(snapshot){
 }
 
 function advisorFinding(id,severity,urgency,impact,confidence,evidence,action,stateKey,state='new',extra={}){
-  const score=Math.round((severity*urgency*impact*confidence)*100)/100;
+  const sevW=typeof severity==='number'?severity:({critical:4,important:2,info:1}[severity]||1);
+  const score=Math.round((sevW*urgency*impact*confidence)*100)/100;
   return {id,severity,urgency,impact,confidence,evidence,action,stateKey,state,priorityScore:score,...extra};
 }
 
@@ -329,7 +331,7 @@ function buildAdvisorFindings(snapshot,profile){
   const available=Number(c.available||0);
   // Liquidity: only strong when the model has a real forward obligation/forecast signal.
   if(Number(fc.forecastAvailable)<0){
-    out.push(advisorFinding('LIQUIDITY_FORECAST','critical',4,4,0.98,[`forecastAvailable=${fc.forecastAvailable}`,`upcoming=${fc.upcoming}`],'ชะลอรายจ่ายที่ไม่จำเป็นและตรวจสอบภาระที่กำลังจะถึงก่อนรายรับครั้งถัดไป','liquidity|forecast-negative','new'));
+    out.push(advisorFinding('LIQUIDITY_FORECAST','critical',4,4,0.98,[`forecastAvailable=${fc.forecastAvailable}`,`upcoming=${fc.upcomingPayments}`],'ชะลอรายจ่ายที่ไม่จำเป็นและตรวจสอบภาระที่กำลังจะถึงก่อนรายรับครั้งถัดไป','liquidity|forecast-negative','new',{data:{forecastAvailable:Number(fc.forecastAvailable||0),upcoming:Number(fc.upcomingPayments||0)}}));
   }
   const minReserve=Number(profile?.minReserveTarget||0);
   const reserveHeld=available+Number(snapshot.netWorth?.emergencySaved||0); // เงินสดที่ใช้ได้ + เงินสำรองที่ออมไว้
@@ -375,7 +377,7 @@ function buildAdvisorFindings(snapshot,profile){
   if(income>0 && saving/income<0.1){
     out.push(advisorFinding('SAVINGS_PACE','important',2,2,0.9,[`regularIncome=${income}`,`saving=${saving}`,`savingsRate=${saving/income}`],'ถ้ากระแสเงินสดยังรองรับ ลองกันเงินออมเพิ่มตามจำนวนที่ไม่ทำให้ buffer ต่ำกว่าระดับปลอดภัย','savings|rate','new',{data:{saving,income,savingsRate:saving/income*100}}));
   }
-  if(base.monthsConsidered>=2 && base.monthlyAverage.income>0 && income<base.monthlyAverage.income*0.8){
+  if(elapsedDays>=22 && base.monthsConsidered>=2 && base.monthlyAverage.income>0 && income<base.monthlyAverage.income*0.8){
     out.push(advisorFinding('INCOME_BELOW_BASELINE','important',3,3,0.88,[`current=${income}`,`baseline=${base.monthlyAverage.income}`,`months=${base.monthsConsidered}`],'เผื่อ cash buffer มากขึ้นจนกว่าจะเห็นว่ารายรับกลับสู่ระดับปกติ','income|below-baseline','new',{data:{current:income,baseline:base.monthlyAverage.income,pct:((income-base.monthlyAverage.income)/base.monthlyAverage.income)*100}}));
   }
   // Positive state only when there is genuinely nothing important to act on.

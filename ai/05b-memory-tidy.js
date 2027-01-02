@@ -66,10 +66,10 @@
       const snap = typeof buildFinancialSnapshot === "function" ? buildFinancialSnapshot() : null;
       if(snap){
         facts = {
-          thisMonth: snap.thisMonth ? { month: snap.thisMonth.month, income: snap.thisMonth.income, expense: snap.thisMonth.expense, saving: snap.thisMonth.saving } : null,
-          lastMonth: snap.lastMonth ? { month: snap.lastMonth.month, income: snap.lastMonth.income, expense: snap.lastMonth.expense, saving: snap.lastMonth.saving } : null,
+          thisMonth: snap.thisMonth ? { month: snap.thisMonth.month || (snap.thisMonth.range && snap.thisMonth.range.start ? snap.thisMonth.range.start.slice(0, 7) : null), income: snap.thisMonth.income, expense: snap.thisMonth.expense, saving: snap.thisMonth.saving } : null,
+          lastMonth: snap.lastMonth ? { month: snap.lastMonth.month || (snap.lastMonth.range && snap.lastMonth.range.start ? snap.lastMonth.range.start.slice(0, 7) : null), income: snap.lastMonth.income, expense: snap.lastMonth.expense, saving: snap.lastMonth.saving } : null,
           loans: Array.isArray(snap.loans) ? snap.loans : [],
-          goals: Array.isArray(snap.goals) ? snap.goals.map(g => ({ name: g.name, target: g.target, saved: g.saved })) : []
+          goals: Array.isArray(snap.goals) ? snap.goals.map(g => ({ name: g.name, target: g.targetAmount ?? g.target ?? 0, saved: g.saved })) : []
         };
       }
       facts.recentEntries = (typeof entries !== "undefined" && Array.isArray(entries) ? entries : [])
@@ -207,13 +207,13 @@
     selectedChanges.forEach(c => {
       if(c.op === "update"){
         const target = mem.find(m => m.id === c.id);
-        if(!target || target.pinned) return;
+        if(!target || target.pinned || (c.oldText && target.text !== c.oldText)) return;
         target.text = c.text;
         target.kind = c.kind === "temp" ? "temp" : "evergreen";
         target.expiresAt = target.kind === "temp" ? (isValidMemDate(c.expiresAt) ? c.expiresAt : null) : null;
         target.updatedAt = now;
       }else if(c.op === "delete"){
-        mem = mem.filter(m => m.pinned || m.id !== c.id);
+        mem = mem.filter(m => m.pinned || m.id !== c.id || (c.oldText && m.text !== c.oldText));
       }else if(c.op === "add"){
         const key = normalizeMemoryKey(c.text);
         if(mem.some(m => normalizeMemoryKey(m.text) === key)) return;

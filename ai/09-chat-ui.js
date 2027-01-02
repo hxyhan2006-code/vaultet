@@ -51,7 +51,11 @@ document.getElementById("aiChatListOverlay").addEventListener("click", () => {
   document.getElementById("aiChatListOverlay").classList.remove("open");
 });
 document.getElementById("newAiChatBtn").addEventListener("click", () => {
-  if(aiChatAbortController) aiChatAbortController.abort();
+  aiRequestState = null; aiChatBusy = false;
+  if(aiChatAbortController){ aiChatAbortController.abort(); aiChatAbortController = null; }
+  if(typeof hideAiChatTyping === "function") hideAiChatTyping();
+  if(typeof setAiChatSendBtnState === "function") setAiChatSendBtnState(false);
+  const inp = document.getElementById("aiChatInput"); if(inp) inp.disabled = false;
   aiChatEditingIndex = null;
   if(window.__vaultetSyncChatChrome) window.__vaultetSyncChatChrome();
   createNewChat();
@@ -128,6 +132,7 @@ document.getElementById("aiAnalystBody").addEventListener("click", (e) => {
   if(action === "copy"){ copyMessageText(msg.text, actionBtn); return; }
   if(action === "edit"){ startEditMessage(idx); return; }
   if(action === "regenerate"){
+    if(aiChatBusy){ showToast("AI กำลังตอบอยู่ รอสักครู่หรือกดหยุดก่อน", { tone: "info" }); return; }
     if(idx < 1) return;
     const beforeThisReply = history.slice(0, idx); // ตัดคำตอบเดิม (idx) ออก เหลือแค่ก่อนหน้า
     const lastUserMsg = beforeThisReply[beforeThisReply.length - 1];

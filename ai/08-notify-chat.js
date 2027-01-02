@@ -30,7 +30,7 @@ function migrateVaultetNotificationHistory(){
 
 function saveVaultetAdvisorActive(x){try{localStorage.setItem(VAULTET_ADVISOR_ACTIVE_KEY,JSON.stringify(x.slice(0,3)))}catch(e){}}
 function notifTypeEnabled(id,s){if(["EMERGENCY_LOW","A"].includes(id))return s.emergency;if(["BUDGET_OVER","BUDGET_PACE_HIGH"].includes(id))return s.budget;if(["D","CASHFLOW_NEGATIVE","FORECAST_NEGATIVE"].includes(id))return s.forecast;if(["C"].includes(id))return s.obligation;if(["B","SPENDING_SPIKE","INCOME_DROP"].includes(id))return s.behavior;if(["EMERGENCY_HEALTHY","FINANCIAL_STRENGTH"].includes(id))return s.positive;return false;}
-function notificationFromFinding(f){const d=f.data||{},money=n=>`฿${fmt(Math.abs(Number(n)||0))}`;const map={BUDGET_OVER:["งบประมาณเกิน",`หมวด ${d.category||""} ใช้ไป ${money(d.spent)} จากงบ ${money(d.budget)}`],BUDGET_PACE_HIGH:["ใช้เงินเร็วเกินงบ",`หมวด ${d.category||""} มีแนวโน้มเกินงบในเดือนนี้`],EMERGENCY_LOW:["เงินสำรองฉุกเฉินต่ำ",`เงินสำรอง ${money(d.currentAvailableReserve)} ยังต่ำกว่าเป้าหมาย ${money(d.recommendedEmergencyFund)}`],A:["เงินสดต่ำกว่าเงินสำรองขั้นต่ำ",`เงินที่ใช้ได้ ${money(d.available)} ต่ำกว่าเป้าหมาย ${money(d.target)}`],D:["กระแสเงินสดตึงตัว",`คาดการณ์เงินใช้ได้ ${money(d.forecastAvailable)} — ควรเช็กภาระที่กำลังจะถึง`],C:["มีภาระสำคัญใกล้ถึงกำหนด",`${d.name||"รายการ"} ${money(d.amount)} ยังกันเงินไม่พอ`],CASHFLOW_NEGATIVE:["กระแสเงินสดติดลบ","รายจ่ายมากกว่ารายรับในช่วงปัจจุบัน"],FORECAST_NEGATIVE:["เงินอาจไม่พอถึงสิ้นช่วง","Forecast ส่งสัญญาณว่าเงินใช้ได้อาจติดลบ"],B:["ค่าใช้จ่ายหมวดหนึ่งพุ่งผิดปกติ",`หมวด ${d.category||"ไม่ระบุ"} เพิ่มขึ้นเป็น ${money(d.thisMonthAmt)} จาก ${money(d.lastMonthAmt)} เดือนก่อน`],SPENDING_SPIKE:["รายจ่ายพุ่งผิดปกติ","มีหมวดรายจ่ายที่เพิ่มขึ้นมากกว่าปกติ"],INCOME_DROP:["รายรับลดลงอย่างมีนัยสำคัญ","รายรับช่วงปัจจุบันลดลงจากช่วงก่อนหน้า"],EMERGENCY_HEALTHY:["เงินสำรองถึงเป้าหมาย","เงินสำรองของคุณอยู่ในระดับที่ตั้งไว้แล้ว"],FINANCIAL_STRENGTH:["สุขภาพการเงินแข็งแรง","ภาพรวมการเงินอยู่ในสถานะที่ดี"]};const v=map[f.id]||[proactiveRuleLabel(f.id),"มีประเด็นการเงินที่ควรตรวจสอบ"];return{title:v[0],body:v[1],icon:f.severity==="critical"?"🚨":f.severity==="warning"?"⚠️":"💡"};}
+function notificationFromFinding(f){const d=f.data||{},money=n=>`฿${fmt(Math.abs(Number(n)||0))}`,signedMoney=n=>`${Number(n)<0?"-":""}฿${fmt(Math.abs(Number(n)||0))}`,curB=d.current??d.currentExpense??d.thisMonthAmt,baseB=d.baseline??d.lastMonthAmt;const map={BUDGET_OVER:["งบประมาณเกิน",`หมวด ${d.category||""} ใช้ไป ${money(d.spent)} จากงบ ${money(d.budget)}`],BUDGET_PACE_HIGH:["ใช้เงินเร็วเกินงบ",`หมวด ${d.category||""} มีแนวโน้มเกินงบในเดือนนี้`],EMERGENCY_LOW:["เงินสำรองฉุกเฉินต่ำ",`เงินสำรอง ${money(d.currentAvailableReserve)} ยังต่ำกว่าเป้าหมาย ${money(d.recommendedEmergencyFund)}`],A:["เงินสดต่ำกว่าเงินสำรองขั้นต่ำ",`เงินที่ใช้ได้ ${money(d.available)} ต่ำกว่าเป้าหมาย ${money(d.target)}`],D:["กระแสเงินสดตึงตัว",`คาดการณ์เงินใช้ได้ ${signedMoney(d.forecastAvailable)} — ควรเช็กภาระที่กำลังจะถึง`],C:["มีภาระสำคัญใกล้ถึงกำหนด",`${d.name||"รายการ"} ${money(d.amount)} ยังกันเงินไม่พอ`],CASHFLOW_NEGATIVE:["กระแสเงินสดติดลบ","รายจ่ายมากกว่ารายรับในช่วงปัจจุบัน"],FORECAST_NEGATIVE:["เงินอาจไม่พอถึงสิ้นช่วง","Forecast ส่งสัญญาณว่าเงินใช้ได้อาจติดลบ"],B:["ค่าใช้จ่ายหมวดหนึ่งพุ่งผิดปกติ",`หมวด ${d.category||"ภาพรวม"} เพิ่มขึ้นเป็น ${money(curB)} จากปกติ ${money(baseB)}`],SPENDING_SPIKE:["รายจ่ายพุ่งผิดปกติ","มีหมวดรายจ่ายที่เพิ่มขึ้นมากกว่าปกติ"],INCOME_DROP:["รายรับลดลงอย่างมีนัยสำคัญ","รายรับช่วงปัจจุบันลดลงจากช่วงก่อนหน้า"],EMERGENCY_HEALTHY:["เงินสำรองถึงเป้าหมาย","เงินสำรองของคุณอยู่ในระดับที่ตั้งไว้แล้ว"],FINANCIAL_STRENGTH:["สุขภาพการเงินแข็งแรง","ภาพรวมการเงินอยู่ในสถานะที่ดี"]};const v=map[f.id]||[proactiveRuleLabel(f.id),"มีประเด็นการเงินที่ควรตรวจสอบ"];return{title:v[0],body:v[1],icon:f.severity==="critical"?"🚨":f.severity==="warning"?"⚠️":"💡"};}
 function notificationIdentity(f){
   const d=f.data||{};
   const target=d.category||d.name||d.loanId||d.debtId||d.id||f.stateKey||"global";
@@ -77,10 +77,13 @@ function addVaultetNotification(f,states){
   const escalated=previousSeverity!=="critical";
   // Active + unchanged = dedupe. Once the issue is resolved, a later re-entry is a real state transition
   // and is allowed to notify again; this prevents the 24h cooldown from hiding a genuinely recurring problem.
-  if(prev && prev.state===identity.state && !prev.resolvedAt)return false;
+  if(prev && prev.state===identity.state && !prev.resolvedAt && prev.lastNotifiedAt)return false;
   if(prev?.resolvedAt && prev.state===identity.state && !escalated) { /* resolved → re-entered: allow one new notification */ }
   const h=new Date().getHours();
-  if(s.quiet&&(h>=23||h<7)){states[key]={state:identity.state,severity:f.severity,lastSeen:todayISO(),resolvedAt:null};return false;}
+  if(s.quiet&&(h>=23||h<7)){
+    if(!prev || prev.state!==identity.state || prev.resolvedAt) states[key]={state:identity.state,severity:f.severity,lastSeen:todayISO(),resolvedAt:null,deferred:true};
+    return false;
+  }
   const a=loadVaultetNotifications(),m=notificationFromFinding(f);
   a.unshift({id:makeId(),day:todayISO(),createdAt:new Date().toISOString(),fingerprint:key+"|"+identity.state,type:f.id,severity:f.severity,title:m.title,body:m.body,icon:m.icon,read:false,priority:f.priorityScore||f.severity});
   saveVaultetNotifications(a);
@@ -144,7 +147,6 @@ function initVaultetNotifications(){
   compactVaultetNotificationHistory(); window.addEventListener("storage",e=>{if(e.key===VAULTET_NOTIF_SETTINGS_KEY){syncVaultetNotifControls();renderVaultetNotifications();}});renderVaultetNotifications();setTimeout(checkVaultetNotifications,300);setInterval(checkVaultetNotifications,300000);
 }
 setTimeout(initVaultetNotifications,0);
-window.addEventListener("storage",e=>{if(e.key===VAULTET_NOTIF_SETTINGS_KEY){syncVaultetNotifControls();renderVaultetNotifications()}});
 
 // --- UI: #aiProactiveCard บน Dashboard ---
 const PROACTIVE_SEVERITY_META = {
@@ -308,10 +310,12 @@ function aiErrorLabel(result){
 
 // ===== AI Layer (Milestone 2 → อัปเกรดเป็นแชทถาวร): Financial Advisor sheet =====
 // บันทึกคำถาม+คำตอบลงประวัติแชทถาวร (ไม่ใช่ popup ครั้งเดียวทิ้งเหมือนเดิม) แล้วเปิดหน้าต่างแชท
-function openAiAnalystSheet(query, analysisText){
+function openAiAnalystSheet(query, analysisText, actions){
   const history = loadAIChatHistory();
   history.push({ role:"user", text: query });
-  history.push({ role:"model", text: analysisText });
+  const msg = { role:"model", text: analysisText };
+  if(Array.isArray(actions) && actions.length) msg.actions = actions;
+  history.push(msg);
   saveAIChatHistory(history);
   renderAiChatBubbles();
   document.getElementById("aiAnalystOverlay").classList.add("open");
@@ -324,7 +328,13 @@ document.getElementById("aiAnalystOverlay").addEventListener("click", closeAiAna
 
 document.getElementById("clearAiChatBtn").addEventListener("click", (e) => {
   e.stopPropagation();
-  if(aiChatAbortController) aiChatAbortController.abort();
+  aiRequestState = null;
+  aiChatBusy = false;
+  if(aiChatAbortController){ aiChatAbortController.abort(); aiChatAbortController = null; }
+  if(typeof hideAiChatTyping === "function") hideAiChatTyping();
+  if(typeof setAiChatSendBtnState === "function") setAiChatSendBtnState(false);
+  const inp = document.getElementById("aiChatInput");
+  if(inp) inp.disabled = false;
   aiChatEditingIndex = null;
   clearAIChatHistory();
   renderAiChatBubbles();

@@ -79,11 +79,11 @@ function parseMemoryPayload(raw){
 function extractMemoryDirectives(text){
   if(!text) return { cleaned: text, adds: [], dels: [], updates: [] };
   const adds = [], dels = [], updates = [];
-  let m, addRe = /^@@MEMORY_ADD@@\s*(.+)$/gm, updRe = /^@@MEMORY_UPDATE@@\s*(.+)$/gm, delRe = /^@@MEMORY_DELETE@@\s*(.+)$/gm;
+  let m, addRe = /^\s*(?:[-*•·]\s*)?@@MEMORY_ADD@@\s*(.+)$/gm, updRe = /^\s*(?:[-*•·]\s*)?@@MEMORY_UPDATE@@\s*(.+)$/gm, delRe = /^\s*(?:[-*•·]\s*)?@@MEMORY_DELETE@@\s*(.+)$/gm;
   while((m = addRe.exec(text))) adds.push(m[1].trim());
   while((m = updRe.exec(text))) updates.push(m[1].trim());
   while((m = delRe.exec(text))) dels.push(m[1].trim());
-  const cleaned = text.replace(/^@@MEMORY_ADD@@.*$/gm, "").replace(/^@@MEMORY_UPDATE@@.*$/gm, "").replace(/^@@MEMORY_DELETE@@.*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  const cleaned = text.replace(/^\s*(?:[-*•·]\s*)?@@MEMORY_(?:ADD|UPDATE|DELETE)@@.*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
   return { cleaned, adds, dels, updates };
 }
 function applyMemoryDirectives(adds, dels, updates){
@@ -357,9 +357,9 @@ function isAiActionRedundant(a,history){
   return false;
 }
 function processAiReplyForMemory(text,history){
-  { const acts=[]; const seen=new Set(); const hist=Array.isArray(history)?history:loadAIChatHistory(); const re=/^\s*(?:[-*•]\s*)?@@ACTION@@\s*(\{.*\})\s*$/gm; let m; while((m=re.exec(text||""))){ try{ const s=sanitizeAiAction(JSON.parse(m[1])); if(s){ const sig=__aiActionSig(s); if(seen.has(sig)||isAiActionRedundant(s,hist)) continue; seen.add(sig); acts.push(s); } }catch(e){} } __pendingActions=acts.slice(0,12); text=String(text||"").replace(/^\s*(?:[-*•]\s*)?@@ACTION@@.*$/gm,""); }
+  { const acts=[]; const seen=new Set(); const hist=Array.isArray(history)?history:loadAIChatHistory(); const re=/^\s*(?:[-*•·]\s*)?@@ACTION@@\s*(\{.*\})\s*$/gm; let m; while((m=re.exec(text||""))){ try{ const s=sanitizeAiAction(JSON.parse(m[1])); if(s){ const sig=__aiActionSig(s); if(seen.has(sig)||isAiActionRedundant(s,hist)) continue; seen.add(sig); acts.push(s); } }catch(e){} } __pendingActions=acts.slice(0,12); text=String(text||"").replace(/^\s*(?:[-*•·]\s*)?@@ACTION@@.*$/gm,""); }
   const { cleaned, adds, dels, updates } = extractMemoryDirectives(text);
-  applyMemoryDirectives(adds, dels, updates);
+  if(typeof loadAIProfile !== "function" || loadAIProfile()?.permissions?.memory !== false) applyMemoryDirectives(adds, dels, updates);
   return cleaned;
 }
 
@@ -550,11 +550,7 @@ function buildAIChatSystemPrompt(snapshot, profile, userText){
 
 // ส่งข้อความต่อเนื่อง (พร้อมประวัติแชท) ให้ Gemini ตอบ คืน { ok:true, text } หรือ { ok:false, error }
 // signal (AbortSignal) เป็น optional — ใช้สำหรับให้ผู้ใช้กดยกเลิกระหว่างรอคำตอบได้
-function collectGeminiText(data){
-  const parts=data?.candidates?.[0]?.content?.parts;
-  if(!Array.isArray(parts)) return "";
-  return parts.map(p=>typeof p?.text==="string"?p.text:"").filter(Boolean).join("\n").trim();
-}
+function collectGeminiText(data){ return typeof extractGeminiText === "function" ? extractGeminiText(data) : ""; }
 
 function isUsableAiChatReply(text, data){
       const t=String(text||"").trim();

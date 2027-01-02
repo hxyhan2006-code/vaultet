@@ -141,6 +141,13 @@ async function fetchGeminiWithRetry(buildUrl, options, maxRetriesPerKey = 2, met
 
 // Local fast-path สำหรับภาษาพูดสั้น ๆ ที่ชัดเจน เช่น "กินข้าว เมื่อวาน 43"
 // ลด latency โดยไม่ต้องเรียก AI 2 รอบ และ fallback ไป Gemini Flash เมื่อกำกวม
+function extractGeminiText(data, joiner = "\n"){
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if(!Array.isArray(parts)) return "";
+  const main = parts.filter(p => p && !p.thought && typeof p.text === "string");
+  const chosen = main.length ? main : parts.filter(p => p && typeof p.text === "string");
+  return chosen.map(p => p.text).join(joiner).trim();
+}
 function thaiDigitsToArabic(value){
   return String(value||'').replace(/[๐-๙]/g, ch => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(ch)));
 }
@@ -151,6 +158,7 @@ function isoDaysFromToday(delta){
 function parseSpokenTransactionFast(text){
   const raw=String(text||'').trim();
   if(!raw) return null;
+  if(/\?|ไหม|มั้ย|หรือเปล่า|เท่าไหร่|เท่าไร|กี่บาท|ไหว|ช่วย|จัดงบ|แบ่งงบ|วางแผน|สรุป|วิเคราะห์|เทียบ|ควร|ดีไหม|เหลือ/.test(raw)) return null;
   const normalized=thaiDigitsToArabic(raw).replace(/,/g,'');
   const nums=[...normalized.matchAll(/(?:^|\s)(\d+(?:\.\d+)?)(?=\s|$)/g)].map(m=>Number(m[1]));
   if(!nums.length) return null;
@@ -170,8 +178,8 @@ function parseSpokenTransactionFast(text){
   else return null;
   let category=null;
   const cats=CATS_BY_TYPE[action]||[];
-  if(action==='expense'){
-    category=cats.find(c=>/กิน|อาหาร/.test(c))||cats.find(c=>/อาหาร|กิน/.test(c))||null;
+  if(action==='expense' && /กิน|ข้าว|กาแฟ|อาหาร|ขนม|เซเว่น|7-?11|น้ำดื่ม|ชานม|ร้านอาหาร/.test(normalized)){
+    category=cats.find(c=>/กิน|อาหาร/.test(c))||null;
   }
   const note=normalized
     .replace(/(?:^|\s)\d+(?:\.\d+)?(?=\s|$)/g,' ')
@@ -227,7 +235,7 @@ async function parseNaturalLanguageEntry(text){
   let data;
   try{ data = await res.json(); }catch(e){ return { ok:false, error:"invalid_json" }; }
 
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const raw = extractGeminiText(data, "");
   if(!raw) return { ok:false, error:"empty_response" };
 
   let payload;
@@ -292,7 +300,7 @@ async function classifyIntent(text){
   let data;
   try{ data = await res.json(); }catch(e){ return { ok:false, error:"invalid_json" }; }
 
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const raw = extractGeminiText(data, "");
   if(!raw) return { ok:false, error:"empty_response" };
 
   let payload;

@@ -69,13 +69,13 @@ const url='http://localhost:8137/index.html';
  await pg.waitForFunction(()=>navigator.serviceWorker.controller||false,null,{timeout:8000}).catch(async()=>{await pg.reload();});
  await pg.waitForTimeout(1500);
   const r=await pg.evaluate(async()=>{const ks=await caches.keys();const c=await caches.open(ks.find(k=>/vaultet-shell/.test(k)));const reqs=(await c.keys()).map(x=>new URL(x.url).pathname+new URL(x.url).search);return{ks,n:reqs.length,has:['/app/01-base.js','/app/08b-budget-ui.js','/app/09a-home-cards.js','/app/12b-drive-banners.js','/app/14b-report-sheet.js','/app/17-rhythm.js','/app/17a-want.js','/app/17c-freq.js','/css/19-player.css','/css/20-ds-recurring.css','/css/20b-ds-money-sheets.css','/css/21-ds-budget.css','/css/22-ds-settings-sheets.css','/css/22b-ds-settings-panels.css','/app/17b-game.js','/ai/04b-lookup.js','/ai/05b-memory-tidy.js','/ai/09b-chat-chrome.js','/ai/11-chat-look.js','/css/16-ds-redesign.css','/css/17-ds-features.css','/css/18-ds-ai-chat.css','/ui.js','/dialog.js','/dialog-pickers.js'].every(p=>reqs.some(x=>x.startsWith(p+'?v=ds')))};});
- ok('cache ชื่อรุ่นใหม่ (v8)',r.ks.includes('vaultet-shell-v8'));ok('ไฟล์แอปครบอยู่ใน cache ('+r.n+' ไฟล์)',r.has&&r.n>=40);
+ ok('cache ชื่อรุ่นใหม่ (v9)',r.ks.includes('vaultet-shell-v9'));ok('ไฟล์แอปครบอยู่ใน cache ('+r.n+' ไฟล์)',r.has&&r.n>=40);
  await ctx.setOffline(true);const pg2=await ctx.newPage();await pg2.goto(url).catch(()=>{});await pg2.waitForTimeout(1200);
  ok('ออฟไลน์เปิดแอปได้ ขึ้นยอดเงินครบ',await pg2.evaluate(()=>/\d/.test((document.getElementById('balanceNum')||{}).textContent||'')&&!!document.querySelector('.ux-bottom-nav')));
  await ctx.close();}
 // 8) เลขเวอร์ชันบอกเวลาเปิดแอปจริง
 {const {ctx,pg}=await mk();await pg.goto(url);await pg.waitForTimeout(1200);
  const t=await pg.evaluate(()=>document.querySelector('.v-version').textContent);
- ok('เลขเวอร์ชัน ds153 + เวลาเปิดแอป: '+t,/ds153 · เปิดแอป \d+\.\d วินาที/.test(t));await ctx.close();}
+ ok('เลขเวอร์ชัน ds154 + เวลาเปิดแอป: '+t,/ds154 · เปิดแอป \d+\.\d วินาที/.test(t));await ctx.close();}
 console.log('no js errors');
 await b.close();srv.close();})().catch(e=>{console.log('FAIL exception '+e.message);process.exit(1)});

@@ -201,7 +201,11 @@
   const newChat=document.getElementById('newAiChatBtn');
   if(newChat) newChat.addEventListener('click',(e)=>{
     e.stopImmediatePropagation();
-    if(aiChatAbortController) aiChatAbortController.abort();
+    aiRequestState=null; aiChatBusy=false;
+    if(aiChatAbortController){ aiChatAbortController.abort(); aiChatAbortController=null; }
+    if(typeof hideAiChatTyping==='function') hideAiChatTyping();
+    if(typeof setAiChatSendBtnState==='function') setAiChatSendBtnState(false);
+    const inp=document.getElementById('aiChatInput'); if(inp) inp.disabled=false;
     aiChatEditingIndex=null;
     createNewChat();
     renderAiChatBubbles();
@@ -214,10 +218,10 @@
   (window.__vaultetAiPatches=window.__vaultetAiPatches||[]).push(function(){
   const originalOpen=window.openAiAnalystSheet;
   if(typeof originalOpen==='function'){
-    window.openAiAnalystSheet=function(query,analysisText){
+    window.openAiAnalystSheet=function(query,analysisText,actions){
       const history=loadAIChatHistory();
       history.push({role:'user',text:query});
-      history.push({role:'model',text:analysisText});
+      history.push({role:'model',text:analysisText,...(Array.isArray(actions)&&actions.length?{actions}:{})});
       saveAIChatHistory(history);
       renderAiChatBubbles();
       openChatPage();

@@ -28,14 +28,27 @@
     return o;
   };
   const sortNewest = list => list.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  const isLoanRepay = e => (typeof isLoanRepaymentIncome === "function" ? isLoanRepaymentIncome(e) : e.source === "loan_repayment");
+
+  function findExplicitYear(q){
+    const matches = [...q.matchAll(/\b(20[23]\d|25[678]\d)\b/g)];
+    for(const m of matches){
+      const num = Number(m[1]), idx = m.index || 0;
+      const before = q.slice(Math.max(0, idx - 12), idx);
+      const after = q.slice(idx + m[0].length, idx + m[0].length + 12);
+      const hasYearCue = /(?:ปี|พ\.ศ\.|ค\.ศ\.)\s*$/.test(before) || FULL_MONTHS.some(mn => q.includes(mn)) || SHORT_MONTHS.some(mn => q.includes(mn));
+      const isMoney = /^\s*(?:บาท|฿|บ\.)/.test(after) || /(?:ซื้อ|จ่าย|ราคา|฿|งบ|ประมาณ|ออม|โอน|รับ|ได้|เหลือ|ยืม|คืน)\s*$/.test(before);
+      if(isMoney && !hasYearCue) continue;
+      return { year: num >= 2500 ? num - 543 : num, token: m[1] };
+    }
+    return null;
+  }
 
   function detectPeriod(q){
     const now = new Date(), cy = now.getFullYear(), cm = now.getMonth(), today = (typeof todayISO === "function" ? todayISO() : now.toISOString().slice(0, 10));
     let explicitYear = null, yearToken = "";
-    const ceM = /\b(20[23]\d)\b/.exec(q);
-    const beM = /\b(25[678]\d)\b/.exec(q);
-    if(ceM){ explicitYear = Number(ceM[1]); yearToken = ceM[1]; }
-    else if(beM){ explicitYear = Number(beM[1]) - 543; yearToken = beM[1]; }
+    const yrMatch = findExplicitYear(q);
+    if(yrMatch){ explicitYear = yrMatch.year; yearToken = yrMatch.token; }
     else if(/ปีที่แล้ว|ปีก่อน/.test(q)){ explicitYear = cy - 1; yearToken = "ปีที่แล้ว"; }
     else if(/ปีนี้|ทั้งปี/.test(q)){ explicitYear = cy; yearToken = "ปีนี้"; }
 
@@ -91,7 +104,7 @@
       (a.breakdown || []).forEach(r => { exp[r.cat] = r.amount; });
       (entries || []).forEach(e => {
         if(!e || !e.date || e.date < period.start || e.date > period.end) return;
-        if(e.type === "income" && e.source !== "loan_repayment" && e.category !== WITHDRAW_CAT){
+        if(e.type === "income" && !isLoanRepay(e) && e.category !== WITHDRAW_CAT){
           inc[e.category] = roundAmt(cents(inc[e.category] || 0) + cents(e.amount));
         }else if(e.type === "saving"){
           sav[e.category] = roundAmt(cents(sav[e.category] || 0) + cents(e.amount));
@@ -167,7 +180,7 @@
       if(matchedCats.length){
         const bCur = monthBoundsISO(new Date().getFullYear(), new Date().getMonth());
         const usePeriod = period ? { start: period.start, end: period.end, label: period.label } : { start: bCur.start, end: bCur.end, label: "เดือนนี้ (" + bCur.start.slice(0, 7) + ")" };
-        const inRange = (e, rg) => e && e.category && matchedCats.includes(String(e.category)) && (!rg || (e.date >= rg.start && e.date <= rg.end)) && e.type !== "transfer" && e.source !== "loan_repayment" && e.category !== WITHDRAW_CAT;
+        const inRange = (e, rg) => e && e.category && matchedCats.includes(String(e.category)) && (!rg || (e.date >= rg.start && e.date <= rg.end)) && e.type !== "transfer" && !isLoanRepay(e) && e.category !== WITHDRAW_CAT;
         let hits = entries.filter(e => inRange(e, usePeriod));
         let scopeLabel = usePeriod.label;
         if(!hits.length && !period){
@@ -176,6 +189,8 @@
         }
         if(hits.length || period){
           const byCatMap = {};
+          const typeTotalsC = { expense: 0, income: 0, saving: 0 };
+          const types = new Set();
           let totalCents = 0;
           hits.forEach(e => {
             const k = e.type + "|" + e.category;
@@ -184,12 +199,15 @@
             byCatMap[k].cents += c;
             byCatMap[k].count++;
             totalCents += c;
+            if(e.type in typeTotalsC) typeTotalsC[e.type] += c;
+            types.add(e.type);
           });
           result.matchedCategories = {
             scope: scopeLabel,
             categories: matchedCats,
             byCategory: Object.values(byCatMap).map(x => ({ category: x.category, type: x.type, total: roundAmt(x.cents), count: x.count })),
-            combinedTotal: roundAmt(totalCents),
+            combinedTotal: types.size > 1 ? null : roundAmt(totalCents),
+            ...(types.size > 1 ? { totalsByType: { expense: roundAmt(typeTotalsC.expense), income: roundAmt(typeTotalsC.income), saving: roundAmt(typeTotalsC.saving) } } : {}),
             totalCount: hits.length,
             samples: sortNewest(hits).slice(0, 15).map(compactRow)
           };
@@ -216,7 +234,7 @@
           kwHits.forEach(e => {
             const c = cents(e.amount);
             if(e.type === "expense") expC += c;
-            else if(e.type === "income" && e.source !== "loan_repayment" && e.category !== WITHDRAW_CAT) incC += c;
+            else if(e.type === "income" && !isLoanRepay(e) && e.category !== WITHDRAW_CAT) incC += c;
             else if(e.type === "saving") savC += c;
           });
           result.keywordMatches = {

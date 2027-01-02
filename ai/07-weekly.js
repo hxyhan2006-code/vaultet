@@ -99,8 +99,10 @@ function buildWeeklyAuditContext(){
   weekRows.forEach(r => { weekCatSpent[r.cat] = waNum(r.amount); });
   (Array.isArray(month.breakdown) ? month.breakdown : []).forEach(r => { monthCatSpent[r.cat] = waNum(r.amount); });
   const fairSharePct = Math.round(WEEKLY_AUDIT_DAYS / daysInMonth * 100);
+  const autoBudgets = typeof getAutoRecurringBudgets === "function" ? getAutoRecurringBudgets(mk) : [];
   const budgetGroups = (Array.isArray(budgets) ? budgets : [])
     .filter(b => b && b.enabled !== false && b.month === mk && (b.kind || "expense") === "expense" && waNum(b.amount) > 0)
+    .concat(autoBudgets.filter(b => b && waNum(b.amount) > 0))
     .map(b => {
       const cats = (Array.isArray(b.categories) && b.categories.length) ? b.categories : (b.category ? [b.category] : []);
       const amount = waNum(b.amount);

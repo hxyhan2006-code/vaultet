@@ -12,14 +12,14 @@ function computeFinancialBehavior(snapshot){
   const trends=cats.map(category=>{const current=tm[category]||0,previous=lm[category]||0;return {category,current,previous,change:current-previous,pctChange:previous>0?((current-previous)/previous)*100:null};}).filter(r=>r.current>0||r.previous>0).sort((x,y)=>y.current-x.current);
   const essentialCats=new Set(getEmergencyEssentialCategories());
   const essential=full.filter(r=>essentialCats.has(r.cat)).reduce((x,r)=>x+Number(r.amount||0),0);
-  const expense=Number(a.expense||0),income=Number(a.income||0),saving=Number(a.saving||0);
-  return {spendingTrend:{currentMonthlyExpense:expense,previousMonthlyExpense:Number(prev.expense||0),change:expense-Number(prev.expense||0),pctChange:prev.expense>0?((expense-prev.expense)/prev.expense)*100:null},incomeTrend:{current:income,previous:Number(prev.income||0),change:income-Number(prev.income||0),pctChange:prev.income>0?((income-prev.income)/prev.income)*100:null},averageDailyExpense:expense/daysThisMonth,essentialExpense:essential,discretionaryExpense:Math.max(0,expense-essential),discretionaryRatio:expense>0?Math.max(0,expense-essential)/expense*100:0,savingsRate:income>0?saving/income*100:0,topCategories:trends.slice(0,5),categoryTrends:trends.slice(0,20),frequentCategories:full.slice().sort((x,y)=>Number(y.count||0)-Number(x.count||0)).slice(0,5).map(r=>({category:r.cat,count:Number(r.count||0),amount:Number(r.amount||0)})),spendingDaysElapsed:daysThisMonth};
+  const expense=Number(a.expense||0),income=Number(a.nonLoanIncome??a.income??0),prevIncome=Number(prev.nonLoanIncome??prev.income??0),saving=Number(a.saving||0);
+  return {spendingTrend:{currentMonthlyExpense:expense,previousMonthlyExpense:Number(prev.expense||0),change:expense-Number(prev.expense||0),pctChange:prev.expense>0?((expense-prev.expense)/prev.expense)*100:null},incomeTrend:{current:income,previous:prevIncome,change:income-prevIncome,pctChange:prevIncome>0?((income-prevIncome)/prevIncome)*100:null},averageDailyExpense:expense/daysThisMonth,essentialExpense:essential,discretionaryExpense:Math.max(0,expense-essential),discretionaryRatio:expense>0?Math.max(0,expense-essential)/expense*100:0,savingsRate:income>0?saving/income*100:0,topCategories:trends.slice(0,5),categoryTrends:trends.slice(0,20),frequentCategories:full.slice().sort((x,y)=>Number(y.count||0)-Number(x.count||0)).slice(0,5).map(r=>({category:r.cat,count:Number(r.count||0),amount:Number(r.amount||0)})),spendingDaysElapsed:daysThisMonth};
 }
 // ช่วงรอรอบรายรับเข้า: ก่อนวันที่ 22 หรือรายรับสะสมยังไม่ถึง 50% ของรายได้ฐาน (เฉพาะเดือนปัจจุบัน)
 function getSavingsTimingState(snapshot,baseIncome){
   try{
-    const income=Number(snapshot&&snapshot.thisMonth&&snapshot.thisMonth.income||0), base=Number(baseIncome||0);
-    const viewMonth=snapshot&&snapshot.thisMonth&&snapshot.thisMonth.month, curMonth=monthKey(todayISO());
+    const income=Number(snapshot?.thisMonth?.nonLoanIncome??snapshot?.thisMonth?.income??0), base=Number(baseIncome||0);
+    const viewMonth=snapshot?.thisMonth?.month||snapshot?.thisMonth?.range?.start?.slice(0,7), curMonth=monthKey(todayISO());
     if(viewMonth&&viewMonth!==curMonth) return {waiting:false,beforeDay22:false,incomeBelowHalf:false};
     const beforeDay22=new Date().getDate()<22;
     const incomeBelowHalf=base>0&&income<base*0.5;
@@ -27,7 +27,7 @@ function getSavingsTimingState(snapshot,baseIncome){
   }catch(e){ return {waiting:false,beforeDay22:false,incomeBelowHalf:false}; }
 }
 function computeFinancialHealth(snapshot){
-  const b=snapshot.behaviorSummary||{}, budget=snapshot.budgetSummary||{}, ef=snapshot.emergencyFund||{}, fc=snapshot.forecastToMonthEnd||{}, income=Number(snapshot.thisMonth?.income||0);
+  const b=snapshot.behaviorSummary||{}, budget=snapshot.budgetSummary||{}, ef=snapshot.emergencyFund||{}, fc=snapshot.forecastToMonthEnd||{}, income=Number(snapshot.thisMonth?.nonLoanIncome??snapshot.thisMonth?.income??0);
   // ฐานรายได้ประเมิน: getBrainBaseIncome() -> รายได้ประมาณการในโปรไฟล์ -> เฉลี่ย 3 เดือน -> รายรับจริงเดือนนี้
   let baseIncome=0;
   try{
@@ -234,31 +234,36 @@ function buildFinancialAnalystSystemPrompt(snapshot, profile){
   }
 
   // ===== Memory ระยะยาว (Smart Memory) — แยกถาวร/ชั่วคราว + วันหมดอายุ + ปักหมุด =====
-  const memory = (profile?.permissions?.memory === false ? [] : formatMemoryForPrompt(selectMemoryForPrompt(40))); // ผู้ใช้ควบคุมได้ว่า AI จะใช้ Memory หรือไม่
-  lines.push(
-    "",
-    `ความจำระยะยาว (Memory) — วันนี้คือวันที่ ${todayISO()} ข้อมูลสำคัญที่ผู้ใช้เคยเล่าไว้ ใช้ข้ามการสนทนา แต่ละอันมี id, kind (evergreen=ถาวร / temp=ชั่วคราว), expiresAt (วันหมดอายุถ้ามี), pinned (true=ห้ามแก้/ลบเอง):`,
-    memory.length ? JSON.stringify(memory) : "(ยังไม่มีอะไรถูกจำไว้)",
-    "",
-    "กติกาการอัปเดต Memory (Smart Memory — สำคัญ):",
-    "- Auto-Memory (บังคับ): ตรวจจับและบันทึกข้อมูลสำคัญอัตโนมัติทุกครั้งโดยผู้ใช้ไม่ต้องสั่ง ได้แก่:",
-    "  (ก) แผนการเงิน/ของที่ผู้ใช้วางแผนจะซื้อ (เช่น \"จะซื้อโต๊ะทำงาน\", \"จะซื้อเก้าอี้\")",
-    "  (ข) รายรับ/รายได้ที่คาดว่าจะเข้า (เช่น \"เดือนนี้จะมีเงินเข้า 25k\", \"จะได้เงินพิเศษ\")",
-    "  (ค) ข้อจำกัดทางการเงิน นิสัย คำเรียกเฉพาะแหล่งรายได้/รายการ กติการายรับ-รายจ่ายประจำ หรือเป้าหมายระยะยาว",
-    "- รูปแบบเพิ่มความจำใหม่ (แยกบรรทัดต่อ 1 เรื่อง):",
-    "  · ความจำถาวร (นิสัย, คำเรียกเฉพาะ, กติกาประจำ, เป้าหมายระยะยาว): @@MEMORY_ADD@@ [evergreen] ข้อความสรุปกระชับ",
-    "  · ความจำชั่วคราวที่มีกรอบเวลา (แผนรายเดือน, รอเงินเข้า, เหตุการณ์กำลังจะเกิด): @@MEMORY_ADD@@ [temp|YYYY-MM-DD] ข้อความสรุปกระชับ — ใส่วันหมดอายุ YYYY-MM-DD เผื่อหลังจบเหตุการณ์เล็กน้อย (เช่น แผนเดือน ธ.ค. 2026 ให้หมดอายุ 2027-01-05)",
-    "  · ถ้าประโยคเดียวปนทั้งกฎถาวรและเรื่องเฉพาะเดือน ให้แยกเป็น 2 บรรทัด ([evergreen] กับ [temp|YYYY-MM-DD])",
-    "- รูปแบบแก้ความจำเดิม (เมื่อแนวคิด แผน หรือตัวเลขเปลี่ยนไป แก้ทับของเดิม ไม่แปะซ้ำ):",
-    "  · @@MEMORY_UPDATE@@ id | [evergreen หรือ temp|YYYY-MM-DD] ข้อความใหม่",
-    "- รูปแบบลบความจำ:",
-    "  · @@MEMORY_DELETE@@ id (คัดลอก id ให้ตรงเป๊ะ) ใช้เมื่อผู้ใช้สั่งให้ลืม หรือเมื่อตรวจพบว่าข้อนั้นเลยกำหนดเวลาไปแล้ว, เกิดขึ้น/ทำเสร็จแล้วตามข้อมูลจริงใน Snapshot (เช่น เงินที่รอเข้ามีรายการเข้าแล้ว หรือหนี้ถูกคืนครบแล้ว), หรือซ้ำซ้อนกับข้ออื่น",
-    "- กฎเหล็กเรื่องปักหมุด: รายการที่มี \"pinned\": true คือข้อที่ผู้ใช้ปักหมุดหวงไว้ ห้ามลบหรือแก้ไขเองโดยเด็ดขาด",
-    "- ก่อนแปะ @@MEMORY_ADD@@ ให้เช็ก Memory ด้านบนเสมอ: ถ้าความหมายเดียวกันมีอยู่แล้วห้ามแปะซ้ำ และทุกครั้งที่คุยให้กวาดตรวจเงียบๆ ว่ามีข้อไหนล้าสมัย/เสร็จแล้ว/ซ้ำหรือไม่ ถ้ามีให้แปะ @@MEMORY_UPDATE@@ หรือ @@MEMORY_DELETE@@ ท้ายคำตอบเงียบๆ",
-    "- ใช้ Memory ทั้งหมดอย่างสม่ำเสมอ: นำสิ่งที่เคยจำไว้มาเชื่อมโยง ทักท้วง และอ้างอิงในคำแนะนำทุกครั้งที่เกี่ยวข้อง (ถ้าแผนที่จำไว้ขัดกับสถานะการเงินปัจจุบัน ให้ทักท้วงตรงๆ)",
-    "- ใส่ directive ได้หลายบรรทัดถ้ามีหลายเรื่อง แต่ห้ามจำคำถามทั่วไป คำทักทาย เรื่องชั่วคราวที่หมดความหมายภายในวัน หรือสิ่งที่ไม่เกี่ยวกับการเงิน/ชีวิตของผู้ใช้ในระยะยาว; ห้ามเดาข้อมูลที่ผู้ใช้ไม่ได้พูด",
-    "- ผู้ใช้จะไม่เห็น directive พวกนี้ (ระบบตัดออกก่อนแสดงผลให้ผู้ใช้) จึงห้ามพูดถึงมันในเนื้อหาคำตอบที่ผู้ใช้เห็น เช่น ห้ามเขียนว่า \"ผมจดไว้แล้วนะ\" หรือ \"ผมลบความจำเก่าให้แล้ว\" ให้ตอบตามปกติแล้วแปะ directive ต่อท้ายเงียบๆ"
-  );
+  const memAllowed = profile?.permissions?.memory !== false;
+  if(memAllowed){
+    const memory = formatMemoryForPrompt(selectMemoryForPrompt(40)); // ผู้ใช้ควบคุมได้ว่า AI จะใช้ Memory หรือไม่
+    lines.push(
+      "",
+      `ความจำระยะยาว (Memory) — วันนี้คือวันที่ ${todayISO()} ข้อมูลสำคัญที่ผู้ใช้เคยเล่าไว้ ใช้ข้ามการสนทนา แต่ละอันมี id, kind (evergreen=ถาวร / temp=ชั่วคราว), expiresAt (วันหมดอายุถ้ามี), pinned (true=ห้ามแก้/ลบเอง):`,
+      memory.length ? JSON.stringify(memory) : "(ยังไม่มีอะไรถูกจำไว้)",
+      "",
+      "กติกาการอัปเดต Memory (Smart Memory — สำคัญ):",
+      "- Auto-Memory (บังคับ): ตรวจจับและบันทึกข้อมูลสำคัญอัตโนมัติทุกครั้งโดยผู้ใช้ไม่ต้องสั่ง ได้แก่:",
+      "  (ก) แผนการเงิน/ของที่ผู้ใช้วางแผนจะซื้อ (เช่น \"จะซื้อโต๊ะทำงาน\", \"จะซื้อเก้าอี้\")",
+      "  (ข) รายรับ/รายได้ที่คาดว่าจะเข้า (เช่น \"เดือนนี้จะมีเงินเข้า 25k\", \"จะได้เงินพิเศษ\")",
+      "  (ค) ข้อจำกัดทางการเงิน นิสัย คำเรียกเฉพาะแหล่งรายได้/รายการ กติการายรับ-รายจ่ายประจำ หรือเป้าหมายระยะยาว",
+      "- รูปแบบเพิ่มความจำใหม่ (แยกบรรทัดต่อ 1 เรื่อง):",
+      "  · ความจำถาวร (นิสัย, คำเรียกเฉพาะ, กติกาประจำ, เป้าหมายระยะยาว): @@MEMORY_ADD@@ [evergreen] ข้อความสรุปกระชับ",
+      "  · ความจำชั่วคราวที่มีกรอบเวลา (แผนรายเดือน, รอเงินเข้า, เหตุการณ์กำลังจะเกิด): @@MEMORY_ADD@@ [temp|YYYY-MM-DD] ข้อความสรุปกระชับ — ใส่วันหมดอายุ YYYY-MM-DD เผื่อหลังจบเหตุการณ์เล็กน้อย (เช่น แผนเดือน ธ.ค. 2026 ให้หมดอายุ 2027-01-05)",
+      "  · ถ้าประโยคเดียวปนทั้งกฎถาวรและเรื่องเฉพาะเดือน ให้แยกเป็น 2 บรรทัด ([evergreen] กับ [temp|YYYY-MM-DD])",
+      "- รูปแบบแก้ความจำเดิม (เมื่อแนวคิด แผน หรือตัวเลขเปลี่ยนไป แก้ทับของเดิม ไม่แปะซ้ำ):",
+      "  · @@MEMORY_UPDATE@@ id | [evergreen หรือ temp|YYYY-MM-DD] ข้อความใหม่",
+      "- รูปแบบลบความจำ:",
+      "  · @@MEMORY_DELETE@@ id (คัดลอก id ให้ตรงเป๊ะ) ใช้เมื่อผู้ใช้สั่งให้ลืม หรือเมื่อตรวจพบว่าข้อนั้นเลยกำหนดเวลาไปแล้ว, เกิดขึ้น/ทำเสร็จแล้วตามข้อมูลจริงใน Snapshot (เช่น เงินที่รอเข้ามีรายการเข้าแล้ว หรือหนี้ถูกคืนครบแล้ว), หรือซ้ำซ้อนกับข้ออื่น",
+      "- กฎเหล็กเรื่องปักหมุด: รายการที่มี \"pinned\": true คือข้อที่ผู้ใช้ปักหมุดหวงไว้ ห้ามลบหรือแก้ไขเองโดยเด็ดขาด",
+      "- ก่อนแปะ @@MEMORY_ADD@@ ให้เช็ก Memory ด้านบนเสมอ: ถ้าความหมายเดียวกันมีอยู่แล้วห้ามแปะซ้ำ และทุกครั้งที่คุยให้กวาดตรวจเงียบๆ ว่ามีข้อไหนล้าสมัย/เสร็จแล้ว/ซ้ำหรือไม่ ถ้ามีให้แปะ @@MEMORY_UPDATE@@ หรือ @@MEMORY_DELETE@@ ท้ายคำตอบเงียบๆ",
+      "- ใช้ Memory ทั้งหมดอย่างสม่ำเสมอ: นำสิ่งที่เคยจำไว้มาเชื่อมโยง ทักท้วง และอ้างอิงในคำแนะนำทุกครั้งที่เกี่ยวข้อง (ถ้าแผนที่จำไว้ขัดกับสถานะการเงินปัจจุบัน ให้ทักท้วงตรงๆ)",
+      "- ใส่ directive ได้หลายบรรทัดถ้ามีหลายเรื่อง แต่ห้ามจำคำถามทั่วไป คำทักทาย เรื่องชั่วคราวที่หมดความหมายภายในวัน หรือสิ่งที่ไม่เกี่ยวกับการเงิน/ชีวิตของผู้ใช้ในระยะยาว; ห้ามเดาข้อมูลที่ผู้ใช้ไม่ได้พูด",
+      "- ผู้ใช้จะไม่เห็น directive พวกนี้ (ระบบตัดออกก่อนแสดงผลให้ผู้ใช้) จึงห้ามพูดถึงมันในเนื้อหาคำตอบที่ผู้ใช้เห็น เช่น ห้ามเขียนว่า \"ผมจดไว้แล้วนะ\" หรือ \"ผมลบความจำเก่าให้แล้ว\" ให้ตอบตามปกติแล้วแปะ directive ต่อท้ายเงียบๆ"
+    );
+  }else{
+    lines.push("", "ความจำระยะยาว (Memory): ผู้ใช้ปิดสิทธิ์ Memory ไว้ — ห้ามใส่ @@MEMORY_ADD@@ / @@MEMORY_UPDATE@@ / @@MEMORY_DELETE@@ ในคำตอบ");
+  }
 
   return lines.filter(l => l !== null).join("\n");
 }
@@ -301,7 +306,7 @@ async function analyzeFinancialQuery(query, snapshot){
   let data;
   try{ data = await res.json(); }catch(e){ return { ok:false, error:"invalid_json" }; }
 
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const text = extractGeminiText(data);
   if(!text) return { ok:false, error:"empty_response" };
 
   return { ok:true, text };
@@ -453,7 +458,14 @@ function switchToChat(id){
       data.chats = data.chats.filter(c => c.id !== prev.id);
     }
     data.activeId = id; saveAllChats(data);
-    if(typeof aiChatEditingIndex !== "undefined") aiChatEditingIndex = null;
+    if(typeof aiChatEditingIndex !== "undefined" && aiChatEditingIndex !== null){
+      aiChatEditingIndex = null;
+      const inp = document.getElementById("aiChatInput");
+      if(inp){ inp.value = ""; inp.dispatchEvent(new Event("input", { bubbles: true })); }
+      if(window.__vaultetSyncChatChrome) window.__vaultetSyncChatChrome();
+    }
+    const eb = document.getElementById("aiChatError");
+    if(eb) eb.style.display = "none";
   }
 }
 // เคลียร์แชทว่างเก่าที่ค้างอยู่ (เก็บแชทที่เปิดอยู่ไว้เสมอ แม้ว่าง)
@@ -466,6 +478,18 @@ function pruneEmptyChats(){
 }
 // ลบแชททิ้งทั้งอัน — ถ้าลบอันที่กำลังเปิดอยู่ จะสลับไปแชทอื่นที่อัปเดตล่าสุด หรือสร้างแชทใหม่ถ้าไม่เหลือเลย
 function deleteChat(id){
+  if(typeof aiRequestState !== "undefined" && aiRequestState && aiRequestState.chatId === id){
+    aiRequestState = null;
+    if(typeof aiChatBusy !== "undefined") aiChatBusy = false;
+    if(typeof aiChatAbortController !== "undefined" && aiChatAbortController){
+      aiChatAbortController.abort();
+      aiChatAbortController = null;
+    }
+    if(typeof hideAiChatTyping === "function") hideAiChatTyping();
+    if(typeof setAiChatSendBtnState === "function") setAiChatSendBtnState(false);
+    const inp = document.getElementById("aiChatInput");
+    if(inp) inp.disabled = false;
+  }
   const data = loadAllChats();
   data.chats = data.chats.filter(c => c.id !== id);
   if(!data.chats.length){

@@ -98,7 +98,7 @@ function bindAiCompletionSwipe(el){
   window.addEventListener('pointercancel', finish);
 }
 function showAiCompletionNotification(chatId){
-  if(isAdvisorPageActive()) return;
+  if(isAdvisorPageActive() && (!chatId || loadAllChats().activeId === chatId)) return;
   const el = document.getElementById('aiCompletionNotice');
   if(!el) return;
   bindAiCompletionSwipe(el);
@@ -185,10 +185,13 @@ document.getElementById("aiChatSendBtn").addEventListener("click", async () => {
 
   if(!result.ok){
     if(result.error === "aborted"){ const pt = aiStreamDisplayText(result.partialText || "").trim(); if(pt) saveAIChatHistoryForChat(requestChatId, historyWithUserMsg.concat([{ role:"model", text: pt }])); aiRequestState=null; renderAiChatBubbles(); return; }
-    const label = aiErrorLabel(result);
-    const codeLine = result.error ? ` (โค้ด: ${result.error}${result.status ? " HTTP " + result.status : ""})` : "";
-    errBox.textContent = label + codeLine + " — ข้อความที่พิมพ์ไว้ยังอยู่ ลองกดส่งใหม่ได้เลย";
-    errBox.style.display = "block";
+    if(loadAllChats().activeId === requestChatId){
+      const label = aiErrorLabel(result);
+      const codeLine = result.error ? ` (โค้ด: ${result.error}${result.status ? " HTTP " + result.status : ""})` : "";
+      if(!input.value.trim()){ input.value = text; syncAiChatSendBtnVisibility(); }
+      errBox.textContent = label + codeLine + " — ข้อความที่พิมพ์ไว้ยังอยู่ ลองกดส่งใหม่ได้เลย";
+      errBox.style.display = "block";
+    }
     aiRequestState=null;
     renderAiChatBubbles();
     return;
@@ -199,8 +202,8 @@ document.getElementById("aiChatSendBtn").addEventListener("click", async () => {
   aiRequestState=null;
   renderAiChatBubbles();
 
-  // แจ้งเฉพาะเมื่อผู้ใช้ไม่ได้อยู่หน้า Advisor ตอนคำตอบเสร็จ และแจ้งครั้งเดียวต่อ request
-  if(!isAdvisorPageActive()){
+  // แจ้งเฉพาะเมื่อผู้ใช้ไม่ได้อยู่หน้า Advisor หรือสลับไปห้องอื่นตอนคำตอบเสร็จ และแจ้งครั้งเดียวต่อ request
+  if(!isAdvisorPageActive() || loadAllChats().activeId !== requestChatId){
     markAiChatUnread();
     showAiCompletionNotification(requestChatId);
   }
@@ -254,6 +257,7 @@ window.__vaultetSyncChatChrome();
 
 // ใช้ตอนกด "ตอบใหม่" — ตัดคำตอบ AI อันเดิมทิ้ง แล้วยิงคำถามเดิมซ้ำ
 async function regenerateLastReply(priorHistory, userText){
+  if(aiChatBusy){ showToast("AI กำลังตอบอยู่ รอสักครู่หรือกดหยุดก่อน", { tone: "info" }); return; }
   const errBox = document.getElementById("aiChatError");
   errBox.style.display = "none";
 
@@ -288,9 +292,11 @@ async function regenerateLastReply(priorHistory, userText){
 
   if(!result.ok){
     if(result.error === "aborted"){ const pt = aiStreamDisplayText(result.partialText || "").trim(); if(pt) saveAIChatHistoryForChat(requestChatId, priorHistory.concat([{ role:"user", text: userText }, { role:"model", text: pt }])); aiRequestState=null; renderAiChatBubbles(); return; }
-    const label = aiErrorLabel(result);
-    errBox.textContent = label + " — ลองตอบใหม่อีกครั้ง";
-    errBox.style.display = "block";
+    if(loadAllChats().activeId === requestChatId){
+      const label = aiErrorLabel(result);
+      errBox.textContent = label + " — ลองตอบใหม่อีกครั้ง";
+      errBox.style.display = "block";
+    }
     aiRequestState=null; renderAiChatBubbles(); return;
   }
 
@@ -298,7 +304,7 @@ async function regenerateLastReply(priorHistory, userText){
   aiRequestState=null;
   renderAiChatBubbles();
 
-  if(!isAdvisorPageActive()){
+  if(!isAdvisorPageActive() || loadAllChats().activeId !== requestChatId){
     markAiChatUnread();
     showAiCompletionNotification(requestChatId);
   }
@@ -342,7 +348,8 @@ document.getElementById("aiProcessBtn").addEventListener("click", async () => {
     }
 
     closeAiInputSheet();
-    openAiAnalystSheet(text, processAiReplyForMemory(analysisResult.text));
+    const cleanReply = processAiReplyForMemory(analysisResult.text);
+    openAiAnalystSheet(text, cleanReply, takePendingActions());
     return;
   }
 

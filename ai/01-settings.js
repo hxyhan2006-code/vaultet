@@ -164,13 +164,15 @@ function loadAIProfile(){
     const raw = localStorage.getItem(AI_PROFILE_KEY);
     if(!raw) return null;
     const parsed = JSON.parse(raw);
-    return {
+    const out = {
       nickname: parsed.nickname || "",
       monthlyIncomeEstimate: (typeof parsed.monthlyIncomeEstimate === "number" && !isNaN(parsed.monthlyIncomeEstimate)) ? parsed.monthlyIncomeEstimate : null,
       minReserveTarget: (typeof parsed.minReserveTarget === "number" && !isNaN(parsed.minReserveTarget)) ? parsed.minReserveTarget : null,
       financialGoals: Array.isArray(parsed.financialGoals) ? parsed.financialGoals : [],
       notes: parsed.notes || "",
     };
+    if(parsed.permissions && typeof parsed.permissions === "object" && !Array.isArray(parsed.permissions)) out.permissions = parsed.permissions;
+    return out;
   }catch(e){ return null; }
 }
 function saveAIProfile(profile){
@@ -311,8 +313,9 @@ function renderAIMemoryList(){
   });
   el.querySelectorAll(".edit-ai-memory-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
+      const id = btn.dataset.id;
       const list = loadAIMemory();
-      const target = list.find(m => m.id === btn.dataset.id);
+      const target = list.find(m => m.id === id);
       if(!target){ showToast("ไม่พบความจำนี้แล้ว"); return; }
       const initKind = target.pinned ? "pinned" : (target.kind === "temp" ? "temp" : "evergreen");
       const mv = await vaultetForm({
@@ -336,13 +339,16 @@ function renderAIMemoryList(){
       const kind = k === "temp" ? "temp" : "evergreen";
       const rawExp = String(mv.expiresAt || "").trim();
       const expiresAt = (kind === "temp" && /^\d{4}-\d{2}-\d{2}$/.test(rawExp)) ? rawExp : null;
-      if(t === target.text && pinned === !!target.pinned && kind === target.kind && expiresAt === (target.expiresAt || null)) return;
-      target.text = t;
-      target.pinned = pinned;
-      target.kind = kind;
-      target.expiresAt = expiresAt;
-      target.updatedAt = new Date().toISOString();
-      saveAIMemory(list);
+      const freshList = loadAIMemory();
+      const freshTarget = freshList.find(m => m.id === id);
+      if(!freshTarget){ showToast("ไม่พบความจำนี้แล้ว"); return; }
+      if(t === freshTarget.text && pinned === !!freshTarget.pinned && kind === freshTarget.kind && expiresAt === (freshTarget.expiresAt || null)) return;
+      freshTarget.text = t;
+      freshTarget.pinned = pinned;
+      freshTarget.kind = kind;
+      freshTarget.expiresAt = expiresAt;
+      freshTarget.updatedAt = new Date().toISOString();
+      saveAIMemory(freshList);
       renderAIMemoryList();
       showToast("แก้ไขความจำแล้ว");
     });

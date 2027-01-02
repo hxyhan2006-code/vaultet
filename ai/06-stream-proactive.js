@@ -3,7 +3,7 @@
 // ===== คำตอบ AI แบบค่อยๆ พิมพ์ (สตรีม) =====
 // ซ่อนคำสั่งหลังบ้านท้ายคำตอบ (@@ACTION@@ / @@MEMORY_*@@) ไม่ให้ผู้ใช้เห็นตอนกำลังพิมพ์
 function aiStreamDisplayText(t){
-  return String(t||"").replace(/^\s*(?:[-*•]\s*)?@@[A-Z_]+@@.*$/gm, "").replace(/@@[^\n]*$/, "").replace(/\s+$/, "");
+  return String(t||"").replace(/^\s*(?:[-*•·]\s*)?@@[A-Z_]+@@.*$/gm, "").replace(/@@[^\n]*$/, "").replace(/\s+$/, "");
 }
 function createAiStreamUI(chatId){
   let target = "", shown = 0, raf = 0, el = null, drainers = [];
@@ -40,7 +40,7 @@ function createAiStreamUI(chatId){
     // ข้อความใหม่ไม่ได้ต่อจากของเดิม (เช่น ถามรอบสองหลังรอบแรกใช้ไม่ได้) → เริ่มพิมพ์ใหม่จากต้น แต่ไม่ล้างจอระหว่างรอ
     push(text){ const nt = String(text || ""); if(!nt || (shown > 0 && nt.slice(0, shown) !== target.slice(0, shown))) shown = 0; target = nt; kick(); },
     // รอให้ตัวหนังสือที่ค้างอยู่ค่อยๆ ขึ้นจนครบก่อน (สูงสุด 1.5 วิ) แล้วค่อยแทนด้วยข้อความจริง
-    drain(){ return new Promise(res => { if(shown >= aiStreamDisplayText(target).length){ res(); return; } drainers.push(res); setTimeout(res, 1500); kick(); }); },
+    drain(){ return new Promise(res => { if(!ensure() || shown >= aiStreamDisplayText(target).length){ res(); return; } drainers.push(res); setTimeout(res, 1500); kick(); }); },
     remove(){ if(raf) cancelAnimationFrame(raf); raf = 0; if(el) el.remove(); el = null; }
   };
 }
@@ -102,7 +102,7 @@ async function generateChatReply(priorHistory, userText, snapshot, profile, sign
         let j; try{ j = JSON.parse(payload); }catch(e){ return; }
         const cand = j?.candidates?.[0];
         if(cand?.finishReason) finishReason = cand.finishReason;
-        const piece = (cand?.content?.parts || []).map(p => typeof p?.text === "string" ? p.text : "").join("");
+        const piece = (cand?.content?.parts || []).filter(p => p && !p.thought && typeof p.text === "string").map(p => p.text).join("");
         if(piece){ full += piece; gotText = true; try{ onPartial(full); }catch(e){} }
       };
       try{
@@ -113,7 +113,8 @@ async function generateChatReply(priorHistory, userText, snapshot, profile, sign
           const lines = buf.split(/\r?\n/); buf = lines.pop();
           lines.forEach(eat);
         }
-        if(buf) eat(buf);
+        buf += dec.decode();
+        if(buf) buf.split(/\r?\n/).forEach(eat);
       }catch(e){
         if(e && e.name === "AbortError") return { ok:false, error:"aborted", partialText: cleanAiChatReply(full) };
         return { ok:false, error:"network_error", gotText };
@@ -146,10 +147,13 @@ async function generateChatReply(priorHistory, userText, snapshot, profile, sign
   // ใช้ไม่ได้จริง (ว่าง สั้นเกิน เป็นเศษข้อมูลดิบ) → ถามใหม่ครั้งเดียว
   function acceptOrKeep(r){
     if(isUsableAiChatReply(r.text, r.data)) return { ok:true, text:r.text };
-    const t = String(r.text || "").trim(), cut = r.data?.candidates?.[0]?.finishReason === "MAX_TOKENS" || /(?:\*\*|\[|\()\s*$/.test(t);
+    const t = String(r.text || "").trim();
+    const oddBold = /\*\*\s*$/.test(t) && ((t.match(/\*\*/g) || []).length % 2 === 1);
+    const cut = r.data?.candidates?.[0]?.finishReason === "MAX_TOKENS" || oddBold || /(?:\[|\()\s*$/.test(t);
     if(cut && t.length >= 40 && !/^[\s]*(?:[-*•]\s*)?(?:Debt|Asset|Income|Expense)\s*:/i.test(t)){
       if(aiRun){ aiRun.truncated = true; aiRunEvent("คำตอบถูกตัดที่เพดานความยาว เก็บข้อความที่ได้ไว้ (กด ตอบใหม่ ได้)"); }
-      return { ok:true, text: t.replace(/\s*(?:\*\*|\[|\()\s*$/, "").trim() };
+      const cleaned = oddBold ? t.replace(/\s*\*\*\s*$/, "").trim() : t.replace(/\s*(?:\[|\()\s*$/, "").trim();
+      return { ok:true, text: cleaned };
     }
     return null;
   }
@@ -351,7 +355,7 @@ async function generateProactiveInsight(evalResult, snapshot, profile){
   let data;
   try{ data = await res.json(); }catch(e){ return { ok:false, error:"invalid_json" }; }
 
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const text = extractGeminiText(data);
   if(!text) return { ok:false, error:"empty_response" };
 
   return { ok:true, text };
